@@ -59,6 +59,7 @@ add_library(collector_core STATIC
   src/core/UvLoop.cpp
   # pipeline
   src/pipeline/FrameClock.cpp
+  src/pipeline/SyncVerifier.cpp
 )
 target_include_directories(collector_core PUBLIC src)
 target_include_directories(collector_core SYSTEM PUBLIC
@@ -81,6 +82,7 @@ add_executable(collector_tests
   tests/BoundedQueueTest.cpp
   tests/FrameClockTest.cpp
   tests/StageQueueTest.cpp
+  tests/SyncVerifierTest.cpp
   tests/UvLoopTest.cpp
 )
 target_link_libraries(collector_tests PRIVATE collector_core Catch2::Catch2WithMain)
