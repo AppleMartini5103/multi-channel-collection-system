@@ -1,0 +1,355 @@
+# 다채널 비디오·센서 데이터 수집 시스템 설계 문서
+
+> 상태: 작성 중 (2026-11-28). 구현이 끝난 부분과 예정인 부분을 절마다 구분해 적는다.
+> 이 문서 끝의 "미결 항목" 은 사용자 확인을 기다리는 결정이다.
+
+## 1. Introduction
+
+### 1.1 목적
+
+GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스템을 하드웨어 없이 시뮬레이션 모드로 구현한다.
+영상 3~4 채널을 같은 순간에 캡처하고, 채널 간 타임스탬프 차이를 검증한 뒤 H.264 로 인코딩해 일정 간격마다 새 파일로 저장한다.
+센서 값을 주기적으로 기록하고, 상태를 서버에 보고하며, 서버를 거친 제어 명령을 받는다.
+
+### 1.2 범위
+
+| 디렉터리 | 내용 |
+| --- | --- |
+| `src/` | 수집 시스템 (이 문서의 주제) |
+| `server/` | 상태 집계와 제어 명령을 맡는 REST 서버 (예정) |
+| `tests/` | 단위 시험 |
+| `simulation/` | 가상 통합 시험과 시험용 영상 생성 스크립트 (예정) |
+| `3rdparty/` | 버전을 고정해 커밋한 외부 라이브러리 |
+| `docs/` | 설계 문서 |
+
+### 1.3 용어
+
+| 용어 | 뜻 |
+| --- | --- |
+| 채널 | 영상 입력 하나. 3 개 이상 4 개 이하 |
+| 캡처 눈금(tick) | 모든 채널이 프레임을 만드는 공통 시점. n 번째 눈금은 `기준 시각 + n / fps` |
+| 프레임 묶음(frame set) | 한 눈금에서 각 채널이 만든 프레임의 모음 |
+| 잠김(locked) | 프레임 묶음의 가장 늦은 타임스탬프와 가장 이른 타임스탬프의 차이가 2 ms 이하인 상태 |
+| 루프 스레드 | libuv 이벤트 루프가 도는 스레드. 컴포넌트 코드가 실행되는 유일한 스레드 |
+| 단계 스레드 | 캡처, 인코딩, 저장을 맡는 전용 스레드 |
+
+### 1.4 개발 환경
+
+| 항목 | 값 |
+| --- | --- |
+| 언어 | C++17 |
+| 빌드 | CMake 3.16 이상 + Ninja, `Release` |
+| 경고 정책 | MSVC `/W4 /WX /utf-8`, GCC 와 Clang `-Wall -Wextra -Wpedantic -Werror` |
+| 확인된 환경 | Windows 11 x64, Visual Studio 2022 Build Tools (MSVC 14.44) |
+| 확인 예정 환경 | Ubuntu 24.04 x64 |
+
+## 2. System Context
+
+### 2.1 문맥도
+
+```text
+   +--------------+   REST    +----------------------+
+   |  operator    |---------->|  status server       |
+   |  (HTTP)      |<----------|  GET /status         |
+   +--------------+           |  POST /control       |
+                              +---+--------------+---+
+                 HTTP POST /status ^              | MQTT video/control
+                                   |              v
+                              +----+--------------+---+        +-----------+
+                              |  collector            |<------>|  MQTT     |
+                              |  (this document)      | status |  broker   |
+                              +--+------+------+---+--+        +-----------+
+                                 |      |      |   |
+                              file   webcam  RTSP  sensor
+                              MP4/AVI        HLS   CSV / random
+```
+
+### 2.2 외부 인터페이스
+
+| Peer | Direction | Address | Protocol | Rate |
+| --- | --- | --- | --- | --- |
+| 상태 서버 | 우리가 접속 | 설정 | HTTP POST `/status`, JSON | 20 초 이상 30 초 이하마다 (과제 3.4, 3.6) |
+| MQTT 브로커 | 우리가 접속 | 설정 | MQTT. `video/status` 발행, `video/control` 구독 (과제 3.5) | 상태 주기와 같음, 명령은 이벤트 |
+| 영상 파일 | 우리가 읽음 | 파일 경로 | MP4, AVI (과제 3.1) | 공통 fps |
+| 웹캠 | 우리가 읽음 | 장치 번호 | OpenCV VideoCapture (과제 3.1) | 공통 fps |
+| 네트워크 스트림 | 우리가 접속 | URL | RTSP, HLS (과제 3.1) | 공통 fps |
+| 센서 | 우리가 읽음 | 파일 경로 또는 없음 | CSV 또는 `std::mt19937` 난수 (과제 3.1) | 미결 |
+
+## 3. Architecture
+
+### 3.1 설계 원칙
+
+| Principle | Statement | 이 시스템에서의 뜻 |
+| --- | --- | --- |
+| P1. 하나의 루프 | 컴포넌트 코드는 루프 스레드에서만 실행한다 | 명령 처리, 상태 집계, 설정 변경은 루프 스레드 하나가 한다. 락이 필요 없다 |
+| P2. 블로킹은 밖으로 | 블로킹 호출은 전용 스레드에서만 한다 | 영상 읽기, 인코딩, 파일 쓰기, HTTP, MQTT 는 각자의 스레드에서 한다. 서버가 끊겨도 수집은 계속된다 |
+| P3. 경계 검사 | 외부에서 온 길이와 인덱스는 믿지 않는다 | CSV 행, 제어 메시지, 설정 값은 길이와 범위를 검사한 뒤에 쓴다 |
+| P4. 조용히 실패하지 않기 | 실패에는 응답하고, 버림은 기록한다 | 버린 프레임 묶음은 건별로 남기고 누적 수를 상태에 싣는다 |
+| P5. 유한한 자원 | 모든 큐에는 상한이 있다 | 단계 사이의 큐는 상한에서 가장 오래된 것을 버린다 |
+
+### 3.2 계층
+
+위에서 아래로만 의존한다.
+
+| 계층 | 디렉터리 | 내용 |
+| --- | --- | --- |
+| app | `src/app` | 조립, 시작 순서, 정지 순서, `main` (예정) |
+| component | `src/component` | 컴포넌트. 루프 스레드에서 실행 (예정) |
+| core | `src/core` | `UvLoop`, `MessageBus`, `StateSlot`, `BoundedQueue`, `IComponent` |
+| pipeline | `src/pipeline` | 단계 스레드 사이의 큐, 캡처 눈금, 동기 판정, 인코더, 분할 저장 |
+| source | `src/source` | `IVideoSource`, `ISensorSource` 와 구현 |
+| network | `src/network` | HTTP 클라이언트, MQTT 클라이언트 (예정) |
+| model | `src/model` | 값 타입. 프레임, 프레임 묶음, 센서 값, 한계 상수 |
+| config | `src/config` | 설정 파서와 타입 있는 설정 구조체 (예정) |
+| util | `src/util` | 로거 |
+
+`pipeline` 과 `source` 는 이 과제를 위해 둔 계층이다. 블로킹 호출을 스레드로 격리한다는 점에서 `network` 와 같은 높이에 있다.
+
+### 3.3 컴포넌트 모델
+
+| Component | Rate | Responsibility | 상태 |
+| --- | --- | --- | --- |
+| `CaptureComponent` | 이벤트 | start, stop, 채널 수 변경 명령을 받아 파이프라인을 세우고 내린다 | 예정 |
+| `SensorComponent` | 미결 | 센서 값을 읽어 상태에 쓰고 파일로 기록한다 | 예정 |
+| `StatusReportComponent` | 20 초 | 상태를 모아 HTTP POST 와 MQTT 로 보낸다 | 예정 |
+| `ControlComponent` | 이벤트 | `video/control` 메시지를 검사해 명령 메시지로 바꾼다 | 예정 |
+
+컴포넌트마다의 명세는 구현에 앞서 이 절에 추가한다.
+
+### 3.4 스레드 모델
+
+```text
+ loop thread (libuv)                         stage threads
+ +----------------------------+
+ | components, MessageBus,    |   capture ch0 --+
+ | StateSlot, timers          |   capture ch1 --+--> set queue --> verify + encode --> packet queue --> store
+ +-------------+--------------+   capture ch2 --+        (StageQueue)                    (StageQueue)
+               ^                  capture ch3 --+
+               |
+        UvLoop::post()            http worker      mqtt worker      sensor reader
+        (only way in)
+```
+
+- 과제 3.2 의 "캡처 스레드 → 인코딩 스레드 → 저장 스레드" 가 단계 스레드다. 단계 사이의 큐는 `std::mutex` 와 `std::condition_variable` 로 만든 `StageQueue` 다.
+- 단계 스레드의 종료와 예외는 `std::promise` / `std::future` 로 조립 루트에 전달한다 (예정).
+- 단계 스레드의 결과가 루프 스레드로 들어오는 길은 `UvLoop::post()` 하나뿐이다.
+
+### 3.5 메시지 흐름
+
+프레임 경로:
+
+```text
+ common tick n
+   -> every channel produces one frame and stamps it with steady_clock      (assignment 3.2)
+   -> frame set n
+   -> SyncVerifier: latest - earliest <= 2 ms ?                              (assignment 3.2, 3.3)
+        locked   -> encode each channel with libx264 -> segment file per channel + index file
+        rejected -> not encoded. recorded in the index file, counted in the status
+```
+
+명령 경로:
+
+```text
+ POST /control (server) -> MQTT video/control -> ControlComponent (validate)
+   -> command message on the bus -> CaptureComponent -> pipeline start / stop
+```
+
+### 3.6 상태 관리
+
+상태 종류마다 `StateSlot<T>` 하나를 둔다. 쓰는 쪽은 복사, 수정, 전체 교체 순서로 갱신하고 읽는 쪽은 바뀌지 않는 스냅숏을 받는다.
+
+### 3.7 시간 계약
+
+값은 미결 항목이 확정된 뒤에 채우고, 측정 최악값은 `Release` 빌드에서 잰다.
+
+| Component | Period | Deadline | Handler budget | Observed worst | Conditions |
+| --- | --- | --- | --- | --- | --- |
+| 캡처 눈금 | 1 / fps (33.3 ms at 30 fps) | 묶음 내 차이 2 ms (과제 3.2) | 해당 없음 | 측정 예정 | |
+| 상태 보고 | 20 초 (과제 3.4, 미결 확인) | 30 초 (과제 3.6) | 미결 | 측정 예정 | |
+
+## 4. Key Design Decisions
+
+### 4.1 타임스탬프는 이 프로그램의 시계 하나로 찍는다
+
+과제 3.2 는 "각 프레임에 고해상도 타임스탬프(예: `std::chrono::steady_clock`) 부여" 를 요구한다.
+입력 쪽의 시각은 기준이 될 수 없다. MP4 의 시각은 파일마다 0 에서 시작하고, 웹캠과 RTSP 의 시각은 장치와 스트림마다 따로 흐른다.
+
+### 4.2 모든 채널은 공통 눈금에서 프레임을 만든다
+
+채널이 제각기 30 fps 로 돌면 가장 가까운 프레임끼리의 차이는 0 에서 16.7 ms 사이의 한 값으로 굳는다. 그 값이 2 ms 를 넘으면 모든 프레임이 기준을 벗어난다.
+그래서 눈금 하나를 공유한다. 눈금 시각은 `기준 시각 + n / fps` 로 매번 계산하고 누적하지 않으므로 오래 돌아도 오차가 쌓이지 않는다 (`FrameClock`, 시험: 한 시간 뒤의 눈금이 정확히 한 시간).
+캡처 자체는 채널마다 자기 스레드에서 하므로 한 채널이 느려도 다른 채널을 막지 않는다.
+
+같은 이유로 fps 는 모든 채널이 같은 값을 쓴다. 과제의 범위 20~30 안에서 설정한다.
+
+### 4.3 검증을 통과한 묶음만 인코딩한다
+
+과제 3.3 은 "동기화 보장: 프레임 타임스탬프 검증 후 인코딩" 을 요구한다. 2 ms 를 넘은 묶음, 채널이 빠진 묶음은 인코딩하지 않고 기록한다.
+판정은 한 가지다. 묶음의 가장 늦은 타임스탬프에서 가장 이른 타임스탬프를 뺀 값이 2 ms 이하인가. 이 값이 상태 JSON 의 `max_offset_ms`, 통과 여부가 `locked` 다.
+
+### 4.4 큐에는 상한이 있고, 넘치면 가장 오래된 것을 버린다
+
+인코더가 캡처를 따라가지 못하면 압축 전 1080p 프레임이 쌓인다. 프레임 하나가 약 3.1 MB 이고 4 채널 30 fps 는 초당 약 373 MB 다. 상한이 없으면 메모리가 먼저 끝난다.
+`StageQueue` 는 넘칠 때 밀려난 항목을 호출자에게 돌려준다. 호출자가 그것을 기록하므로 조용히 사라지는 항목이 없다.
+정지할 때는 큐를 닫고, 남은 항목을 모두 처리한 뒤에 스레드를 끝낸다.
+
+### 4.5 서버와 브로커는 가장 먼저 끊긴다고 가정한다
+
+HTTP 와 MQTT 호출은 전용 스레드에서 한다. 상대가 응답하지 않아도 캡처, 인코딩, 저장은 영향을 받지 않아야 한다. 이것은 가상 통합 시험의 판정 항목이다 (예정).
+
+## 5. Safety and Security Design
+
+- 기구를 움직이는 출력이 없으므로 안전 상태 기계는 해당 없음.
+- 제어 명령은 `video/control` 로만 받는다. 모르는 명령과 범위를 벗어난 값은 거절하고 이유를 기록한다 (예정).
+- 비밀 값(브로커 계정 등)은 커밋된 설정에 두지 않는다 (예정).
+- 서버와 브로커의 연결에는 TLS 를 쓴다 (사용자 결정 2026-11-28). 평문으로 전 경로를 먼저 완성한 뒤에 TLS 를 얹는다. 인증서 배치, 검증 방식, 계정 사용 여부는 미결 (예정).
+
+## 6. Communication Protocols
+
+| Protocol | Layout | Used by | 상태 |
+| --- | --- | --- | --- |
+| 상태 JSON | 과제 3.4 의 예시 + `collector_id` | HTTP POST `/status`, MQTT `video/status` | 필드 이름 미결 확인 |
+| 제어 JSON | `{"command":"start"}`, `{"command":"stop"}`, 채널 수 변경 | MQTT `video/control` | 형식 미결 |
+| 센서 CSV | 한 행에 `temperature,humidity,acceleration`. `#` 주석과 머리 행은 건너뜀. 행 길이 상한 256 | `CsvSensorSource` | 구현됨. 형식은 제안 |
+
+## 7. Failure Detection and Recovery
+
+| Peer | Detection | Recovery | 상태 |
+| --- | --- | --- | --- |
+| 네트워크 스트림 | 열기 5 초, 읽기 3 초, 프레임 정지 3 초 (사용자 결정 2026-11-11) | 2 초 뒤 재접속. 그동안 그 채널이 빠진 묶음은 `incomplete_set` 으로 기록 | 예정 |
+| 상태 서버 | 미결 | 다음 주기에 새 상태 전송 | 예정 |
+| MQTT 브로커 | 미결 | 미결 | 예정 |
+| 센서 CSV | 행 해석 실패 | 그 행을 건너뛰고 누적 수를 기록 | 구현됨 |
+
+## 8. Logging
+
+```text
+[I][18:16:13.720][1152] [sensor ][LIFE] opened source=csv_sensor path=... loop=false
+ |  |             |      |        |     content: lower-case verb phrase, then key=value
+ |  |             |      |        category tag
+ |  |             |      device tag
+ |  |             thread id
+ |  time to the millisecond
+ level
+```
+
+- 장치 태그: `app config bus loop capture sync encode store sensor http mqtt server test`
+- 분류 태그: `LIFE CFG NET TX RX CMD STAT HW PROT SYS TEST`
+- 현재는 콘솔만 쓴다. 시간별 파일(`YYYY-MM-DD-HH.log`)과 보존 정리는 예정.
+
+## 9. Configuration
+
+예정. 키 이름과 나머지 기본값은 미결 항목이 확정된 뒤에 적는다. 확정된 값은 다음과 같다.
+
+| 항목 | 기본값 | 출처 |
+| --- | --- | --- |
+| 센서를 읽는 주기 | 100 ms | 사용자 결정 2026-11-28 |
+| 모의 센서의 온도 범위 | -40 ~ 85 °C | 사용자 결정 2026-11-28 |
+| 모의 센서의 습도 범위 | 0 ~ 100 %RH | 사용자 결정 2026-11-28 |
+| 모의 센서의 가속도 범위 | -19.6 ~ 19.6 m/s² | 사용자 결정 2026-11-28 |
+| 센서 값의 표기 | 소수점 둘째 자리까지 | 사용자 결정 2026-11-28 |
+| 네트워크 입력의 열기, 읽기, 재접속, 프레임 정체 제한 시간 | 5000, 3000, 2000, 3000 ms | 사용자 결정 2026-11-11 |
+
+## 10. Build
+
+```bat
+build_project_window.bat            REM configure, build, run the tests
+build_project_window.bat rebuild    REM wipe build\ first
+```
+
+| Library | Version | Purpose | 상태 |
+| --- | --- | --- | --- |
+| libuv | 1.51.0 | 이벤트 루프. 프로젝트와 함께 소스에서 빌드 | 사용 중 |
+| spdlog | 1.16.0 | 로그 (헤더만) | 사용 중 |
+| nlohmann/json | 3.12.0 | JSON (헤더만) | 포함, 미사용 |
+| Catch2 | 3.11.0 | 단위 시험. 프로젝트와 함께 소스에서 빌드, 배포물에 넣지 않음 | 사용 중 |
+| x264 | 미정 | H.264 인코딩 (과제가 지정) | 추가 예정 |
+| FFmpeg | 8.0.1 | 파일과 네트워크 영상의 디먹싱, 디코딩 | 추가 예정 |
+| OpenCV | 미정 | 웹캠 (과제가 지정) | 추가 예정 |
+| cpp-httplib | 미정 | HTTP 클라이언트와 서버 | 추가 예정 |
+| MQTT 클라이언트 | 미정 | `video/status`, `video/control` | 추가 예정 |
+
+## 11. Test Strategy
+
+단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 41 개 시험, 7,196 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-28).
+
+| 대상 | 확인하는 것 |
+| --- | --- |
+| `BoundedQueue` | 상한까지 수락, 상한에서 가장 오래된 것 버림과 누적 수, 거절 정책, 상한 0 보정 |
+| `StageQueue` | 밀려난 항목 반환, 닫은 뒤 남은 항목 배출, 빈 큐에서 기다리던 소비자가 닫힘에 깨어남, 생산자 4 + 소비자 1 에서 무손실, 넘칠 때 모든 항목의 행방이 계수와 일치 |
+| `SyncVerifier` | 2 ms 이내 잠김, 정확히 2 ms 는 잠김, 2 ms + 1 µs 는 거절, 채널 누락, 채널 중복, 다른 눈금의 프레임, 누적 통계 |
+| `FrameClock` | 눈금 시각, 30 fps 에서 한 시간 뒤에도 오차 없음, 다음 눈금 계산의 경계, 20~30 fps 전 범위 |
+| `SimulatedSensorSource` | 범위 준수, 같은 시드의 재현, 잘못된 범위 거절 |
+| `CsvSensorSource` | 행 해석의 경계와 실패, 없는 파일, 머리 행과 주석과 깨진 행, 반복 재생, 유효한 행이 없는 파일에서 멈춤 |
+| `UvLoop`, `MessageBus`, `StateSlot` | 루프 스레드에서의 실행, 상한 초과 거절, 던지는 작업에서 생존, 여러 스레드의 동시 post, 발행과 구독, 스냅숏 불변 |
+
+예정: 새니타이저 빌드(`address`, `thread`)는 Linux 에서 실행한다. 가상 통합 시험은 가짜 서버와 브로커가 실제로 받은 것으로 판정한다.
+
+## 12. Source Layout
+
+```text
+collection-system/
+├── 3rdparty/                     # pinned third-party libraries
+├── docs/design.md                # this document
+├── src/
+│   ├── core/                     # UvLoop, MessageBus, StateSlot, BoundedQueue, IComponent
+│   ├── model/                    # VideoFrame, SensorSample, CaptureLimits
+│   ├── pipeline/                 # StageQueue, FrameClock, SyncVerifier
+│   ├── source/                   # ISensorSource, SimulatedSensorSource, CsvSensorSource
+│   └── util/log/                 # Logger
+├── tests/                        # Catch2 unit tests
+├── tools/check-conventions       # convention checks
+├── build_project_window.bat
+└── CMakeLists.txt
+```
+
+## Appendix A. 기존 시스템의 설계 문제
+
+해당 없음. 새로 만드는 시스템이다.
+
+## Appendix B. 현장 확인 항목
+
+| # | Item | How to verify |
+| --- | --- | --- |
+| B.1 | 센서 값의 단위. 과제의 예시(24.5, 60.2, 0.03)는 단위를 밝히지 않는다. 9 절의 단위는 가정이다 | 출제자 확인 또는 실제 센서 명세 |
+| B.2 | 스레드 4 개가 같은 눈금에서 2 ms 안에 깨어나는가 | 대상 장비에서 `Release` 빌드로 측정해 3.7 절 표에 기록 |
+| B.3 | 실제 웹캠과 RTSP 스트림에서의 동작 | 장치를 연결해 수동 확인 |
+| B.4 | Ubuntu 24.04 에서의 빌드와 시험 | 대상 장비에서 실행 |
+
+## Appendix C. 미구현 항목
+
+| Item | Status |
+| --- | --- |
+| 영상 입력 (`IVideoSource` 와 파일, 웹캠, 네트워크 구현) | 미구현 |
+| 캡처, 인코딩, 저장 단계 스레드와 `std::future` 종료 전파 | 미구현 |
+| libx264 인코더와 간격별 파일 분할, 인덱스 파일 | 미구현 |
+| HTTP 상태 전송, MQTT 제어 | 미구현 |
+| 상태 서버, OpenAPI 스펙, Dockerfile (base, app) | 미구현 |
+| 재시작 없는 채널 수 변경 | 미구현 |
+| 설정 파일, 시간별 로그 파일과 보존 정리 | 미구현 |
+| 가상 통합 시험, Linux 빌드 스크립트 | 미구현 |
+
+## Appendix D. 원칙 예외
+
+| ID | Principle | Location | Reason | Mitigation | Approved by | Review when | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 없음 | | | | | | | |
+
+## 미결 항목
+
+사용자 확인을 기다리는 결정이다. 확인 전에는 해당 부분을 구현하지 않는다.
+
+| # | 항목 | 제안 |
+| --- | --- | --- |
+| 1 | 기본 채널 수와 fps | 4, 30 |
+| 2 | 파일 분할 간격의 기본값 | 180 초 (과제의 예시 "3 분") |
+| 3 | 상태 전송 주기 | 20 초 |
+| 4 | HTTP 연결과 응답 제한 시간, 재시도 | 각 3 초, 재시도 없이 다음 주기에 새 상태 전송 |
+| 5 | 큐 상한 (묶음 큐, 패킷 큐, 루프의 post 큐, 메시지 버스) | 벤치마크 뒤에 결정 |
+| 6 | 정지할 때 남은 항목을 저장하는 데 허용할 시간 | 30 초 |
+| 7 | 수집기 식별자의 필드 이름 | `collector_id` |
+| 8 | 채널 수 변경 명령의 형식 | `{"command":"set_channels","count":3}` |
+| 9 | 센서 CSV 의 열 순서와 머리 행 처리 | 현재 구현대로 |
+| 10 | 분할 파일과 인덱스 파일의 이름 규칙 | `ch0_20261128_143000.h264`. 종류, 현지 시각 순서 |
+| 11 | TLS 의 인증서 배치와 검증 방식, 계정 사용 여부 | 시험용 자체 서명 인증서, 계정 없음 |
+| 12 | TLS 에 필요한 OpenSSL 의 소스를 내려받는 것 | 승인 필요 |
