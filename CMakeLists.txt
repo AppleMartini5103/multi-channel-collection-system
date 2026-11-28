@@ -82,6 +82,8 @@ add_library(collector_core STATIC
   src/util/log/Logger.cpp
   src/util/time/TickWaiter.cpp
   src/util/time/TimeText.cpp
+  # config
+  src/config/AppConfig.cpp
   # core
   src/core/UvLoop.cpp
   # pipeline
@@ -122,10 +124,12 @@ target_compile_definitions(collector_core PUBLIC
 )
 target_compile_options(collector_core PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
 
+
 # ---- unit tests (never part of the shipped output) ----------------------------
 add_subdirectory(${CATCH2_DIR} ${CMAKE_BINARY_DIR}/3rdparty/Catch2 EXCLUDE_FROM_ALL)
 
 add_executable(collector_tests
+  tests/AppConfigTest.cpp
   tests/BoundedQueueTest.cpp
   tests/CapturePipelineTest.cpp
   tests/CsvSensorSourceTest.cpp
