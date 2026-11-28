@@ -1,0 +1,157 @@
+#include <string>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "config/AppConfig.h"
+
+namespace {
+
+// the smallest configuration that is accepted: three file channels, everything else by default
+const char* const MINIMAL_CONFIG = R"({
+  "capture": {
+    "channels": [
+      { "type": "file", "path": "ch0.mp4" },
+      { "type": "file", "path": "ch1.mp4" },
+      { "type": "file", "path": "ch2.mp4" }
+    ]
+  }
+})";
+
+std::string withCapture(const std::string& body) {
+    return R"({ "capture": { "channels": [
+      { "path": "a.mp4" }, { "path": "b.mp4" }, { "path": "c.mp4" } ], )" +
+           body + " } }";
+}
+
+std::string withSection(const std::string& section) {
+    return R"({ "capture": { "channels": [
+      { "path": "a.mp4" }, { "path": "b.mp4" }, { "path": "c.mp4" } ] }, )" +
+           section + " }";
+}
+
+}  // namespace
+
+TEST_CASE("AppConfig keeps the defaults for every key that is absent") {
+    const config_load_result result = parseAppConfig(MINIMAL_CONFIG);
+    REQUIRE(result.config.has_value());
+    const app_config& config = *result.config;
+
+    REQUIRE(config.collectorId == "collector01");
+    REQUIRE(config.fps == 30);
+    REQUIRE(config.decoderThreads == 8);
+    REQUIRE(config.channels.size() == 3);
+    REQUIRE(config.channels[0].type == channel_source_type::file);
+    REQUIRE(config.channels[0].path == "ch0.mp4");
+    REQUIRE_FALSE(config.channels[0].loop);
+    REQUIRE(config.encoderPreset == "veryfast");
+    REQUIRE_FALSE(config.encoderZeroLatency);
+    REQUIRE(config.segmentSeconds == 180);
+    REQUIRE(config.cutMode == segment_cut_mode::force_keyframe);
+    REQUIRE(config.queueFrameSets == 8);
+    REQUIRE(config.queuePackets == 64);
+    REQUIRE(config.drainLimit.count() == 30000);
+}
+
+TEST_CASE("AppConfig reads every key of the full form") {
+    const config_load_result result = parseAppConfig(R"({
+      "collector_id": "rig-07_a",
+      "capture": {
+        "fps": 20,
+        "decoder_threads": 4,
+        "channels": [
+          { "type": "file", "path": "ch0.mp4", "loop": true },
+          { "type": "webcam", "path": "0" },
+          { "type": "network", "path": "rtsp://host/stream" },
+          { "type": "file", "path": "ch3.avi" }
+        ]
+      },
+      "encoder": { "preset": "ultrafast", "zerolatency": true, "threads": 6 },
+      "storage": { "output_dir": "data/out", "segment_seconds": 60, "cut_mode": "plain_cut" },
+      "queue": { "frame_sets": 16, "packets": 128 },
+      "shutdown": { "drain_limit_ms": 5000 }
+    })");
+    REQUIRE(result.config.has_value());
+    const app_config& config = *result.config;
+
+    REQUIRE(config.collectorId == "rig-07_a");
+    REQUIRE(config.fps == 20);
+    REQUIRE(config.decoderThreads == 4);
+    REQUIRE(config.channels.size() == 4);
+    REQUIRE(config.channels[0].loop);
+    REQUIRE(config.channels[1].type == channel_source_type::webcam);
+    REQUIRE(config.channels[2].type == channel_source_type::network);
+    REQUIRE(config.channels[2].path == "rtsp://host/stream");
+    REQUIRE(config.encoderPreset == "ultrafast");
+    REQUIRE(config.encoderZeroLatency);
+    REQUIRE(config.encoderThreads == 6);
+    REQUIRE(config.outputDir == "data/out");
+    REQUIRE(config.segmentSeconds == 60);
+    REQUIRE(config.cutMode == segment_cut_mode::plain_cut);
+    REQUIRE(config.queueFrameSets == 16);
+    REQUIRE(config.queuePackets == 128);
+    REQUIRE(config.drainLimit.count() == 5000);
+}
+
+TEST_CASE("AppConfig refuses text that is not a JSON object") {
+    REQUIRE_FALSE(parseAppConfig("").config.has_value());
+    REQUIRE_FALSE(parseAppConfig("{ not json").config.has_value());
+    REQUIRE_FALSE(parseAppConfig("[1, 2, 3]").config.has_value());
+    REQUIRE_FALSE(parseAppConfig("{}").config.has_value());
+}
+
+TEST_CASE("AppConfig refuses a channel count outside 3 to 4") {
+    REQUIRE_FALSE(
+        parseAppConfig(R"({ "capture": { "channels": [ { "path": "a" }, { "path": "b" } ] } })").config.has_value());
+    REQUIRE_FALSE(parseAppConfig(R"({ "capture": { "channels": [
+        { "path": "a" }, { "path": "b" }, { "path": "c" }, { "path": "d" }, { "path": "e" } ] } })")
+                      .config.has_value());
+    const config_load_result result = parseAppConfig(R"({ "capture": { "channels": "ch0.mp4" } })");
+    REQUIRE_FALSE(result.config.has_value());
+    REQUIRE_FALSE(result.error.empty());
+}
+
+TEST_CASE("AppConfig refuses a rate outside 20 to 30") {
+    REQUIRE_FALSE(parseAppConfig(withCapture(R"("fps": 19)")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withCapture(R"("fps": 31)")).config.has_value());
+    REQUIRE(parseAppConfig(withCapture(R"("fps": 20)")).config.has_value());
+    REQUIRE(parseAppConfig(withCapture(R"("fps": 30)")).config.has_value());
+}
+
+TEST_CASE("AppConfig refuses a channel without a path or with an unknown type") {
+    REQUIRE_FALSE(parseAppConfig(R"({ "capture": { "channels": [
+        { "path": "a" }, { "path": "" }, { "path": "c" } ] } })")
+                      .config.has_value());
+    REQUIRE_FALSE(parseAppConfig(R"({ "capture": { "channels": [
+        { "path": "a" }, { "type": "usb", "path": "b" }, { "path": "c" } ] } })")
+                      .config.has_value());
+}
+
+TEST_CASE("AppConfig refuses a collector id that is not safe in a folder name") {
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("collector_id": "../escape")")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("collector_id": "")")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("collector_id": "a b")")).config.has_value());
+    REQUIRE(parseAppConfig(withSection(R"("collector_id": "Rig_1-b")")).config.has_value());
+}
+
+TEST_CASE("AppConfig refuses values outside their range") {
+    REQUIRE_FALSE(parseAppConfig(withCapture(R"("decoder_threads": 0)")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("encoder": { "threads": 65 })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("encoder": { "preset": "" })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("storage": { "segment_seconds": 0 })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("storage": { "cut_mode": "sometimes" })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("queue": { "frame_sets": 0 })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("queue": { "packets": -1 })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("shutdown": { "drain_limit_ms": -5 })")).config.has_value());
+}
+
+TEST_CASE("AppConfig refuses a value of the wrong type and says why") {
+    const config_load_result result = parseAppConfig(withCapture(R"("fps": "thirty")"));
+    REQUIRE_FALSE(result.config.has_value());
+    REQUIRE(result.error.find("invalid configuration") != std::string::npos);
+}
+
+TEST_CASE("AppConfig fails to load a file that does not exist") {
+    const config_load_result result = loadAppConfig("no_such_directory/no_such_config.json");
+    REQUIRE_FALSE(result.config.has_value());
+    REQUIRE_FALSE(result.error.empty());
+}

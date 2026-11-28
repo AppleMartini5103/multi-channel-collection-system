@@ -297,6 +297,9 @@ void CapturePipeline::runCapture(size_t channel) {
     const FrameClock clock = *_gate.clock;
 
     const TimerResolutionGuard timerResolution;
+    if (!raiseCurrentThreadPriority()) {
+        LOG_WARN(capture, sys, "thread priority not raised channel={}", channel);
+    }
     uint64_t nextAllowedTick = 0;
     uint64_t windowCount = 0;
     capture_clock_t::time_point windowStart = capture_clock_t::now();

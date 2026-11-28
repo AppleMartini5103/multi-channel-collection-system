@@ -165,7 +165,8 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 
 | Component | Period | Deadline | Handler budget | Observed worst | Conditions |
 | --- | --- | --- | --- | --- | --- |
-| 캡처 눈금 | 1 / fps (33.3 ms at 30 fps) | 묶음 내 차이 2 ms (과제 3.2) | 해당 없음 | 0.235 ms | 3 채널, 320x240, 30 fps, 2.5 초씩 5 회, 묶음 375 개 모두 통과. Windows 11, Ryzen 7 7800X3D, `Release`, 2026-11-29. 1920x1080 4 채널은 측정 예정 |
+| 캡처 눈금 | 1 / fps (33.3 ms at 30 fps) | 묶음 내 차이 2 ms (과제 3.2) | 해당 없음 | 0.235 ms | 3 채널, 320x240, 30 fps, 2.5 초씩 5 회, 묶음 375 개 모두 통과. Windows 11, Ryzen 7 7800X3D, `Release`, 2026-11-29 |
+| 캡처 눈금 | 위와 같음 | 위와 같음 | 해당 없음 | 1.620 ms | 과제 조건: 4 채널, 1920x1080, 30 fps, preset `veryfast`, 60 초씩 2 회, 묶음 3,591 개 모두 통과. 같은 장비, 2026-11-29. 캡처 스레드의 우선순위를 올리기 전에는 30 초에 묶음 하나가 4.116 ms 로 탈락했다 |
 | 상태 보고 | 20 초 (과제 3.4, 미결 확인) | 30 초 (과제 3.6) | 미결 | 측정 예정 | |
 
 ## 4. Key Design Decisions
@@ -201,7 +202,7 @@ HTTP 와 MQTT 호출은 전용 스레드에서 한다. 상대가 응답하지 �
 ### 4.6 채널마다 정해진 눈금에 깨어나 타임스탬프를 찍는다
 
 캡처 스레드는 다음 사진을 눈금 전에 미리 디코딩해 두고, 눈금 시각까지 기다린 뒤 타임스탬프만 찍는다. 디코딩에 걸리는 시간이 타임스탬프에 섞이지 않는다.
-Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로는 2 ms 를 지킬 수 없다. 캡처 스레드가 도는 동안 타이머를 1 ms 로 올리고 (`TimerResolutionGuard`), 눈금 직전 2 ms 는 잠들지 않고 양보하며 기다린다 (`waitUntilTick`). 이 2 ms 는 구현이 정한 값이다.
+Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로는 2 ms 를 지킬 수 없다. 캡처 스레드가 도는 동안 타이머를 1 ms 로 올리고 (`TimerResolutionGuard`), 눈금 직전 2 ms 는 잠들지 않고 양보하며 기다린다 (`waitUntilTick`). 이 2 ms 는 구현이 정한 값이다. 스레드는 우선순위를 올린다 (`raiseCurrentThreadPriority`, Windows 의 `THREAD_PRIORITY_HIGHEST`). 인코더 스레드가 모든 코어를 쓰는 동안 캡처 스레드가 눈금에 깨어나지 못해 묶음 하나가 4.116 ms 로 탈락한 것을 실측으로 확인하고 넣었다. Linux 에서는 아직 아무것도 하지 않는다.
 모든 입력이 열린 뒤에 공통 시계를 만든다. 0 번 눈금은 그로부터 200 ms 뒤다. 이 200 ms 도 구현이 정한 값이다.
 입력 하나가 끝나거나 읽기에 실패하면 모든 묶음이 불완전해지므로 실행 전체를 정지한다.
 
@@ -218,8 +219,8 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 
 | 큐 | 상한 | 넘칠 때 | 기록 |
 | --- | --- | --- | --- |
-| 프레임 큐 (캡처 -> 인코딩) | 설정값. 미결 | 가장 오래된 프레임을 버림. 그 눈금의 묶음은 불완전으로 탈락 | 큐의 `droppedTotal`, 검증의 `rejectedTotal` |
-| 패킷 큐 (인코딩 -> 저장) | 설정값. 미결 | 가장 오래된 패킷을 버림 | 큐의 `droppedTotal` |
+| 프레임 큐 (캡처 -> 인코딩) | `queue.frame_sets` * 채널 수. 임시값 8 묶음 | 가장 오래된 프레임을 버림. 그 눈금의 묶음은 불완전으로 탈락 | 큐의 `droppedTotal`, 검증의 `rejectedTotal` |
+| 패킷 큐 (인코딩 -> 저장) | `queue.packets`. 임시값 64 | 가장 오래된 패킷을 버림 | 큐의 `droppedTotal` |
 | 기다리는 묶음 (인코딩 스레드 안) | 4 | 가장 오래된 묶음을 불완전으로 넘김 | 조립기의 `incompleteTotal` |
 ## 5. Safety and Security Design
 
@@ -263,7 +264,25 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 
 ## 9. Configuration
 
-예정. 키 이름과 나머지 기본값은 미결 항목이 확정된 뒤에 적는다. 확정된 값은 다음과 같다.
+설정은 JSON 파일 하나다 (사용자 결정 2026-11-29). `collector --config <file>` 로 읽는다. 없는 키는 기본값을 쓰고, 모든 값은 범위를 검사한 뒤에 받아들인다. 예시는 `config/collector.example.json` 이다.
+
+| 키 | 기본값 | 허용 범위 |
+| --- | --- | --- |
+| `collector_id` | `collector01` | 영문자, 숫자, `_`, `-` 로 1~64 자 |
+| `capture.fps` | 30 | 20~30 (과제 개요) |
+| `capture.decoder_threads` | 8 | 1~64 |
+| `capture.channels[]` | 없음. 필수 | 3~4 개 (과제 개요). `type` 은 `file`, `webcam`, `network`. `path` 필수. `loop` 는 파일 전용 |
+| `encoder.preset` | `veryfast` (임시값) | x264 의 preset 이름 |
+| `encoder.zerolatency` | false | |
+| `encoder.threads` | 0 (인코더가 정함) | 0~64 |
+| `storage.output_dir` | `output` | |
+| `storage.segment_seconds` | 180 | 1~86400 |
+| `storage.cut_mode` | `force_keyframe` | `force_keyframe`, `plain_cut` |
+| `queue.frame_sets` | 8 (임시값) | 1~1024 |
+| `queue.packets` | 64 (임시값) | 1~65536 |
+| `shutdown.drain_limit_ms` | 30000 | 0~600000. 0 은 제한 없음 |
+ 벤치마크 뒤에 다시 정한다 (사용자 결정 2026-11-29). 허용 범위의 상한은 오타가 수천 개의 스레드나 큐가 되는 것을 막으려고 구현이 정한 값이다. `--duration <초>` 는 그 시간이 지나면 정지를 요청한다. 측정과 시연에 쓴다.
+ 출처는 다음과 같다.
 
 | 항목 | 기본값 | 출처 |
 | --- | --- | --- |
@@ -305,7 +324,7 @@ build_project_window.bat rebuild    REM wipe build\ first
 
 ## 11. Test Strategy
 
-단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 73 개 시험, 7,887 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-28).
+단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 83 개 시험, 7,950 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-28).
 
 | 대상 | 확인하는 것 |
 | --- | --- |
@@ -360,7 +379,7 @@ collection-system/
 | 캡처, 인코딩, 저장 단계 스레드와 `std::future` 종료 전파 (`CapturePipeline`) | 구현됨 |
 | 간격별 영상 파일 분할 (`SegmentWriter`), 인덱스 파일 (`IndexFile`) | 구현됨 |
 | 센서 값의 간격별 파일 저장 | 미구현. CSV 의 시각 형식이 미결 |
-| 실행 파일 (조립 루트) | 미구현 |
+| 실행 파일 `collector` 와 설정 파일 (`AppConfig`) | 구현됨. 파일 입력만 연결됨. 루프 스레드와 컴포넌트는 아직 연결하지 않음 |
 | HTTP 상태 전송, MQTT 제어 | 미구현 |
 | 상태 서버, OpenAPI 스펙, Dockerfile (base, app) | 미구현 |
 | 재시작 없는 채널 수 변경 | 미구현 |
