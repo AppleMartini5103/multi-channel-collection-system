@@ -1,0 +1,30 @@
+{
+  "collector_id": "collector01",
+  "capture": {
+    "fps": 30,
+    "decoder_threads": 8,
+    "channels": [
+      { "type": "file", "path": "output/testvideo/ch0_1920x1080_30fps_60s.mp4", "loop": true },
+      { "type": "file", "path": "output/testvideo/ch1_1920x1080_30fps_60s.mp4", "loop": true },
+      { "type": "file", "path": "output/testvideo/ch2_1920x1080_30fps_60s.mp4", "loop": true },
+      { "type": "file", "path": "output/testvideo/ch3_1920x1080_30fps_60s.mp4", "loop": true }
+    ]
+  },
+  "encoder": {
+    "preset": "veryfast",
+    "zerolatency": false,
+    "threads": 0
+  },
+  "storage": {
+    "output_dir": "output",
+    "segment_seconds": 180,
+    "cut_mode": "force_keyframe"
+  },
+  "queue": {
+    "frame_sets": 8,
+    "packets": 64
+  },
+  "shutdown": {
+    "drain_limit_ms": 30000
+  }
+}
