@@ -21,6 +21,16 @@ private:
 };
 
 /**
+ * @brief lets the calling thread run ahead of normal threads when it becomes ready
+ *
+ * a capture thread does almost nothing but wait for its tick, while the encoder threads keep
+ * every core busy. without this the wake-up at the tick can be held back by a whole time slice.
+ * on Windows the thread priority is raised; on other systems this does nothing
+ * @return false when the priority could not be changed
+ */
+bool raiseCurrentThreadPriority();
+
+/**
  * @brief blocks the calling thread until the steady clock reaches target
  *
  * sleeps for most of the wait and yields through the last stretch, so that the wake-up

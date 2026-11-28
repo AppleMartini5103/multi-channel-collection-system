@@ -35,6 +35,14 @@ TimerResolutionGuard::~TimerResolutionGuard() {
 #endif
 }
 
+bool raiseCurrentThreadPriority() {
+#ifdef _WIN32
+    return SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) != 0;
+#else
+    return true;
+#endif
+}
+
 void waitUntilTick(std::chrono::steady_clock::time_point target) {
     const std::chrono::steady_clock::time_point sleepEnd = target - YIELD_STRETCH;
     if (std::chrono::steady_clock::now() < sleepEnd) {
