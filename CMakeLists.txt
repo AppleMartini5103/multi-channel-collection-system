@@ -90,6 +90,8 @@ add_library(collector_core STATIC
   src/source/CsvSensorSource.cpp
   src/source/FfmpegReader.cpp
   src/source/FileVideoSource.cpp
+  # encoder
+  src/encoder/X264Encoder.cpp
 )
 target_include_directories(collector_core PUBLIC src)
 target_include_directories(collector_core SYSTEM PUBLIC
@@ -102,6 +104,7 @@ target_include_directories(collector_core SYSTEM PUBLIC
 target_link_libraries(collector_core PUBLIC
   $<LINK_ONLY:uv_a>
   ${FFMPEG_LIBRARIES}
+  ${X264_LIBRARY}
   ${FFMPEG_SYSTEM_LIBRARIES}
 )
 target_compile_definitions(collector_core PUBLIC
@@ -122,6 +125,7 @@ add_executable(collector_tests
   tests/StageQueueTest.cpp
   tests/SyncVerifierTest.cpp
   tests/UvLoopTest.cpp
+  tests/X264EncoderTest.cpp
 )
 target_link_libraries(collector_tests PRIVATE collector_core Catch2::Catch2WithMain)
 target_compile_definitions(collector_tests PRIVATE TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
