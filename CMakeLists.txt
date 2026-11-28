@@ -88,16 +88,20 @@ add_library(collector_core STATIC
   # source
   src/source/SimulatedSensorSource.cpp
   src/source/CsvSensorSource.cpp
+  src/source/FfmpegReader.cpp
 )
 target_include_directories(collector_core PUBLIC src)
 target_include_directories(collector_core SYSTEM PUBLIC
   ${SPDLOG_INCLUDE_DIR}
   ${NLOHMANN_INCLUDE_DIR}
   ${LIBUV_DIR}/include
+  ${THIRD_PARTY_INSTALL_DIR}/include
 )
 # LINK_ONLY: take the library and its system libraries, but keep its headers SYSTEM (above)
 target_link_libraries(collector_core PUBLIC
   $<LINK_ONLY:uv_a>
+  ${FFMPEG_LIBRARIES}
+  ${FFMPEG_SYSTEM_LIBRARIES}
 )
 target_compile_definitions(collector_core PUBLIC
   $<$<PLATFORM_ID:Windows>:NOMINMAX>
