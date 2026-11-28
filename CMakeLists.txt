@@ -86,6 +86,7 @@ add_library(collector_core STATIC
   src/core/UvLoop.cpp
   # pipeline
   src/pipeline/FrameClock.cpp
+  src/pipeline/FrameSetAssembler.cpp
   src/pipeline/SyncVerifier.cpp
   # source
   src/source/SimulatedSensorSource.cpp
@@ -128,6 +129,7 @@ add_executable(collector_tests
   tests/CsvSensorSourceTest.cpp
   tests/FileVideoSourceTest.cpp
   tests/FrameClockTest.cpp
+  tests/FrameSetAssemblerTest.cpp
   tests/IndexFileTest.cpp
   tests/SegmentWriterTest.cpp
   tests/SimulatedSensorSourceTest.cpp
