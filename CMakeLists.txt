@@ -51,6 +51,31 @@ set(LIBUV_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(LIBUV_BUILD_BENCH OFF CACHE BOOL "" FORCE)
 add_subdirectory(${LIBUV_DIR} ${CMAKE_BINARY_DIR}/3rdparty/libuv EXCLUDE_FROM_ALL)
 
+# x264 and FFmpeg have no CMake build. build_3rdparty_window.bat (Windows) or
+# 3rdparty/build_3rdparty.sh (Linux) builds them from the committed archives into _install/
+if(WIN32)
+  set(THIRD_PARTY_INSTALL_DIR ${CMAKE_SOURCE_DIR}/3rdparty/_install/windows-x64)
+  set(X264_LIBRARY ${THIRD_PARTY_INSTALL_DIR}/lib/libx264.lib)
+  set(FFMPEG_SYSTEM_LIBRARIES ws2_32 secur32 bcrypt)
+else()
+  set(THIRD_PARTY_INSTALL_DIR ${CMAKE_SOURCE_DIR}/3rdparty/_install/linux-x64)
+  set(X264_LIBRARY ${THIRD_PARTY_INSTALL_DIR}/lib/libx264.a)
+  set(FFMPEG_SYSTEM_LIBRARIES m pthread dl)
+endif()
+# order matters for static linking: a library comes before the ones it uses
+set(FFMPEG_LIBRARIES
+  ${THIRD_PARTY_INSTALL_DIR}/lib/libavformat.a
+  ${THIRD_PARTY_INSTALL_DIR}/lib/libavcodec.a
+  ${THIRD_PARTY_INSTALL_DIR}/lib/libswscale.a
+  ${THIRD_PARTY_INSTALL_DIR}/lib/libavutil.a
+)
+foreach(required ${X264_LIBRARY} ${FFMPEG_LIBRARIES} ${THIRD_PARTY_INSTALL_DIR}/include/x264.h)
+  if(NOT EXISTS ${required})
+    message(FATAL_ERROR "third-party build output is missing: ${required}\n"
+                        "run build_3rdparty_window.bat (Windows) or 3rdparty/build_3rdparty.sh (Linux) first")
+  endif()
+endforeach()
+
 # ---- product library ----------------------------------------------------------
 add_library(collector_core STATIC
   # util
@@ -71,7 +96,9 @@ target_include_directories(collector_core SYSTEM PUBLIC
   ${LIBUV_DIR}/include
 )
 # LINK_ONLY: take the library and its system libraries, but keep its headers SYSTEM (above)
-target_link_libraries(collector_core PUBLIC $<LINK_ONLY:uv_a>)
+target_link_libraries(collector_core PUBLIC
+  $<LINK_ONLY:uv_a>
+)
 target_compile_definitions(collector_core PUBLIC
   $<$<PLATFORM_ID:Windows>:NOMINMAX>
   $<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN>
