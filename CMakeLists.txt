@@ -57,6 +57,8 @@ add_library(collector_core STATIC
   src/util/log/Logger.cpp
   # core
   src/core/UvLoop.cpp
+  # pipeline
+  src/pipeline/FrameClock.cpp
 )
 target_include_directories(collector_core PUBLIC src)
 target_include_directories(collector_core SYSTEM PUBLIC
@@ -77,6 +79,7 @@ add_subdirectory(${CATCH2_DIR} ${CMAKE_BINARY_DIR}/3rdparty/Catch2 EXCLUDE_FROM_
 
 add_executable(collector_tests
   tests/BoundedQueueTest.cpp
+  tests/FrameClockTest.cpp
   tests/StageQueueTest.cpp
   tests/UvLoopTest.cpp
 )
