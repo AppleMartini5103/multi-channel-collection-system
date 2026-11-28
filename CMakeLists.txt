@@ -89,6 +89,7 @@ add_library(collector_core STATIC
   src/source/SimulatedSensorSource.cpp
   src/source/CsvSensorSource.cpp
   src/source/FfmpegReader.cpp
+  src/source/FileVideoSource.cpp
 )
 target_include_directories(collector_core PUBLIC src)
 target_include_directories(collector_core SYSTEM PUBLIC
@@ -115,6 +116,7 @@ add_subdirectory(${CATCH2_DIR} ${CMAKE_BINARY_DIR}/3rdparty/Catch2 EXCLUDE_FROM_
 add_executable(collector_tests
   tests/BoundedQueueTest.cpp
   tests/CsvSensorSourceTest.cpp
+  tests/FileVideoSourceTest.cpp
   tests/FrameClockTest.cpp
   tests/SimulatedSensorSourceTest.cpp
   tests/StageQueueTest.cpp
@@ -122,6 +124,7 @@ add_executable(collector_tests
   tests/UvLoopTest.cpp
 )
 target_link_libraries(collector_tests PRIVATE collector_core Catch2::Catch2WithMain)
+target_compile_definitions(collector_tests PRIVATE TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
 target_compile_options(collector_tests PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
 target_link_options(collector_tests PRIVATE ${PROJECT_SANITIZER_FLAGS})
 
