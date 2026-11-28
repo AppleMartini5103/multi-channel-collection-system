@@ -80,6 +80,7 @@ endforeach()
 add_library(collector_core STATIC
   # util
   src/util/log/Logger.cpp
+  src/util/time/TimeText.cpp
   # core
   src/core/UvLoop.cpp
   # pipeline
