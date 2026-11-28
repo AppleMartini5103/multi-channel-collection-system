@@ -122,7 +122,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
  loop thread (libuv)                         stage threads
  +----------------------------+
  | components, MessageBus,    |   capture ch0 --+
- | StateSlot, timers          |   capture ch1 --+--> set queue --> verify + encode --> packet queue --> store
+ | StateSlot, timers          |   capture ch1 --+--> frame queue -> group + verify + encode -> packet queue -> store
  +-------------+--------------+   capture ch2 --+        (StageQueue)                    (StageQueue)
                ^                  capture ch3 --+
                |
@@ -131,7 +131,8 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 ```
 
 - 과제 3.2 의 "캡처 스레드 → 인코딩 스레드 → 저장 스레드" 가 단계 스레드다. 단계 사이의 큐는 `std::mutex` 와 `std::condition_variable` 로 만든 `StageQueue` 다.
-- 단계 스레드의 종료와 예외는 `std::promise` / `std::future` 로 조립 루트에 전달한다 (예정).
+- 단계 스레드의 종료와 예외는 `std::promise` / `std::future` 로 전달한다. `CapturePipeline::wait()` 가 모든 스레드를 합류시킨 뒤 첫 실패의 이유를 돌려준다.
+- 캡처 스레드는 채널마다 하나, 인코딩 스레드와 저장 스레드는 하나씩이다. 인코딩 스레드가 프레임을 눈금별로 묶고, 검증하고, 채널마다의 인코더를 차례로 부른다.
 - 단계 스레드의 결과가 루프 스레드로 들어오는 길은 `UvLoop::post()` 하나뿐이다.
 
 ### 3.5 메시지 흐름
@@ -144,7 +145,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
    -> frame set n
    -> SyncVerifier: latest - earliest <= 2 ms ?                              (assignment 3.2, 3.3)
         locked   -> encode each channel with libx264 -> segment file per channel + index file
-        rejected -> not encoded. recorded in the index file, counted in the status
+        rejected -> not encoded. counted in the status, the change of state is logged
 ```
 
 명령 경로:
@@ -164,7 +165,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 
 | Component | Period | Deadline | Handler budget | Observed worst | Conditions |
 | --- | --- | --- | --- | --- | --- |
-| 캡처 눈금 | 1 / fps (33.3 ms at 30 fps) | 묶음 내 차이 2 ms (과제 3.2) | 해당 없음 | 측정 예정 | |
+| 캡처 눈금 | 1 / fps (33.3 ms at 30 fps) | 묶음 내 차이 2 ms (과제 3.2) | 해당 없음 | 0.235 ms | 3 채널, 320x240, 30 fps, 2.5 초씩 5 회, 묶음 375 개 모두 통과. Windows 11, Ryzen 7 7800X3D, `Release`, 2026-11-29. 1920x1080 4 채널은 측정 예정 |
 | 상태 보고 | 20 초 (과제 3.4, 미결 확인) | 30 초 (과제 3.6) | 미결 | 측정 예정 | |
 
 ## 4. Key Design Decisions
@@ -197,6 +198,29 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 
 HTTP 와 MQTT 호출은 전용 스레드에서 한다. 상대가 응답하지 않아도 캡처, 인코딩, 저장은 영향을 받지 않아야 한다. 이것은 가상 통합 시험의 판정 항목이다 (예정).
 
+### 4.6 채널마다 정해진 눈금에 깨어나 타임스탬프를 찍는다
+
+캡처 스레드는 다음 사진을 눈금 전에 미리 디코딩해 두고, 눈금 시각까지 기다린 뒤 타임스탬프만 찍는다. 디코딩에 걸리는 시간이 타임스탬프에 섞이지 않는다.
+Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로는 2 ms 를 지킬 수 없다. 캡처 스레드가 도는 동안 타이머를 1 ms 로 올리고 (`TimerResolutionGuard`), 눈금 직전 2 ms 는 잠들지 않고 양보하며 기다린다 (`waitUntilTick`). 이 2 ms 는 구현이 정한 값이다.
+모든 입력이 열린 뒤에 공통 시계를 만든다. 0 번 눈금은 그로부터 200 ms 뒤다. 이 200 ms 도 구현이 정한 값이다.
+입력 하나가 끝나거나 읽기에 실패하면 모든 묶음이 불완전해지므로 실행 전체를 정지한다.
+
+### 4.7 분할 경계는 눈금 번호로 센다
+
+파일을 나누는 시점은 `눈금 번호 / (분할 간격 * fps)` 로 정한다. 저장 스레드가 언제 도는지와 무관하게 모든 채널이 같은 눈금에서 나뉜다.
+분할 방식은 두 가지다. `force_keyframe` 은 경계의 첫 묶음을 키프레임으로 인코딩하게 하고 그 키프레임에서 파일을 바꾼다. 파일마다 따로 디코딩된다. `plain_cut` 은 경계에서 그대로 자른다. 방식은 인덱스 파일의 행마다 기록한다.
+경계의 묶음이 검증에서 탈락하면 그다음에 통과한 묶음이 키프레임이 된다.
+
+### 4.8 정지할 때 큐에 남은 것을 저장한다
+
+정지 요청 뒤에 캡처 스레드가 끝나면 프레임 큐를 닫는다. 인코딩 스레드는 남은 프레임을 처리하고 인코더가 쥐고 있던 것을 내보낸 뒤 패킷 큐를 닫는다. 저장 스레드는 남은 패킷을 쓰고 파일과 인덱스를 닫는다.
+진행률은 1 초마다 로그에 남긴다. 허용 시간 (기본 30 초) 이 지나면 남은 항목을 버리고 그 수를 상태와 로그에 남긴다.
+
+| 큐 | 상한 | 넘칠 때 | 기록 |
+| --- | --- | --- | --- |
+| 프레임 큐 (캡처 -> 인코딩) | 설정값. 미결 | 가장 오래된 프레임을 버림. 그 눈금의 묶음은 불완전으로 탈락 | 큐의 `droppedTotal`, 검증의 `rejectedTotal` |
+| 패킷 큐 (인코딩 -> 저장) | 설정값. 미결 | 가장 오래된 패킷을 버림 | 큐의 `droppedTotal` |
+| 기다리는 묶음 (인코딩 스레드 안) | 4 | 가장 오래된 묶음을 불완전으로 넘김 | 조립기의 `incompleteTotal` |
 ## 5. Safety and Security Design
 
 - 기구를 움직이는 출력이 없으므로 안전 상태 기계는 해당 없음.
@@ -281,7 +305,7 @@ build_project_window.bat rebuild    REM wipe build\ first
 
 ## 11. Test Strategy
 
-단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 54 개 시험, 7,756 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-28).
+단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 73 개 시험, 7,887 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-28).
 
 | 대상 | 확인하는 것 |
 | --- | --- |
@@ -333,8 +357,10 @@ collection-system/
 | 영상 입력 `IVideoSource` 와 파일 구현 `FileVideoSource` (FFmpeg 8.0.1) | 구현됨 |
 | 영상 입력의 웹캠, 네트워크 구현 | 미구현 |
 | libx264 인코더 `X264Encoder` (`IEncoder`) | 구현됨 |
-| 캡처, 인코딩, 저장 단계 스레드와 `std::future` 종료 전파 | 미구현 |
-| 간격별 파일 분할, 인덱스 파일 | 미구현 |
+| 캡처, 인코딩, 저장 단계 스레드와 `std::future` 종료 전파 (`CapturePipeline`) | 구현됨 |
+| 간격별 영상 파일 분할 (`SegmentWriter`), 인덱스 파일 (`IndexFile`) | 구현됨 |
+| 센서 값의 간격별 파일 저장 | 미구현. CSV 의 시각 형식이 미결 |
+| 실행 파일 (조립 루트) | 미구현 |
 | HTTP 상태 전송, MQTT 제어 | 미구현 |
 | 상태 서버, OpenAPI 스펙, Dockerfile (base, app) | 미구현 |
 | 재시작 없는 채널 수 변경 | 미구현 |
