@@ -124,6 +124,11 @@ target_compile_definitions(collector_core PUBLIC
 )
 target_compile_options(collector_core PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
 
+# ---- product executable (assembly root) ---------------------------------------
+add_executable(collector src/app/main.cpp)
+target_link_libraries(collector PRIVATE collector_core)
+target_compile_options(collector PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
+target_link_options(collector PRIVATE ${PROJECT_SANITIZER_FLAGS})
 
 # ---- unit tests (never part of the shipped output) ----------------------------
 add_subdirectory(${CATCH2_DIR} ${CMAKE_BINARY_DIR}/3rdparty/Catch2 EXCLUDE_FROM_ALL)
