@@ -70,4 +70,16 @@ target_compile_definitions(collector_core PUBLIC
 )
 target_compile_options(collector_core PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
 
+# ---- unit tests (never part of the shipped output) ----------------------------
+add_subdirectory(${CATCH2_DIR} ${CMAKE_BINARY_DIR}/3rdparty/Catch2 EXCLUDE_FROM_ALL)
+
+add_executable(collector_tests
+  tests/BoundedQueueTest.cpp
+)
+target_link_libraries(collector_tests PRIVATE collector_core Catch2::Catch2WithMain)
+target_compile_options(collector_tests PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
+target_link_options(collector_tests PRIVATE ${PROJECT_SANITIZER_FLAGS})
+
 enable_testing()
+add_test(NAME collector_tests COMMAND collector_tests)
+set_tests_properties(collector_tests PROPERTIES TIMEOUT 300)
