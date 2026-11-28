@@ -55,6 +55,8 @@ add_subdirectory(${LIBUV_DIR} ${CMAKE_BINARY_DIR}/3rdparty/libuv EXCLUDE_FROM_AL
 add_library(collector_core STATIC
   # util
   src/util/log/Logger.cpp
+  # core
+  src/core/UvLoop.cpp
 )
 target_include_directories(collector_core PUBLIC src)
 target_include_directories(collector_core SYSTEM PUBLIC
@@ -75,6 +77,7 @@ add_subdirectory(${CATCH2_DIR} ${CMAKE_BINARY_DIR}/3rdparty/Catch2 EXCLUDE_FROM_
 
 add_executable(collector_tests
   tests/BoundedQueueTest.cpp
+  tests/UvLoopTest.cpp
 )
 target_link_libraries(collector_tests PRIVATE collector_core Catch2::Catch2WithMain)
 target_compile_options(collector_tests PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
