@@ -1,0 +1,54 @@
+cmake_minimum_required(VERSION 3.16)
+project(collection_system VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "build configuration" FORCE)
+endif()
+
+# ---- warnings: errors in our code, silent in third-party code ----------------
+if(MSVC)
+  set(PROJECT_WARNINGS /W4 /WX /utf-8)
+else()
+  set(PROJECT_WARNINGS -Wall -Wextra -Wpedantic -Werror)
+endif()
+
+# ---- sanitizers (GCC and Clang) ----------------------------------------------
+set(PROJECT_SANITIZER "" CACHE STRING "empty, address or thread")
+
+set(PROJECT_SANITIZER_FLAGS)
+if(PROJECT_SANITIZER STREQUAL "address")
+  set(PROJECT_SANITIZER_FLAGS -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+elseif(PROJECT_SANITIZER STREQUAL "thread")
+  set(PROJECT_SANITIZER_FLAGS -fsanitize=thread -fno-omit-frame-pointer)
+elseif(NOT PROJECT_SANITIZER STREQUAL "")
+  message(FATAL_ERROR "unknown PROJECT_SANITIZER=${PROJECT_SANITIZER}")
+endif()
+
+# ---- third-party, pinned and committed under 3rdparty/ -----------------------
+set(LIBUV_DIR ${CMAKE_SOURCE_DIR}/3rdparty/libuv/libuv-v1.51.0)
+set(CATCH2_DIR ${CMAKE_SOURCE_DIR}/3rdparty/Catch2/Catch2-3.11.0)
+set(SPDLOG_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/3rdparty/spdlog/include)
+set(NLOHMANN_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/3rdparty/nlohmann/include)
+
+foreach(required
+    ${LIBUV_DIR}/CMakeLists.txt
+    ${CATCH2_DIR}/CMakeLists.txt
+    ${SPDLOG_INCLUDE_DIR}/spdlog/spdlog.h
+    ${NLOHMANN_INCLUDE_DIR}/nlohmann/json.hpp)
+  if(NOT EXISTS ${required})
+    message(FATAL_ERROR "third-party file is missing: ${required}")
+  endif()
+endforeach()
+
+# libuv is built from source with the project, so it follows the toolchain and architecture
+set(LIBUV_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(LIBUV_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(LIBUV_BUILD_BENCH OFF CACHE BOOL "" FORCE)
+add_subdirectory(${LIBUV_DIR} ${CMAKE_BINARY_DIR}/3rdparty/libuv EXCLUDE_FROM_ALL)
+
+enable_testing()

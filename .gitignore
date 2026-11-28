@@ -1,0 +1,8 @@
+/build/
+/build-*/
+/output/
+*.log
+.vs/
+.vscode/
+.idea/
+compile_commands.json
