@@ -77,6 +77,7 @@ add_subdirectory(${CATCH2_DIR} ${CMAKE_BINARY_DIR}/3rdparty/Catch2 EXCLUDE_FROM_
 
 add_executable(collector_tests
   tests/BoundedQueueTest.cpp
+  tests/StageQueueTest.cpp
   tests/UvLoopTest.cpp
 )
 target_link_libraries(collector_tests PRIVATE collector_core Catch2::Catch2WithMain)
