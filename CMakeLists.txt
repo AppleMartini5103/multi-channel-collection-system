@@ -51,4 +51,23 @@ set(LIBUV_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(LIBUV_BUILD_BENCH OFF CACHE BOOL "" FORCE)
 add_subdirectory(${LIBUV_DIR} ${CMAKE_BINARY_DIR}/3rdparty/libuv EXCLUDE_FROM_ALL)
 
+# ---- product library ----------------------------------------------------------
+add_library(collector_core STATIC
+  # util
+  src/util/log/Logger.cpp
+)
+target_include_directories(collector_core PUBLIC src)
+target_include_directories(collector_core SYSTEM PUBLIC
+  ${SPDLOG_INCLUDE_DIR}
+  ${NLOHMANN_INCLUDE_DIR}
+  ${LIBUV_DIR}/include
+)
+# LINK_ONLY: take the library and its system libraries, but keep its headers SYSTEM (above)
+target_link_libraries(collector_core PUBLIC $<LINK_ONLY:uv_a>)
+target_compile_definitions(collector_core PUBLIC
+  $<$<PLATFORM_ID:Windows>:NOMINMAX>
+  $<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN>
+)
+target_compile_options(collector_core PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
+
 enable_testing()
