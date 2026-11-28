@@ -60,6 +60,8 @@ add_library(collector_core STATIC
   # pipeline
   src/pipeline/FrameClock.cpp
   src/pipeline/SyncVerifier.cpp
+  # source
+  src/source/SimulatedSensorSource.cpp
 )
 target_include_directories(collector_core PUBLIC src)
 target_include_directories(collector_core SYSTEM PUBLIC
@@ -81,6 +83,7 @@ add_subdirectory(${CATCH2_DIR} ${CMAKE_BINARY_DIR}/3rdparty/Catch2 EXCLUDE_FROM_
 add_executable(collector_tests
   tests/BoundedQueueTest.cpp
   tests/FrameClockTest.cpp
+  tests/SimulatedSensorSourceTest.cpp
   tests/StageQueueTest.cpp
   tests/SyncVerifierTest.cpp
   tests/UvLoopTest.cpp
