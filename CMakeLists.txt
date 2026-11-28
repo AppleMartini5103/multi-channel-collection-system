@@ -94,6 +94,7 @@ add_library(collector_core STATIC
   # encoder
   src/encoder/X264Encoder.cpp
   # storage
+  src/storage/IndexFile.cpp
   src/storage/SegmentWriter.cpp
 )
 target_include_directories(collector_core PUBLIC src)
@@ -124,6 +125,7 @@ add_executable(collector_tests
   tests/CsvSensorSourceTest.cpp
   tests/FileVideoSourceTest.cpp
   tests/FrameClockTest.cpp
+  tests/IndexFileTest.cpp
   tests/SegmentWriterTest.cpp
   tests/SimulatedSensorSourceTest.cpp
   tests/StageQueueTest.cpp
