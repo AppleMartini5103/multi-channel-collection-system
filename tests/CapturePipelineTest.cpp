@@ -1,0 +1,312 @@
+#include <cstddef>
+#include <cstdint>
+
+#include <atomic>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <system_error>
+#include <thread>
+#include <vector>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "encoder/X264Encoder.h"
+#include "pipeline/CapturePipeline.h"
+#include "source/FfmpegReader.h"
+
+namespace {
+
+constexpr int TEST_WIDTH = 320;
+constexpr int TEST_HEIGHT = 240;
+constexpr int TEST_FPS = 30;
+constexpr size_t TEST_CHANNEL_COUNT = 3;
+constexpr uint64_t ENDLESS = 0;
+// a test that waits for the pipeline gives up after this long instead of hanging
+constexpr std::chrono::seconds TEST_WAIT_LIMIT(20);
+
+enum class fake_failure {
+    none,
+    open_fails,
+    read_throws
+};
+
+// produces pictures without any device or file. counts are atomic: the test reads them from its own thread
+class FakeVideoSource final : public IVideoSource {
+public:
+    FakeVideoSource(uint64_t pictureCount, fake_failure failure)
+        : _pictureCount(pictureCount)
+        , _failure(failure)
+        , _opened(false) {
+    }
+
+    const char* get_name() const override {
+        return "fake_video";
+    }
+
+    bool open() override {
+        if (_failure == fake_failure::open_fails) {
+            return false;
+        }
+        _opened = true;
+        return true;
+    }
+
+    std::optional<video_source_info> get_info() const override {
+        if (!_opened) {
+            return std::nullopt;
+        }
+        video_source_info info;
+        info.width = TEST_WIDTH;
+        info.height = TEST_HEIGHT;
+        info.nominalFps = TEST_FPS;
+        return info;
+    }
+
+    video_read_result read() override {
+        if (_failure == fake_failure::read_throws) {
+            throw std::runtime_error("fake read failure");
+        }
+        video_read_result result;
+        const uint64_t index = readTotal.fetch_add(1);
+        if (_pictureCount != ENDLESS && index >= _pictureCount) {
+            result.status = video_read_status::end_of_stream;
+            return result;
+        }
+        const size_t lumaSize = static_cast<size_t>(TEST_WIDTH) * TEST_HEIGHT;
+        std::shared_ptr<std::vector<uint8_t>> pixels =
+            std::make_shared<std::vector<uint8_t>>(lumaSize * 3 / 2, uint8_t{128});
+        for (size_t offset = 0; offset < lumaSize; ++offset) {
+            (*pixels)[offset] = static_cast<uint8_t>((offset + index * 4) & 0xFF);
+        }
+        result.status = video_read_status::ok;
+        result.picture.width = TEST_WIDTH;
+        result.picture.height = TEST_HEIGHT;
+        result.picture.pixels = std::move(pixels);
+        return result;
+    }
+
+    void close() override {
+        _opened = false;
+    }
+
+    std::atomic<uint64_t> readTotal{0};
+
+private:
+    uint64_t _pictureCount;
+    fake_failure _failure;
+    bool _opened;
+};
+
+class TempDirectory {
+public:
+    explicit TempDirectory(const std::string& name)
+        : _path(std::filesystem::temp_directory_path() / name) {
+        std::error_code ignored;
+        std::filesystem::remove_all(_path, ignored);
+        std::filesystem::create_directories(_path, ignored);
+    }
+
+    ~TempDirectory() {
+        std::error_code ignored;
+        std::filesystem::remove_all(_path, ignored);
+    }
+
+    TempDirectory(const TempDirectory&) = delete;
+    TempDirectory& operator=(const TempDirectory&) = delete;
+
+    const std::filesystem::path& get_path() const {
+        return _path;
+    }
+
+private:
+    std::filesystem::path _path;
+};
+
+pipeline_config makeConfig(const std::filesystem::path& outputRoot) {
+    pipeline_config config;
+    config.collectorId = "test";
+    config.fps = TEST_FPS;
+    config.encoderPreset = "ultrafast";
+    config.encoderZeroLatency = true;
+    config.encoderThreads = 1;
+    config.frameQueueCapacity = TEST_CHANNEL_COUNT * 8;
+    config.packetQueueCapacity = 64;
+    config.outputRoot = outputRoot;
+    config.segmentSeconds = 1;
+    config.cutMode = segment_cut_mode::force_keyframe;
+    config.drainLimit = std::chrono::seconds(10);
+    return config;
+}
+
+std::vector<std::unique_ptr<IVideoSource>> makeSources(size_t count, uint64_t pictureCount,
+                                                       fake_failure lastFailure = fake_failure::none) {
+    std::vector<std::unique_ptr<IVideoSource>> sources;
+    for (size_t channel = 0; channel < count; ++channel) {
+        const fake_failure failure = channel + 1 == count ? lastFailure : fake_failure::none;
+        sources.push_back(std::make_unique<FakeVideoSource>(pictureCount, failure));
+    }
+    return sources;
+}
+
+std::unique_ptr<IEncoder> makeEncoder() {
+    return std::make_unique<X264Encoder>();
+}
+
+uint64_t countDecodedPictures(const std::filesystem::path& path) {
+    ffmpeg_reader_config config;
+    config.url = path.string();
+    FfmpegReader reader(config);
+    if (!reader.open()) {
+        return 0;
+    }
+    uint64_t count = 0;
+    while (reader.read().status == video_read_status::ok) {
+        count += 1;
+    }
+    return count;
+}
+
+struct index_row {
+    size_t channel = 0;
+    std::string fileName;
+    uint64_t packetCount = 0;
+    bool startsWithKeyframe = false;
+};
+
+// columns: segment,channel,file,first_tick,last_tick,packets,bytes,cut_mode,starts_with_keyframe
+std::vector<index_row> readIndex(const std::filesystem::path& path) {
+    std::vector<index_row> rows;
+    std::ifstream file(path);
+    std::string line;
+    std::getline(file, line);  // header
+    while (std::getline(file, line)) {
+        std::vector<std::string> fields;
+        size_t start = 0;
+        for (;;) {
+            const size_t comma = line.find(',', start);
+            fields.push_back(line.substr(start, comma == std::string::npos ? comma : comma - start));
+            if (comma == std::string::npos) {
+                break;
+            }
+            start = comma + 1;
+        }
+        if (fields.size() != 9) {
+            continue;
+        }
+        index_row row;
+        row.channel = static_cast<size_t>(std::stoull(fields[1]));
+        row.fileName = fields[2];
+        row.packetCount = std::stoull(fields[5]);
+        row.startsWithKeyframe = fields[8] == "1";
+        rows.push_back(row);
+    }
+    return rows;
+}
+
+}  // namespace
+
+TEST_CASE("CapturePipeline refuses a channel count or a rate outside the allowed range") {
+    TempDirectory directory("collector_pipeline_refuse");
+    {
+        CapturePipeline pipeline(makeConfig(directory.get_path()), makeSources(2, ENDLESS), makeEncoder);
+        REQUIRE_FALSE(pipeline.start());
+    }
+    {
+        pipeline_config config = makeConfig(directory.get_path());
+        config.fps = 10;
+        CapturePipeline pipeline(config, makeSources(TEST_CHANNEL_COUNT, ENDLESS), makeEncoder);
+        REQUIRE_FALSE(pipeline.start());
+    }
+    {
+        pipeline_config config = makeConfig(directory.get_path());
+        config.frameQueueCapacity = 0;
+        CapturePipeline pipeline(config, makeSources(TEST_CHANNEL_COUNT, ENDLESS), makeEncoder);
+        REQUIRE_FALSE(pipeline.start());
+    }
+}
+
+TEST_CASE("CapturePipeline stores every verified set as a decodable segment file per channel") {
+    constexpr uint64_t PICTURE_COUNT = 75;  // 2.5 seconds: the run crosses two segment boundaries
+    TempDirectory directory("collector_pipeline_store");
+    CapturePipeline pipeline(makeConfig(directory.get_path()), makeSources(TEST_CHANNEL_COUNT, PICTURE_COUNT),
+                             makeEncoder);
+    REQUIRE(pipeline.start());
+    const pipeline_result result = pipeline.wait();
+    const pipeline_status status = pipeline.get_status();
+
+    INFO("verified=" << status.sync.verifiedTotal << " locked=" << status.sync.lockedTotal << " rejected="
+                     << status.sync.rejectedTotal << " worst_offset_us=" << status.sync.worstOffset.count() / 1000);
+    REQUIRE(result.ok);
+    REQUIRE(status.sync.lockedTotal > 0);
+    REQUIRE(status.sync.lockedTotal + status.sync.rejectedTotal == status.sync.verifiedTotal);
+    REQUIRE(status.encodedSetTotal == status.sync.lockedTotal);
+    // zero latency: one packet per picture, and nothing was dropped on the way to the files
+    REQUIRE(status.packetQueue.droppedTotal == 0);
+    REQUIRE(status.storedPacketTotal == status.encodedSetTotal * TEST_CHANNEL_COUNT);
+    REQUIRE(status.writeFailureTotal == 0);
+    REQUIRE(status.discardedAtStopTotal == 0);
+
+    REQUIRE(std::filesystem::exists(status.sessionDirectory / "index.csv"));
+    const std::vector<index_row> rows = readIndex(status.sessionDirectory / "index.csv");
+    REQUIRE(rows.size() >= TEST_CHANNEL_COUNT * 2);
+
+    uint64_t indexedPackets = 0;
+    for (const index_row& row : rows) {
+        REQUIRE(row.channel < TEST_CHANNEL_COUNT);
+        REQUIRE(row.startsWithKeyframe);
+        REQUIRE(countDecodedPictures(status.sessionDirectory / row.fileName) == row.packetCount);
+        indexedPackets += row.packetCount;
+    }
+    REQUIRE(indexedPackets == status.storedPacketTotal);
+}
+
+TEST_CASE("CapturePipeline reports the failure of a source that cannot be opened") {
+    TempDirectory directory("collector_pipeline_open_failure");
+    CapturePipeline pipeline(makeConfig(directory.get_path()),
+                             makeSources(TEST_CHANNEL_COUNT, ENDLESS, fake_failure::open_fails), makeEncoder);
+    REQUIRE(pipeline.start());
+    const pipeline_result result = pipeline.wait();
+
+    REQUIRE_FALSE(result.ok);
+    REQUIRE(result.error.find("open failed") != std::string::npos);
+    REQUIRE(pipeline.get_status().encodedSetTotal == 0);
+}
+
+TEST_CASE("CapturePipeline carries an exception of a capture thread to the caller of wait") {
+    TempDirectory directory("collector_pipeline_exception");
+    CapturePipeline pipeline(makeConfig(directory.get_path()),
+                             makeSources(TEST_CHANNEL_COUNT, ENDLESS, fake_failure::read_throws), makeEncoder);
+    REQUIRE(pipeline.start());
+    const pipeline_result result = pipeline.wait();
+
+    REQUIRE_FALSE(result.ok);
+    REQUIRE(result.error == "fake read failure");
+}
+
+TEST_CASE("CapturePipeline ends on a stop request and saves what was queued") {
+    TempDirectory directory("collector_pipeline_stop");
+    CapturePipeline pipeline(makeConfig(directory.get_path()), makeSources(TEST_CHANNEL_COUNT, ENDLESS), makeEncoder);
+    REQUIRE(pipeline.start());
+
+    // wait for real progress instead of a fixed time
+    const std::chrono::steady_clock::time_point limit = std::chrono::steady_clock::now() + TEST_WAIT_LIMIT;
+    while (pipeline.get_status().encodedSetTotal < 10 && std::chrono::steady_clock::now() < limit) {
+        std::this_thread::yield();
+    }
+    REQUIRE(pipeline.get_status().encodedSetTotal >= 10);
+
+    pipeline.requestStop();
+    const pipeline_result result = pipeline.wait();
+    const pipeline_status status = pipeline.get_status();
+
+    REQUIRE(result.ok);
+    REQUIRE(status.discardedAtStopTotal == 0);
+    REQUIRE(status.storedPacketTotal == status.encodedSetTotal * TEST_CHANNEL_COUNT);
+    REQUIRE(status.frameQueue.size == 0);
+    REQUIRE(status.packetQueue.size == 0);
+}

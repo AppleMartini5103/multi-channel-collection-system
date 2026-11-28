@@ -85,6 +85,7 @@ add_library(collector_core STATIC
   # core
   src/core/UvLoop.cpp
   # pipeline
+  src/pipeline/CapturePipeline.cpp
   src/pipeline/FrameClock.cpp
   src/pipeline/FrameSetAssembler.cpp
   src/pipeline/SyncVerifier.cpp
@@ -126,6 +127,7 @@ add_subdirectory(${CATCH2_DIR} ${CMAKE_BINARY_DIR}/3rdparty/Catch2 EXCLUDE_FROM_
 
 add_executable(collector_tests
   tests/BoundedQueueTest.cpp
+  tests/CapturePipelineTest.cpp
   tests/CsvSensorSourceTest.cpp
   tests/FileVideoSourceTest.cpp
   tests/FrameClockTest.cpp

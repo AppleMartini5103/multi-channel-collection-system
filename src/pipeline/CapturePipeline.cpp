@@ -1,0 +1,583 @@
+#include "pipeline/CapturePipeline.h"
+
+#include <algorithm>
+#include <exception>
+#include <stdexcept>
+#include <system_error>
+#include <utility>
+
+#include "model/CaptureLimits.h"
+#include "pipeline/FrameSetAssembler.h"
+#include "pipeline/SyncVerifier.h"
+#include "storage/IndexFile.h"
+#include "util/log/Logger.h"
+#include "util/time/TickWaiter.h"
+#include "util/time/TimeText.h"
+
+namespace {
+
+// tick 0 lies this far after the last source has opened, so every capture thread reaches its
+// first wait before the first tick
+constexpr std::chrono::milliseconds START_LEAD(200);
+
+// sets that may wait for a missing channel before the oldest is given up (P5)
+constexpr size_t MAX_WAITING_SETS = 4;
+
+constexpr std::chrono::seconds FPS_WINDOW(1);
+constexpr std::chrono::seconds DRAIN_REPORT_PERIOD(1);
+
+int64_t toNanoseconds(std::chrono::steady_clock::time_point time) {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(time.time_since_epoch()).count();
+}
+
+// logs how far the saving of the queued items has got, at most once per period
+class DrainReporter {
+public:
+    explicit DrainReporter(const char* stage)
+        : _stage(stage)
+        , _total(0)
+        , _started(false) {
+    }
+
+    void report(size_t remaining) {
+        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+        if (!_started) {
+            _started = true;
+            _total = remaining + 1;  // the item in hand counts
+            _lastReport = now;
+            LOG_INFO(app, life, "drain started stage={} queued={}", _stage, _total);
+            return;
+        }
+        if (now - _lastReport < DRAIN_REPORT_PERIOD) {
+            return;
+        }
+        _lastReport = now;
+        const size_t done = _total > remaining ? _total - remaining : 0;
+        LOG_INFO(app, life, "drain progress stage={} percent={} remaining={}", _stage, done * 100 / _total, remaining);
+    }
+
+private:
+    const char* _stage;
+    size_t _total;
+    bool _started;
+    std::chrono::steady_clock::time_point _lastReport;
+};
+
+}  // namespace
+
+CapturePipeline::CapturePipeline(const pipeline_config& config, std::vector<std::unique_ptr<IVideoSource>> sources,
+                                 encoder_factory_t encoderFactory)
+    : _config(config)
+    , _sources(std::move(sources))
+    , _encoderFactory(std::move(encoderFactory))
+    , _channelCount(_sources.size())
+    , _frameQueue(config.frameQueueCapacity, overflow_policy::drop_oldest)
+    , _packetQueue(config.packetQueueCapacity, overflow_policy::drop_oldest)
+    , _stopRequested(false)
+    , _stopTimeNs(0)
+    , _activeCaptures(0)
+    , _queuedFrames(std::make_unique<std::atomic<int64_t>[]>(_sources.size()))
+    , _started(false) {
+    for (size_t channel = 0; channel < _channelCount; ++channel) {
+        _queuedFrames[channel].store(0);
+    }
+}
+
+CapturePipeline::~CapturePipeline() {
+    requestStop();
+    for (std::thread& thread : _threads) {
+        if (thread.joinable()) {
+            thread.join();
+        }
+    }
+}
+
+bool CapturePipeline::start() {
+    if (_started) {
+        LOG_ERROR(app, cfg, "pipeline start refused reason=already_started");
+        return false;
+    }
+    if (!isValidChannelCount(_channelCount) || !isValidCaptureFps(_config.fps)) {
+        LOG_ERROR(app, cfg, "pipeline start refused reason=out_of_range channels={} fps={}", _channelCount,
+                  _config.fps);
+        return false;
+    }
+    if (_config.frameQueueCapacity < _channelCount || _config.packetQueueCapacity == 0 || _config.segmentSeconds == 0 ||
+        _config.outputRoot.empty() || !_encoderFactory) {
+        LOG_ERROR(app, cfg, "pipeline start refused reason=bad_config frame_queue={} packet_queue={} segment_s={}",
+                  _config.frameQueueCapacity, _config.packetQueueCapacity, _config.segmentSeconds);
+        return false;
+    }
+    for (const std::unique_ptr<IVideoSource>& source : _sources) {
+        if (source == nullptr) {
+            LOG_ERROR(app, cfg, "pipeline start refused reason=missing_source");
+            return false;
+        }
+    }
+
+    _gate.infos.resize(_channelCount);
+    {
+        const std::lock_guard<std::mutex> lock(_statusMutex);
+        _status.channels.resize(_channelCount);
+        for (size_t channel = 0; channel < _channelCount; ++channel) {
+            _status.channels[channel].id = channel;
+        }
+    }
+
+    const size_t threadCount = _channelCount + 2;
+    _promises.resize(threadCount);
+    _futures.reserve(threadCount);
+    for (std::promise<void>& promise : _promises) {
+        _futures.push_back(promise.get_future());
+    }
+    _activeCaptures.store(_channelCount);
+    _started = true;
+
+    _threads.reserve(threadCount);
+    for (size_t channel = 0; channel < _channelCount; ++channel) {
+        _threads.emplace_back([this, channel]() {
+            runStage(_promises[channel], "capture", [this, channel]() {
+                runCapture(channel);
+            });
+            onCaptureEnded();
+        });
+    }
+    _threads.emplace_back([this]() {
+        runStage(_promises[_channelCount], "encode", [this]() {
+            runEncode();
+        });
+        // whatever ended the encode stage, the store stage must see the end of its input
+        _packetQueue.close();
+    });
+    _threads.emplace_back([this]() {
+        runStage(_promises[_channelCount + 1], "store", [this]() {
+            runStore();
+        });
+    });
+    LOG_INFO(app, life, "pipeline started channels={} fps={} segment_s={} cut_mode={}", _channelCount, _config.fps,
+             _config.segmentSeconds, toText(_config.cutMode));
+    return true;
+}
+
+void CapturePipeline::requestStop() {
+    bool expected = false;
+    if (!_stopRequested.compare_exchange_strong(expected, true)) {
+        return;
+    }
+    _stopTimeNs.store(toNanoseconds(std::chrono::steady_clock::now()));
+    {
+        // taken so that a thread between its check and its wait cannot miss the wake-up
+        const std::lock_guard<std::mutex> lock(_gate.mutex);
+    }
+    _gate.changed.notify_all();
+    LOG_INFO(app, life, "pipeline stop requested");
+}
+
+pipeline_result CapturePipeline::wait() {
+    pipeline_result result;
+    if (!_started) {
+        result.error = "not started";
+        return result;
+    }
+    for (std::thread& thread : _threads) {
+        if (thread.joinable()) {
+            thread.join();
+        }
+    }
+    result.ok = true;
+    for (std::future<void>& future : _futures) {
+        if (!future.valid()) {
+            continue;
+        }
+        try {
+            future.get();
+        } catch (const std::exception& error) {
+            if (result.ok) {
+                result.ok = false;
+                result.error = error.what();
+            }
+        } catch (...) {
+            if (result.ok) {
+                result.ok = false;
+                result.error = "unknown exception";
+            }
+        }
+    }
+    LOG_INFO(app, life, "pipeline ended ok={} error={}", result.ok, result.error.empty() ? "none" : result.error);
+    return result;
+}
+
+pipeline_status CapturePipeline::get_status() const {
+    pipeline_status snapshot;
+    {
+        const std::lock_guard<std::mutex> lock(_statusMutex);
+        snapshot = _status;
+    }
+    for (size_t channel = 0; channel < snapshot.channels.size(); ++channel) {
+        const int64_t queued = _queuedFrames[channel].load();
+        snapshot.channels[channel].queueLength = queued > 0 ? static_cast<uint64_t>(queued) : 0;
+    }
+    snapshot.frameQueue = _frameQueue.get_stats();
+    snapshot.packetQueue = _packetQueue.get_stats();
+    return snapshot;
+}
+
+template <typename Body>
+void CapturePipeline::runStage(std::promise<void>& done, const char* name, Body body) {
+    try {
+        body();
+        done.set_value();
+    } catch (const std::exception& error) {
+        LOG_ERROR(app, sys, "stage failed stage={} reason={}", name, error.what());
+        done.set_exception(std::current_exception());
+        requestStop();
+    } catch (...) {
+        LOG_ERROR(app, sys, "stage failed stage={} reason=unknown_exception", name);
+        done.set_exception(std::current_exception());
+        requestStop();
+    }
+}
+
+// blocks until the common clock exists. false when the pipeline is stopping or a source failed
+bool CapturePipeline::waitForGate() {
+    std::unique_lock<std::mutex> lock(_gate.mutex);
+    _gate.changed.wait(lock, [this]() {
+        return _gate.open || _gate.failed || _stopRequested.load();
+    });
+    return _gate.open && !_stopRequested.load();
+}
+
+void CapturePipeline::onCaptureEnded() {
+    if (_activeCaptures.fetch_sub(1) == 1) {
+        // the last capture thread is gone: the encode stage may finish what is queued and end
+        _frameQueue.close();
+    }
+}
+
+bool CapturePipeline::isDrainOver() const {
+    if (!_stopRequested.load() || _config.drainLimit.count() <= 0) {
+        return false;
+    }
+    const int64_t elapsed = toNanoseconds(std::chrono::steady_clock::now()) - _stopTimeNs.load();
+    return elapsed > std::chrono::duration_cast<std::chrono::nanoseconds>(_config.drainLimit).count();
+}
+
+void CapturePipeline::runCapture(size_t channel) {
+    IVideoSource& source = *_sources[channel];
+    if (!source.open()) {
+        {
+            const std::lock_guard<std::mutex> lock(_gate.mutex);
+            _gate.failed = true;
+        }
+        _gate.changed.notify_all();
+        throw std::runtime_error("video source open failed channel=" + std::to_string(channel));
+    }
+    const std::optional<video_source_info> info = source.get_info();
+    {
+        const std::lock_guard<std::mutex> lock(_gate.mutex);
+        if (info.has_value()) {
+            _gate.infos[channel] = *info;
+        }
+        _gate.readyCount += 1;
+        if (_gate.readyCount == _channelCount && !_gate.failed) {
+            _gate.clock.emplace(capture_clock_t::now() + START_LEAD, _config.fps);
+            _gate.tickZeroWall = std::chrono::system_clock::now() + START_LEAD;
+            _gate.open = true;
+        }
+    }
+    _gate.changed.notify_all();
+    if (!info.has_value()) {
+        source.close();
+        throw std::runtime_error("video source gave no picture size channel=" + std::to_string(channel));
+    }
+    if (!waitForGate()) {
+        source.close();
+        return;
+    }
+    const FrameClock clock = *_gate.clock;
+
+    const TimerResolutionGuard timerResolution;
+    uint64_t nextAllowedTick = 0;
+    uint64_t windowCount = 0;
+    capture_clock_t::time_point windowStart = capture_clock_t::now();
+
+    // the picture is decoded before its tick, so that at the tick only the stamp is left to do
+    video_read_result next = source.read();
+    while (!_stopRequested.load()) {
+        if (next.status != video_read_status::ok) {
+            LOG_INFO(capture, life, "source ended channel={} reason={}", channel,
+                     next.status == video_read_status::end_of_stream ? "end_of_stream" : "read_failed");
+            // one channel without pictures leaves every set incomplete: the run ends here
+            requestStop();
+            break;
+        }
+        const uint64_t tick = std::max(clock.get_next_tick(capture_clock_t::now()), nextAllowedTick);
+        waitUntilTick(clock.get_tick_time(tick));
+        if (_stopRequested.load()) {
+            break;
+        }
+
+        video_frame frame;
+        frame.channel = channel;
+        frame.tick = tick;
+        frame.timestamp = capture_clock_t::now();
+        frame.width = next.picture.width;
+        frame.height = next.picture.height;
+        frame.pixels = std::move(next.picture.pixels);
+        nextAllowedTick = tick + 1;
+
+        _queuedFrames[channel].fetch_add(1);
+        stage_push_outcome<video_frame> outcome = _frameQueue.push(std::move(frame));
+        if (outcome.result == push_result::rejected) {
+            _queuedFrames[channel].fetch_sub(1);
+        } else if (outcome.evicted.has_value()) {
+            // the queue counts the drop; the set of the evicted frame will be rejected as incomplete
+            _queuedFrames[outcome.evicted->channel].fetch_sub(1);
+        }
+
+        windowCount += 1;
+        const capture_clock_t::time_point now = capture_clock_t::now();
+        const bool windowOver = now - windowStart >= FPS_WINDOW;
+        {
+            const std::lock_guard<std::mutex> lock(_statusMutex);
+            _status.channels[channel].capturedTotal += 1;
+            if (windowOver) {
+                _status.channels[channel].fps =
+                    static_cast<double>(windowCount) / std::chrono::duration<double>(now - windowStart).count();
+            }
+        }
+        if (windowOver) {
+            windowCount = 0;
+            windowStart = now;
+        }
+
+        next = source.read();
+    }
+    source.close();
+}
+
+void CapturePipeline::runEncode() {
+    if (!waitForGate()) {
+        // nothing will be encoded. the queue is emptied so that its counters stay consistent
+        while (_frameQueue.popWait().has_value()) {
+        }
+        return;
+    }
+
+    std::vector<std::unique_ptr<IEncoder>> encoders;
+    encoders.reserve(_channelCount);
+    for (size_t channel = 0; channel < _channelCount; ++channel) {
+        encoder_config encoderConfig;
+        encoderConfig.width = _gate.infos[channel].width;
+        encoderConfig.height = _gate.infos[channel].height;
+        encoderConfig.fps = _config.fps;
+        encoderConfig.preset = _config.encoderPreset;
+        encoderConfig.zeroLatency = _config.encoderZeroLatency;
+        encoderConfig.threads = _config.encoderThreads;
+        std::unique_ptr<IEncoder> encoder = _encoderFactory();
+        if (encoder == nullptr || !encoder->open(encoderConfig)) {
+            throw std::runtime_error("encoder open failed channel=" + std::to_string(channel));
+        }
+        encoders.push_back(std::move(encoder));
+    }
+
+    const uint64_t segmentTicks = _config.segmentSeconds * static_cast<uint64_t>(_config.fps);
+    FrameSetAssembler assembler(_channelCount, MAX_WAITING_SETS);
+    SyncVerifier verifier(SYNC_TOLERANCE);
+    DrainReporter drain("encode");
+    std::vector<frame_set> ready;
+    std::vector<encoded_packet> packets;
+    bool hasEncoded = false;
+    bool lastLocked = true;
+    uint64_t lastSegment = 0;
+    uint64_t discarded = 0;
+
+    const auto pushPackets = [this, &packets](size_t channel) {
+        for (encoded_packet& packet : packets) {
+            queued_packet item;
+            item.channel = channel;
+            item.packet = std::move(packet);
+            // a full queue drops its oldest packet; the queue counts it
+            _packetQueue.push(std::move(item));
+        }
+        packets.clear();
+    };
+
+    const auto processSet = [&](frame_set& set) {
+        const sync_result verdict = verifier.verify(set, _channelCount);
+        const bool locked = verdict.verdict == sync_verdict::locked;
+        {
+            const std::lock_guard<std::mutex> lock(_statusMutex);
+            _status.sync = verifier.get_stats();
+        }
+        if (locked != lastLocked) {
+            // one line per change, not per set: a dead channel would otherwise write 30 lines a second
+            if (locked) {
+                LOG_INFO(sync, stat, "sync locked tick={} offset_us={}", set.tick,
+                         std::chrono::duration_cast<std::chrono::microseconds>(verdict.maxOffset).count());
+            } else {
+                LOG_WARN(sync, stat, "sync lost tick={} frames={} offset_us={}", set.tick, set.frames.size(),
+                         std::chrono::duration_cast<std::chrono::microseconds>(verdict.maxOffset).count());
+            }
+            lastLocked = locked;
+        }
+        if (!locked) {
+            return;  // assignment 3.3: only verified sets are encoded. the verifier counted the rejection
+        }
+
+        std::sort(set.frames.begin(), set.frames.end(), [](const video_frame& left, const video_frame& right) {
+            return left.channel < right.channel;
+        });
+        const uint64_t segment = set.tick / segmentTicks;
+        const bool forceKeyframe =
+            _config.cutMode == segment_cut_mode::force_keyframe && (!hasEncoded || segment != lastSegment);
+        for (const video_frame& frame : set.frames) {
+            decoded_picture picture;
+            picture.width = frame.width;
+            picture.height = frame.height;
+            picture.pixels = frame.pixels;
+            if (!encoders[frame.channel]->encode(picture, set.tick, forceKeyframe, packets)) {
+                throw std::runtime_error("encode failed channel=" + std::to_string(frame.channel));
+            }
+            pushPackets(frame.channel);
+        }
+        hasEncoded = true;
+        lastSegment = segment;
+        const std::lock_guard<std::mutex> lock(_statusMutex);
+        _status.encodedSetTotal += 1;
+    };
+
+    for (;;) {
+        std::optional<video_frame> frame = _frameQueue.popWait();
+        if (!frame.has_value()) {
+            break;
+        }
+        _queuedFrames[frame->channel].fetch_sub(1);
+        if (_stopRequested.load()) {
+            if (isDrainOver()) {
+                discarded += 1;
+                continue;
+            }
+            drain.report(_frameQueue.get_stats().size);
+        }
+        assembler.add(std::move(*frame), ready);
+        for (frame_set& set : ready) {
+            processSet(set);
+        }
+        ready.clear();
+    }
+
+    if (!isDrainOver()) {
+        assembler.flush(ready);
+        for (frame_set& set : ready) {
+            processSet(set);
+        }
+        for (size_t channel = 0; channel < _channelCount; ++channel) {
+            if (!encoders[channel]->flush(packets)) {
+                throw std::runtime_error("encoder flush failed channel=" + std::to_string(channel));
+            }
+            pushPackets(channel);
+        }
+    }
+    for (std::unique_ptr<IEncoder>& encoder : encoders) {
+        encoder->close();
+    }
+
+    const frame_set_assembler_stats assembled = assembler.get_stats();
+    LOG_INFO(encode, stat, "encode stage ended complete_sets={} incomplete_sets={} late_frames={} discarded={}",
+             assembled.completeTotal, assembled.incompleteTotal, assembled.lateTotal, discarded);
+    if (discarded > 0) {
+        const std::lock_guard<std::mutex> lock(_statusMutex);
+        _status.discardedAtStopTotal += discarded;
+    }
+}
+
+void CapturePipeline::runStore() {
+    if (!waitForGate()) {
+        while (_packetQueue.popWait().has_value()) {
+        }
+        return;
+    }
+
+    const std::filesystem::path directory =
+        _config.outputRoot / (_config.collectorId + "_" + formatFileTime(_gate.tickZeroWall));
+    std::error_code created;
+    std::filesystem::create_directories(directory, created);
+    if (created) {
+        throw std::runtime_error("output directory could not be created: " + directory.string());
+    }
+    {
+        const std::lock_guard<std::mutex> lock(_statusMutex);
+        _status.sessionDirectory = directory;
+    }
+
+    IndexFile index;
+    if (!index.open(directory / "index.csv")) {
+        throw std::runtime_error("index file could not be opened in " + directory.string());
+    }
+    std::vector<std::unique_ptr<SegmentWriter>> writers;
+    writers.reserve(_channelCount);
+    for (size_t channel = 0; channel < _channelCount; ++channel) {
+        segment_writer_config writerConfig;
+        writerConfig.directory = directory;
+        writerConfig.channel = channel;
+        writerConfig.fps = _config.fps;
+        writerConfig.segmentTicks = _config.segmentSeconds * static_cast<uint64_t>(_config.fps);
+        writerConfig.cutMode = _config.cutMode;
+        writerConfig.tickZeroTime = _gate.tickZeroWall;
+        writers.push_back(std::make_unique<SegmentWriter>(writerConfig));
+    }
+
+    DrainReporter drain("store");
+    std::vector<segment_record> closed;
+    uint64_t discarded = 0;
+    uint64_t failures = 0;
+    const auto recordClosed = [&]() {
+        for (const segment_record& record : closed) {
+            if (!index.append(record)) {
+                failures += 1;
+            }
+        }
+        closed.clear();
+    };
+
+    for (;;) {
+        std::optional<queued_packet> item = _packetQueue.popWait();
+        if (!item.has_value()) {
+            break;
+        }
+        if (_stopRequested.load()) {
+            if (isDrainOver()) {
+                discarded += 1;
+                continue;
+            }
+            drain.report(_packetQueue.get_stats().size);
+        }
+        // P3: the channel index travelled through a queue; it is checked before it is used
+        if (item->channel >= writers.size()) {
+            failures += 1;
+            LOG_ERROR(store, prot, "packet refused reason=bad_channel channel={}", item->channel);
+            continue;
+        }
+        const bool written = writers[item->channel]->write(item->packet, closed);
+        recordClosed();
+        const std::lock_guard<std::mutex> lock(_statusMutex);
+        if (written) {
+            _status.storedPacketTotal += 1;
+        } else {
+            _status.writeFailureTotal += 1;
+        }
+    }
+
+    for (std::unique_ptr<SegmentWriter>& writer : writers) {
+        writer->close(closed);
+    }
+    recordClosed();
+    index.close();
+
+    LOG_INFO(store, stat, "store stage ended segments={} discarded={} index_failures={} directory={}",
+             index.get_row_total(), discarded, failures, directory.string());
+    const std::lock_guard<std::mutex> lock(_statusMutex);
+    _status.discardedAtStopTotal += discarded;
+    _status.writeFailureTotal += failures;
+}
