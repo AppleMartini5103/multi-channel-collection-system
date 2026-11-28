@@ -80,6 +80,7 @@ endforeach()
 add_library(collector_core STATIC
   # util
   src/util/log/Logger.cpp
+  src/util/time/TickWaiter.cpp
   src/util/time/TimeText.cpp
   # core
   src/core/UvLoop.cpp
@@ -110,6 +111,8 @@ target_link_libraries(collector_core PUBLIC
   ${FFMPEG_LIBRARIES}
   ${X264_LIBRARY}
   ${FFMPEG_SYSTEM_LIBRARIES}
+  # timeBeginPeriod, for the 1 ms timer the capture threads wait on
+  $<$<PLATFORM_ID:Windows>:winmm>
 )
 target_compile_definitions(collector_core PUBLIC
   $<$<PLATFORM_ID:Windows>:NOMINMAX>
