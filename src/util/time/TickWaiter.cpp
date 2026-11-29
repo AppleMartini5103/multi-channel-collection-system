@@ -2,6 +2,10 @@
 
 #include <thread>
 
+#if defined(_MSC_VER) || defined(__x86_64__) || defined(__i386__)
+#include <immintrin.h>
+#endif
+
 #ifdef _WIN32
 #include <windows.h>
 
@@ -51,4 +55,12 @@ void waitUntilTick(std::chrono::steady_clock::time_point target) {
     while (std::chrono::steady_clock::now() < target) {
         std::this_thread::yield();
     }
+}
+
+void relaxProcessor() {
+#if defined(_MSC_VER) || defined(__x86_64__) || defined(__i386__)
+    _mm_pause();
+#else
+    std::this_thread::yield();
+#endif
 }
