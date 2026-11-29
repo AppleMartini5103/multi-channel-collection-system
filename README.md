@@ -17,6 +17,9 @@ Measured at the assignment's condition (4 channels, 1920x1080, 30 fps, preset `v
 | Memory | **1,873 MB** peak working set |
 | Queue drops | 0 frames, 0 packets |
 
+One hour at the same condition: 107,995 frame sets, 107,993 within 2 ms, worst offset 0.434 ms,
+2 sets rejected because one channel's read outlasted the wait limit (section 5.3).
+
 The first design let every channel wake on its own timer and lost 4 frame sets in 215 s with a worst
 offset of 5.198 ms. Section 5 describes how the cause was found and what replaced it.
 
@@ -336,6 +339,19 @@ One limit remains and is stated rather than hidden. In the 8 ms run the whole sy
 about 115 ms once, and three ticks out of 9,000 produced no frame at all. No wait limit covers a
 stall that long. Those ticks are not failed sets, they are gaps, and `unwaited_ticks` counts them.
 
+A run of one hour shows how often the limit is reached:
+
+| Duration | Frame sets | Within 2 ms | Rejected | Worst offset | CPU | Peak memory | Queue drops |
+|---|---|---|---|---|---|---|---|
+| 3,600 s | 107,995 | 107,993 | 2 | 0.434 ms | 2.39 cores | 1,879 MB | 0 |
+
+No complete set was above 0.434 ms. Twice one channel's read took longer than the 8 ms the trigger
+waits (the longest read was 43 ms), the trigger released the other three, and the set of three
+frames was rejected as incomplete. The next tick was whole again both times. One of the two
+followed the replay of the input file; the cause of the other is not known. Memory did not grow
+over the hour. The run log is
+[docs/experiments/run_long_wait8_3600s.txt](docs/experiments/run_long_wait8_3600s.txt).
+
 ---
 
 ## 6. CPU and memory
@@ -461,7 +477,7 @@ configuration key against its range.
 | RTSP | no stream server at hand; HLS only |
 | The collector on Linux | not built. Only the server, in its container |
 | TLS beyond the test setup | server certificates from a self-signed test CA are verified; there are no client certificates and no accounts |
-| Runs longer than five minutes | the longest sync measurement is 300 s |
+| Runs longer than one hour | the longest sync measurement is 3,600 s |
 | Sensor units | the assignment does not state them; °C, %RH and m/s² are assumed |
 
 ---
