@@ -1,0 +1,236 @@
+openapi: 3.0.3
+info:
+  title: Collection system status server
+  version: 0.1.0
+  description: >
+    Receives the status of the collector, hands out the latest one, and passes control
+    commands on to the collector through the MQTT topic video/control.
+servers:
+  - url: http://localhost:8080
+paths:
+  /status:
+    post:
+      summary: Store the status of the collector
+      operationId: postStatus
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Status'
+      responses:
+        '200':
+          description: The status was stored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+              example:
+                result: ok
+        '400':
+          description: The body is not a valid status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: The body is larger than 64 KiB
+    get:
+      summary: Read the latest status the server received
+      operationId: getStatus
+      responses:
+        '200':
+          description: The latest status, with the time the server received it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivedStatus'
+        '404':
+          description: No status has arrived yet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: no status yet
+  /control:
+    post:
+      summary: Send a command to the collector
+      description: The command is checked and then published to the MQTT topic video/control.
+      operationId: postControl
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Command'
+            examples:
+              start:
+                value:
+                  command: start
+              stop:
+                value:
+                  command: stop
+              setChannels:
+                value:
+                  command: set_channels
+                  count: 3
+      responses:
+        '200':
+          description: The command was published
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+              example:
+                result: published
+        '400':
+          description: The body is not a valid command
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The command could not be published to the broker
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: broker unavailable
+components:
+  schemas:
+    Status:
+      type: object
+      required:
+        - collector_id
+        - timestamp
+        - state
+        - target_fps
+        - channel_status
+        - sync_status
+        - sensor_status
+        - rejected_sets
+        - dropped_frames
+        - dropped_packets
+      properties:
+        collector_id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{1,64}$'
+          example: collector01
+        timestamp:
+          type: string
+          description: Local time of the collector when the status was built, YYYY-MM-DD HH:MM:SS.mmm
+          example: '2026-11-29 02:10:05.123'
+        state:
+          type: string
+          enum: [running, stopped]
+        target_fps:
+          type: integer
+          minimum: 20
+          maximum: 30
+        channel_status:
+          type: array
+          minItems: 3
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/ChannelStatus'
+        sync_status:
+          $ref: '#/components/schemas/SyncStatus'
+        sensor_status:
+          allOf:
+            - $ref: '#/components/schemas/SensorStatus'
+          nullable: true
+          description: The latest sensor reading, null when there is none
+        rejected_sets:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Frame sets not encoded since the start, over the 2 ms tolerance or incomplete
+        dropped_frames:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Frames dropped by the full frame queue since the start
+        dropped_packets:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Packets dropped by the full packet queue since the start
+    ReceivedStatus:
+      allOf:
+        - $ref: '#/components/schemas/Status'
+        - type: object
+          required:
+            - received_at
+          properties:
+            received_at:
+              type: string
+              description: Local time of the server when the status arrived, YYYY-MM-DD HH:MM:SS.mmm
+              example: '2026-11-29 02:10:05.200'
+    ChannelStatus:
+      type: object
+      required: [id, fps, queue_length]
+      properties:
+        id:
+          type: integer
+          minimum: 0
+          maximum: 3
+        fps:
+          type: number
+          minimum: 0
+          description: Frames captured per second since the previous status, one decimal
+          example: 30.0
+        queue_length:
+          type: integer
+          minimum: 0
+          description: Frames of this channel waiting to be encoded
+    SyncStatus:
+      type: object
+      required: [max_offset_ms, locked]
+      properties:
+        max_offset_ms:
+          type: number
+          minimum: 0
+          description: Worst timestamp difference between channels since the previous status, two decimals
+          example: 0.41
+        locked:
+          type: boolean
+          description: True when frame sets were verified since the previous status and none failed
+    SensorStatus:
+      type: object
+      required: [temperature, humidity, acceleration]
+      properties:
+        temperature:
+          type: number
+          example: 24.51
+        humidity:
+          type: number
+          example: 60.2
+        acceleration:
+          type: number
+          example: 0.03
+    Command:
+      type: object
+      required: [command]
+      properties:
+        command:
+          type: string
+          enum: [start, stop, set_channels]
+        count:
+          type: integer
+          minimum: 3
+          maximum: 4
+          description: Number of channels, required for set_channels
+    Result:
+      type: object
+      required: [result]
+      properties:
+        result:
+          type: string
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
