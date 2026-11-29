@@ -19,7 +19,7 @@ TEST_CASE("ServerUrl reads a host with and without a port") {
 TEST_CASE("ServerUrl refuses anything that is not http://host[:port]") {
     REQUIRE_FALSE(parseServerUrl("").has_value());
     REQUIRE_FALSE(parseServerUrl("127.0.0.1:8080").has_value());
-    REQUIRE_FALSE(parseServerUrl("https://127.0.0.1:8080").has_value());
+    REQUIRE_FALSE(parseServerUrl("ftp://127.0.0.1:8080").has_value());
     REQUIRE_FALSE(parseServerUrl("http://").has_value());
     REQUIRE_FALSE(parseServerUrl("http://:8080").has_value());
     REQUIRE_FALSE(parseServerUrl("http://host/status").has_value());
@@ -60,4 +60,26 @@ TEST_CASE("ServerUrl accepts only literal MQTT topics") {
     REQUIRE_FALSE(isValidMqttTopic("video/+/status"));
     REQUIRE_FALSE(isValidMqttTopic("video status"));
     REQUIRE_FALSE(isValidMqttTopic("video\nstatus"));
+}
+
+TEST_CASE("ServerUrl marks the encrypted forms and gives them their own default ports") {
+    const std::optional<server_address> plain = parseServerUrl("http://server.local");
+    REQUIRE(plain.has_value());
+    REQUIRE_FALSE(plain->tls);
+
+    const std::optional<server_address> https = parseServerUrl("https://server.local");
+    REQUIRE(https.has_value());
+    REQUIRE(https->tls);
+    REQUIRE(https->host == "server.local");
+    REQUIRE(https->port == 443);
+    REQUIRE(parseServerUrl("https://127.0.0.1:8443/")->port == 8443);
+
+    const std::optional<server_address> ssl = parseBrokerUrl("ssl://broker.local");
+    REQUIRE(ssl.has_value());
+    REQUIRE(ssl->tls);
+    REQUIRE(ssl->port == 8883);
+    REQUIRE_FALSE(parseBrokerUrl("tcp://broker.local")->tls);
+    // each kind of address keeps to its own schemes
+    REQUIRE_FALSE(parseBrokerUrl("https://broker.local").has_value());
+    REQUIRE_FALSE(parseServerUrl("ssl://server.local").has_value());
 }

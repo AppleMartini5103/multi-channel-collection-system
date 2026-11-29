@@ -65,6 +65,7 @@ Three programs take part.
 |---|---|
 | Compiler | Visual Studio 2022 Build Tools with the C++ workload. CMake and Ninja ship with it |
 | For x264 and FFmpeg | MSYS2 in `C:\msys64` with `pacman -S --needed make nasm diffutils pkgconf` |
+| For OpenSSL | a Windows Perl: `winget install StrawberryPerl.StrawberryPerl` |
 | For the server and the broker | Docker Desktop. Not needed to run the collector alone |
 | For 1080p test video | the `ffmpeg` command. Not needed for the small samples in the repository |
 
@@ -74,7 +75,7 @@ build.
 ### Three commands
 
 ```bat
-build_3rdparty_window.bat         REM x264, FFmpeg, OpenCV. once, about five minutes
+build_3rdparty_window.bat         REM x264, FFmpeg, OpenCV, OpenSSL. once, about ten minutes
 build_project_window.bat          REM configure, build, run the unit tests
 build_docker_window.bat           REM base image, then the status server image
 ```
@@ -202,6 +203,41 @@ curl -X POST -d '{"command":"start"}' http://127.0.0.1:8080/control
 
 The server answers 200 once the broker acknowledged the command, 400 for a body it cannot read, and
 503 when the broker cannot be reached.
+
+### 3.5 With TLS
+
+Both connections can be encrypted: HTTPS to the status server and MQTT over TLS to the broker.
+The plain form stays available; TLS is used where an address says `https://` or `ssl://`.
+
+```bash
+bash tools/make_test_certs.sh        # a test CA and certificates for the server and the broker, in certs/
+```
+
+```bat
+docker compose --env-file docker/versions.env -f compose.yaml -f compose.tls.yaml up -d
+```
+
+In the collector's configuration:
+
+```json
+"status": { "server_url": "https://127.0.0.1:8080" },
+"mqtt":   { "broker_url": "ssl://127.0.0.1:8883" },
+"tls":    { "ca_file": "certs/ca.crt" }
+```
+
+```bash
+curl --cacert certs/ca.crt --ssl-no-revoke https://127.0.0.1:8080/status
+curl --cacert certs/ca.crt --ssl-no-revoke -X POST -d '{"command":"stop"}' https://127.0.0.1:8080/control
+```
+
+The collector and the server verify the peer's certificate against the CA file and its name
+against the host of the address; a peer that fails either is not talked to. Only the server side
+shows a certificate, there are no client certificates and no accounts. `--ssl-no-revoke` is for
+the curl that ships with Windows, which otherwise asks a test CA for a revocation list it does not
+have; it does not switch the certificate check off. Without `--cacert` the request is refused.
+
+The certificates name `localhost`, `127.0.0.1` and the compose service names. They are made by the
+script and are not in the repository.
 
 ---
 
@@ -331,6 +367,7 @@ outside its range is refused with the reason, and the collector does not start.
 | `queue` | `frame_sets`, `packets` |
 | `status` | `server_url`, `period_s` (20 to 30), timeouts, `retry_delay_s` |
 | `mqtt` | `broker_url`, `client_id`, `status_topic`, `control_topic` |
+| `tls` | `ca_file`: the CA the server and the broker are verified against. Required with `https://` or `ssl://` |
 | `sensor` | `type`, `path`, `loop`, `period_ms`, `seed`, value ranges |
 | `shutdown` | `drain_limit_ms`: how long a stop may go on saving what is queued |
 
@@ -344,6 +381,7 @@ outside its range is refused with the reason, and the collector does not start.
 | The broker is down | collection goes on. Reconnects after 2, 4, 8, 16 s (at most 30 s) and subscribes again | a 215 s run with the broker stopped for 35 s |
 | A network stream is lost | reconnects after 2 s. Sets without that channel fail meanwhile | the HLS tests |
 | The encoder falls behind | a full queue drops its oldest item; the count is in the status | unit tests |
+| A server or broker with a certificate from another CA, or issued for another host | not talked to; counted as a failed send | TLS tests |
 | A stop request | saves what is queued, then ends. After 30 s it gives up the rest and counts it | unit tests with a slow encoder |
 | The server is flooded | 4 threads, 10 waiting connections; one more is closed at once | load tests and the experiment below |
 | A status or command that cannot be read | refused with 400 and the reason | unit tests |
@@ -382,7 +420,7 @@ The tables are in [docs/experiments/README.md](docs/experiments/README.md), and
 build\collector_tests.exe
 ```
 
-173 test cases, 8,920 assertions (Windows x64, `Release`). Two need a real broker and are skipped
+180 test cases, 9,118 assertions (Windows x64, `Release`). Two need a real broker and are skipped
 unless `MQTT_TEST_BROKER=tcp://127.0.0.1:1883` is set.
 
 | Kind | Covers |
@@ -405,7 +443,7 @@ configuration key against its range.
 | A real webcam | no device at hand |
 | RTSP | no stream server at hand; HLS only |
 | The collector on Linux | not built. Only the server, in its container |
-| TLS | not implemented. HTTP and MQTT are plain and without accounts; a closed test network is assumed |
+| TLS beyond the test setup | server certificates from a self-signed test CA are verified; there are no client certificates and no accounts |
 | Runs longer than five minutes | the longest sync measurement is 300 s |
 | Presets other than `veryfast` | not measured |
 | Sensor units | the assignment does not state them; °C, %RH and m/s² are assumed |
@@ -447,11 +485,11 @@ tools/           integration test, test video generator, convention check
 | FFmpeg | 8.0.1 | demuxing and decoding files and streams; no encoders and no GPL parts built | LGPL-2.1-or-later |
 | OpenCV | 4.14.0 | webcam; `core`, `imgproc`, `videoio` only | Apache-2.0 |
 | Eclipse Paho MQTT C | 1.3.16 | MQTT client | EPL-2.0 or EDL-1.0 |
+| OpenSSL | 3.5.9 | TLS for HTTP and MQTT. Built from the archive on Windows, the system's on Linux | Apache-2.0 |
 | cpp-httplib | 0.67.0 | HTTP client and server | MIT |
 | nlohmann/json | 3.12.0 | JSON | MIT |
 | spdlog | 1.16.0 | logging | MIT |
 | Catch2 | 3.11.0 | tests | BSL-1.0 |
 | libuv | 1.51.0 | the event loop classes in `src/core`, which the executables do not use | MIT |
 
-x264 is linked statically, so the `collector` executable falls under the terms of the GPL. The
-OpenSSL 3.5.9 archive under `3rdparty/openssl` is kept for TLS and is not built.
+x264 is linked statically, so the `collector` executable falls under the terms of the GPL.

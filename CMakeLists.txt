@@ -44,6 +44,25 @@ option(BUILD_COLLECTOR "build the collector and the tests" ON)
 
 find_package(Threads REQUIRED)
 
+# libraries built by build_3rdparty_window.bat (Windows) or 3rdparty/build_3rdparty.sh (Linux)
+if(WIN32)
+  set(THIRD_PARTY_INSTALL_DIR ${CMAKE_SOURCE_DIR}/3rdparty/_install/windows-x64)
+else()
+  set(THIRD_PARTY_INSTALL_DIR ${CMAKE_SOURCE_DIR}/3rdparty/_install/linux-x64)
+endif()
+
+# TLS for the HTTP and the MQTT connections. on Windows OpenSSL is built from the committed
+# archive into the install directory; on Linux the one of the system is used (libssl-dev)
+if(WIN32)
+  if(NOT EXISTS ${THIRD_PARTY_INSTALL_DIR}/lib/libssl.lib)
+    message(FATAL_ERROR "third-party build output is missing: ${THIRD_PARTY_INSTALL_DIR}/lib/libssl.lib\n"
+                        "run build_3rdparty_window.bat first")
+  endif()
+  set(OPENSSL_ROOT_DIR ${THIRD_PARTY_INSTALL_DIR})
+  set(OPENSSL_USE_STATIC_LIBS TRUE)
+endif()
+find_package(OpenSSL REQUIRED)
+
 foreach(required
     ${PAHO_ARCHIVE}
     ${HTTPLIB_INCLUDE_DIR}/httplib.h
@@ -69,7 +88,7 @@ if(NOT EXISTS ${PAHO_SOURCE_DIR}/src/MQTTAsync.h)
 endif()
 set(PAHO_BUILD_STATIC ON CACHE BOOL "" FORCE)
 set(PAHO_BUILD_SHARED OFF CACHE BOOL "" FORCE)
-set(PAHO_WITH_SSL OFF CACHE BOOL "" FORCE)
+set(PAHO_WITH_SSL ON CACHE BOOL "" FORCE)
 set(PAHO_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
 set(PAHO_ENABLE_CPACK OFF CACHE BOOL "" FORCE)
 set(PAHO_HIGH_PERFORMANCE ON CACHE BOOL "" FORCE)
@@ -97,11 +116,18 @@ target_include_directories(collector_common SYSTEM PUBLIC
 target_link_libraries(collector_common PUBLIC
   Threads::Threads
   # LINK_ONLY: take the library and its system libraries, but keep its headers SYSTEM (above)
-  $<LINK_ONLY:paho-mqtt3a-static>
+  # the variant with TLS: it speaks plain MQTT as well
+  $<LINK_ONLY:paho-mqtt3as-static>
+  OpenSSL::SSL
+  OpenSSL::Crypto
+  # certificate store, for OpenSSL and the HTTP library
+  $<$<PLATFORM_ID:Windows>:crypt32>
   # sockets, for the HTTP library
   $<$<PLATFORM_ID:Windows>:ws2_32>
 )
 target_compile_definitions(collector_common PUBLIC
+  # every translation unit that includes the HTTP library must agree on this
+  CPPHTTPLIB_OPENSSL_SUPPORT
   $<$<PLATFORM_ID:Windows>:NOMINMAX>
   $<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN>
 )
@@ -138,7 +164,6 @@ add_subdirectory(${LIBUV_DIR} ${CMAKE_BINARY_DIR}/3rdparty/libuv EXCLUDE_FROM_AL
 # x264 and FFmpeg have no CMake build. build_3rdparty_window.bat (Windows) or
 # 3rdparty/build_3rdparty.sh (Linux) builds them from the committed archives into _install/
 if(WIN32)
-  set(THIRD_PARTY_INSTALL_DIR ${CMAKE_SOURCE_DIR}/3rdparty/_install/windows-x64)
   set(X264_LIBRARY ${THIRD_PARTY_INSTALL_DIR}/lib/libx264.lib)
   set(FFMPEG_SYSTEM_LIBRARIES ws2_32 secur32 bcrypt)
   # order matters for static linking: a library comes before the ones it uses
@@ -152,7 +177,6 @@ if(WIN32)
   # Media Foundation and DirectShow, the camera backends of OpenCV on Windows
   set(OPENCV_SYSTEM_LIBRARIES mf mfplat mfreadwrite mfuuid d3d11 strmiids ole32 oleaut32 uuid)
 else()
-  set(THIRD_PARTY_INSTALL_DIR ${CMAKE_SOURCE_DIR}/3rdparty/_install/linux-x64)
   set(X264_LIBRARY ${THIRD_PARTY_INSTALL_DIR}/lib/libx264.a)
   set(FFMPEG_SYSTEM_LIBRARIES m pthread dl)
   set(OPENCV_LIBRARIES
@@ -271,6 +295,7 @@ add_executable(collector_tests
   tests/StatusReporterTest.cpp
   tests/StatusServerLoadTest.cpp
   tests/SyncVerifierTest.cpp
+  tests/TlsStatusTest.cpp
   tests/TickTriggerTest.cpp
   tests/UvLoopTest.cpp
   tests/WebcamVideoSourceTest.cpp

@@ -12,6 +12,8 @@
 struct mqtt_client_config {
     server_address broker;
     std::string clientId;
+    // CA certificate the broker is verified against. used when the address is ssl
+    std::string caFile;
     std::chrono::seconds connectTimeout{3};
     std::chrono::seconds keepAlive{20};
     std::chrono::seconds minReconnectDelay{2};   // wait after the first failed connect

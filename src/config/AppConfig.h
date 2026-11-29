@@ -55,6 +55,9 @@ struct app_config {
     std::string mqttClientId;   // the collector id unless the file names one
     std::string mqttStatusTopic = "video/status";
     std::string mqttControlTopic = "video/control";
+    // TLS (user decision 2026-11-30): the CA the status server and the broker are verified against.
+    // required when an address is https:// or ssl://
+    std::filesystem::path tlsCaFile;
     // sensors (assignment overview, 3.1). keys: user decision 2026-11-29. period and ranges: 2026-11-28
     sensor_source_type sensorType = sensor_source_type::simulated;
     std::filesystem::path sensorPath;  // csv only

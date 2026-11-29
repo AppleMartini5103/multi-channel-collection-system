@@ -15,16 +15,16 @@ namespace {
 
 // bounds of what the file may ask for. they keep a typing mistake from turning into
 // thousands of threads or gigabytes of queue; they are not tuning advice
-constexpr uintmax_t MAX_CONFIG_FILE_BYTES = 1024 * 1024;
+constexpr uintmax_t MAX_CONFIG_FILE_BYTES = 1048576;  // 1 MiB
 constexpr int MAX_THREADS = 64;
 // the release of a tick may wait at most half of the shortest capture period (33.3 ms at 30 fps),
 // so that the next tick is still armed on time
 constexpr int64_t MAX_RELEASE_WAIT_MS = 16;
-constexpr uint64_t MAX_SEGMENT_SECONDS = 24 * 60 * 60;
+constexpr uint64_t MAX_SEGMENT_SECONDS = 86400;  // one day
 constexpr size_t MAX_QUEUE_FRAME_SETS = 1024;
 constexpr size_t MAX_QUEUE_PACKETS = 65536;
-constexpr int64_t MAX_DRAIN_LIMIT_MS = 10 * 60 * 1000;
-constexpr int64_t MAX_HTTP_TIMEOUT_MS = 60 * 1000;
+constexpr int64_t MAX_DRAIN_LIMIT_MS = 600000;  // ten minutes
+constexpr int64_t MAX_HTTP_TIMEOUT_MS = 60000;  // one minute
 // assignment 3.4: "HTTP POST every 20 to 30 seconds"
 constexpr int64_t MIN_STATUS_PERIOD_S = 20;
 constexpr int64_t MAX_STATUS_PERIOD_S = 30;
@@ -35,7 +35,7 @@ constexpr int64_t MAX_SENSOR_PERIOD_MS = 60000;
 // largest magnitude a simulated value may be configured to
 constexpr double MAX_SENSOR_MAGNITUDE = 1.0e6;
 
-using json = nlohmann::json;
+using json_t = nlohmann::json;
 
 config_load_result refuse(const std::string& reason) {
     config_load_result result;
@@ -68,11 +68,11 @@ bool parseCutMode(const std::string& text, segment_cut_mode& mode) {
 }
 
 // reads { "min": a, "max": b } of a sensor value. a missing key keeps its default
-bool readRange(const json& sensor, const char* name, value_range& range) {
+bool readRange(const json_t& sensor, const char* name, value_range& range) {
     if (!sensor.contains(name)) {
         return true;
     }
-    const json& entry = sensor.at(name);
+    const json_t& entry = sensor.at(name);
     if (!entry.is_object()) {
         return false;
     }
@@ -83,9 +83,9 @@ bool readRange(const json& sensor, const char* name, value_range& range) {
 }
 
 // the section of the document with this name, or an empty object when it is absent
-json section(const json& document, const char* name) {
+json_t section(const json_t& document, const char* name) {
     if (!document.contains(name)) {
-        return json::object();
+        return json_t::object();
     }
     return document.at(name);
 }
@@ -106,7 +106,7 @@ std::optional<int> parseWebcamIndex(const std::string& text) {
 config_load_result parseAppConfig(const std::string& text) {
     app_config config;
     try {
-        const json document = json::parse(text);
+        const json_t document = json_t::parse(text);
         if (!document.is_object()) {
             return refuse("the top level must be an object");
         }
@@ -116,7 +116,7 @@ config_load_result parseAppConfig(const std::string& text) {
             return refuse("collector_id must be 1 to 64 characters of letters, digits, '_' or '-'");
         }
 
-        const json capture = section(document, "capture");
+        const json_t capture = section(document, "capture");
         config.fps = capture.value("fps", config.fps);
         if (!isValidCaptureFps(config.fps)) {
             return refuse("capture.fps must be between 20 and 30");
@@ -134,11 +134,11 @@ config_load_result parseAppConfig(const std::string& text) {
         if (!capture.contains("channels") || !capture.at("channels").is_array()) {
             return refuse("capture.channels must be an array");
         }
-        const json& channels = capture.at("channels");
+        const json_t& channels = capture.at("channels");
         if (!isValidChannelCount(channels.size())) {
             return refuse("capture.channels must have 3 or 4 entries");
         }
-        for (const json& entry : channels) {
+        for (const json_t& entry : channels) {
             channel_config channel;
             if (!parseSourceType(entry.value("type", std::string("file")), channel.type)) {
                 return refuse("capture.channels[].type must be file, webcam or network");
@@ -157,7 +157,7 @@ config_load_result parseAppConfig(const std::string& text) {
             config.channels.push_back(channel);
         }
 
-        const json encoder = section(document, "encoder");
+        const json_t encoder = section(document, "encoder");
         config.encoderPreset = encoder.value("preset", config.encoderPreset);
         if (config.encoderPreset.empty()) {
             return refuse("encoder.preset must not be empty");
@@ -168,7 +168,7 @@ config_load_result parseAppConfig(const std::string& text) {
             return refuse("encoder.threads must be between 0 and 64");
         }
 
-        const json storage = section(document, "storage");
+        const json_t storage = section(document, "storage");
         const std::string outputDir = storage.value("output_dir", config.outputDir.string());
         if (outputDir.empty()) {
             return refuse("storage.output_dir must not be empty");
@@ -182,7 +182,7 @@ config_load_result parseAppConfig(const std::string& text) {
             return refuse("storage.cut_mode must be force_keyframe or plain_cut");
         }
 
-        const json queue = section(document, "queue");
+        const json_t queue = section(document, "queue");
         config.queueFrameSets = queue.value("frame_sets", config.queueFrameSets);
         if (config.queueFrameSets < 1 || config.queueFrameSets > MAX_QUEUE_FRAME_SETS) {
             return refuse("queue.frame_sets must be between 1 and 1024");
@@ -192,17 +192,17 @@ config_load_result parseAppConfig(const std::string& text) {
             return refuse("queue.packets must be between 1 and 65536");
         }
 
-        const json shutdown = section(document, "shutdown");
+        const json_t shutdown = section(document, "shutdown");
         const int64_t drainLimitMs = shutdown.value("drain_limit_ms", static_cast<int64_t>(config.drainLimit.count()));
         if (drainLimitMs < 0 || drainLimitMs > MAX_DRAIN_LIMIT_MS) {
             return refuse("shutdown.drain_limit_ms must be between 0 and 600000");
         }
         config.drainLimit = std::chrono::milliseconds(drainLimitMs);
 
-        const json status = section(document, "status");
+        const json_t status = section(document, "status");
         config.statusServerUrl = status.value("server_url", config.statusServerUrl);
         if (!config.statusServerUrl.empty() && !parseServerUrl(config.statusServerUrl).has_value()) {
-            return refuse("status.server_url must be empty or http://host[:port]");
+            return refuse("status.server_url must be empty, http://host[:port] or https://host[:port]");
         }
         const int64_t periodS = status.value("period_s", static_cast<int64_t>(config.statusPeriod.count()));
         if (periodS < MIN_STATUS_PERIOD_S || periodS > MAX_STATUS_PERIOD_S) {
@@ -224,10 +224,10 @@ config_load_result parseAppConfig(const std::string& text) {
         }
         config.statusRetryDelay = std::chrono::seconds(retryS);
 
-        const json mqtt = section(document, "mqtt");
+        const json_t mqtt = section(document, "mqtt");
         config.mqttBrokerUrl = mqtt.value("broker_url", config.mqttBrokerUrl);
         if (!config.mqttBrokerUrl.empty() && !parseBrokerUrl(config.mqttBrokerUrl).has_value()) {
-            return refuse("mqtt.broker_url must be empty or tcp://host[:port]");
+            return refuse("mqtt.broker_url must be empty, tcp://host[:port] or ssl://host[:port]");
         }
         config.mqttClientId = mqtt.value("client_id", config.collectorId);
         if (!isValidCollectorId(config.mqttClientId)) {
@@ -242,7 +242,16 @@ config_load_result parseAppConfig(const std::string& text) {
             return refuse("mqtt.status_topic and mqtt.control_topic must differ");
         }
 
-        const json sensor = section(document, "sensor");
+        const json_t tls = section(document, "tls");
+        config.tlsCaFile = tls.value("ca_file", std::string());
+        const std::optional<server_address> statusServer = parseServerUrl(config.statusServerUrl);
+        const std::optional<server_address> broker = parseBrokerUrl(config.mqttBrokerUrl);
+        const bool needsCa = (statusServer.has_value() && statusServer->tls) || (broker.has_value() && broker->tls);
+        if (needsCa && config.tlsCaFile.empty()) {
+            return refuse("tls.ca_file must be set when status.server_url is https or mqtt.broker_url is ssl");
+        }
+
+        const json_t sensor = section(document, "sensor");
         const std::string sensorType = sensor.value("type", std::string("simulated"));
         if (sensorType == "simulated") {
             config.sensorType = sensor_source_type::simulated;
@@ -271,7 +280,7 @@ config_load_result parseAppConfig(const std::string& text) {
             return refuse("sensor.temperature, sensor.humidity and sensor.acceleration must be { min, max } with "
                           "min <= max");
         }
-    } catch (const json::exception& error) {
+    } catch (const json_t::exception& error) {
         // a syntax error, a value of the wrong type, or a number outside its type
         return refuse(std::string("invalid configuration: ") + error.what());
     }
@@ -290,7 +299,7 @@ config_load_result loadAppConfig(const std::filesystem::path& path) {
     if (size > MAX_CONFIG_FILE_BYTES) {
         return refuse("configuration file is larger than 1 MiB: " + path.string());
     }
-    std::ifstream file(path, std::ios::binary);
+    const std::ifstream file(path, std::ios::binary);
     if (!file) {
         return refuse("configuration file cannot be opened: " + path.string());
     }

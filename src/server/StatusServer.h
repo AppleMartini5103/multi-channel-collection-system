@@ -21,6 +21,9 @@ struct status_server_config {
     // does, it holds one thread, for at most this long without a request. shorter than the 3 s the
     // collector waits for an answer, so that a status that had to wait for a thread still arrives
     std::chrono::seconds keepAliveTimeout{2};
+    // certificate and private key in PEM form. both given: the server speaks HTTPS. both empty: HTTP
+    std::string tlsCertFile;
+    std::string tlsKeyFile;
 };
 
 /**

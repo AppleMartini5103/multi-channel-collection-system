@@ -20,7 +20,14 @@ const char* HttpStatusSender::get_name() const {
 
 send_result HttpStatusSender::send(const std::string& body) {
     send_result result;
-    httplib::Client client(_config.server.host, _config.server.port);
+    const std::string origin = std::string(_config.server.tls ? "https://" : "http://") + _config.server.host + ":" +
+                               std::to_string(_config.server.port);
+    httplib::Client client(origin);
+    if (_config.server.tls) {
+        client.set_ca_cert_path(_config.caFile);
+        client.enable_server_certificate_verification(true);
+        client.enable_server_hostname_verification(true);
+    }
     client.set_connection_timeout(_config.connectTimeout);
     client.set_read_timeout(_config.readTimeout);
     client.set_write_timeout(_config.readTimeout);

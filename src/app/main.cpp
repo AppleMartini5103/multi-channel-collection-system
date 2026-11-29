@@ -1,9 +1,11 @@
 #include <csignal>
+#include <cstdio>
 #include <cstdint>
 #include <cstdlib>
 
 #include <atomic>
 #include <chrono>
+#include <exception>
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -38,11 +40,15 @@ constexpr std::chrono::milliseconds MQTT_PUBLISH_TIMEOUT(3000);
 // from a person or a server, a few a minute at most. the oldest is dropped when it is full
 constexpr size_t COMMAND_QUEUE_CAPACITY = 10;
 
-// set by the signal handler, read by the main thread
-std::atomic<bool> g_stopSignalled{false};
+// set by the signal handler, read by the main thread. a function-local static instead of a
+// global: main() touches it once before the handlers are installed, so it exists by then
+std::atomic<bool>& stopSignal() {
+    static std::atomic<bool> signalled{false};
+    return signalled;
+}
 
 void onStopSignal(int) {
-    g_stopSignalled.store(true);
+    stopSignal().store(true);
 }
 
 struct command_line {
@@ -120,6 +126,7 @@ std::shared_ptr<MqttClient> makeMqttClient(const app_config& config, StageQueue<
     mqtt_client_config clientConfig;
     clientConfig.broker = *broker;
     clientConfig.clientId = config.mqttClientId;
+    clientConfig.caFile = config.tlsCaFile.string();
     std::shared_ptr<MqttClient> client = std::make_shared<MqttClient>(clientConfig);
     client->subscribe(config.mqttControlTopic, [&commands](const std::string& payload) {
         const control_parse_result parsed = parseControlCommand(payload);
@@ -148,6 +155,7 @@ std::unique_ptr<StatusReporter> makeReporter(const app_config& config, Collector
         senderConfig.server = *server;
         senderConfig.connectTimeout = config.statusConnectTimeout;
         senderConfig.readTimeout = config.statusReadTimeout;
+        senderConfig.caFile = config.tlsCaFile.string();
         senders.push_back(std::make_unique<HttpStatusSender>(senderConfig));
     }
     if (mqtt != nullptr) {
@@ -202,9 +210,9 @@ void handleCommand(const control_command& command, CollectorController& controll
     }
 }
 
-}  // namespace
-
-int main(int argc, char** argv) {
+// the program itself. main() only keeps an exception from leaving the process without a word
+int run(int argc, char** argv) {
+    stopSignal().store(false);
     const command_line arguments = parseCommandLine(argc, argv);
     if (arguments.showHelp) {
         printUsage();
@@ -255,7 +263,7 @@ int main(int argc, char** argv) {
         const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
         const bool durationOver =
             arguments.durationSeconds > 0 && now - started >= std::chrono::seconds(arguments.durationSeconds);
-        if (g_stopSignalled.load() || durationOver) {
+        if (stopSignal().load() || durationOver) {
             result = controller.stop();
             break;
         }
@@ -283,4 +291,19 @@ int main(int argc, char** argv) {
     logStatus(controller.get_pipeline_status());
     Logger::shutdown();
     return result.ok ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& error) {
+        std::fputs("[E] unhandled exception: ", stderr);
+        std::fputs(error.what(), stderr);
+        std::fputs("\n", stderr);
+    } catch (...) {
+        std::fputs("[E] unhandled exception of unknown type\n", stderr);
+    }
+    return EXIT_FAILURE;
 }
