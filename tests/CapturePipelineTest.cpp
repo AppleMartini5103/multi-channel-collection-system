@@ -250,6 +250,9 @@ TEST_CASE("CapturePipeline stores every verified set as a decodable segment file
     REQUIRE(status.storedPacketTotal == status.encodedSetTotal * TEST_CHANNEL_COUNT);
     REQUIRE(status.writeFailureTotal == 0);
     REQUIRE(status.discardedAtStopTotal == 0);
+    // the period worst offset is handed out once, then starts over
+    REQUIRE(pipeline.takePeriodWorstOffset() == status.sync.worstOffset);
+    REQUIRE(pipeline.takePeriodWorstOffset() == std::chrono::nanoseconds(0));
 
     REQUIRE(std::filesystem::exists(status.sessionDirectory / "index.csv"));
     const std::vector<index_row> rows = readIndex(status.sessionDirectory / "index.csv");

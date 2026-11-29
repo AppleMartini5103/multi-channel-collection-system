@@ -98,6 +98,15 @@ public:
 
     pipeline_status get_status() const;
 
+    /**
+     * @brief the worst timestamp difference between channels since the previous call, then starts over
+     *
+     * a worst value cannot be derived from two running totals, so the pipeline keeps this one
+     * apart from sync_stats::worstOffset. one caller only: a second reader would see what is left
+     * after the first. safe from any thread
+     */
+    std::chrono::nanoseconds takePeriodWorstOffset();
+
 private:
     struct queued_packet {
         size_t channel = 0;
@@ -141,7 +150,8 @@ private:
     std::unique_ptr<std::atomic<int64_t>[]> _queuedFrames;  // per channel
 
     mutable std::mutex _statusMutex;
-    pipeline_status _status;  // guarded by _statusMutex
+    pipeline_status _status;                         // guarded by _statusMutex
+    std::chrono::nanoseconds _periodWorstOffset{0};  // guarded by _statusMutex
 
     std::vector<std::thread> _threads;
     std::vector<std::promise<void>> _promises;
