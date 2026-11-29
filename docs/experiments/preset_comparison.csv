@@ -1,0 +1,6 @@
+preset,duration_s,verified,locked,rejected,worst_offset_us,unwaited_ticks,avg_cores,peak_mem_mb,frame_dropped,packet_dropped,frame_queue_high,packet_queue_high,stored_mb,mbit_per_s_per_channel
+ultrafast,120,3597,3597,0,518,0,1.43,955,0,0,4,13,781,13.6
+superfast,120,3596,3596,0,210,0,1.97,1687,0,0,4,19,506,8.9
+veryfast,120,3595,3595,0,160,0,2.36,1873,0,0,4,26,263,4.6
+faster,120,3594,3594,0,106,0,3.28,2140,0,0,4,36,288,5
+medium,120,3595,3595,0,194,0,4.04,2782,0,0,4,56,290,5.1
