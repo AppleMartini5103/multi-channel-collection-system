@@ -7,8 +7,9 @@
 
 namespace {
 
-// how long before a tick the capture threads are woken. they spend this stretch awake, so that
-// at the tick nothing but one load stands between the release and the stamp. the same stretch
+// how long before a tick the capture threads are woken. they spend this stretch spinning on
+// their core without yielding it, so that at the tick nothing but one load stands between the
+// release and the stamp. the same stretch
 // the single timer wait used before
 constexpr std::chrono::microseconds ARM_LEAD(2000);
 
@@ -77,7 +78,7 @@ std::optional<uint64_t> TickTrigger::waitForTick(uint64_t minTick) {
         if (_stopRequested.load()) {
             return std::nullopt;
         }
-        std::this_thread::yield();
+        relaxProcessor();
     }
     return tick;
 }
@@ -105,7 +106,7 @@ void TickTrigger::run() {
         }
         _armed.notify_all();
         while (capture_clock_t::now() < tickTime) {
-            std::this_thread::yield();
+            relaxProcessor();
         }
         // the tick is here. a thread that is not ready yet is waited for, within the limit
         const capture_clock_t::time_point lastRelease = tickTime + _maxReleaseDelay;
@@ -113,7 +114,7 @@ void TickTrigger::run() {
         while (_readyCount.load() < _expectedWaiters && capture_clock_t::now() < lastRelease &&
                !_stopRequested.load()) {
             waited = true;
-            std::this_thread::yield();
+            relaxProcessor();
         }
         if (_readyCount.load() < _expectedWaiters) {
             _unwaitedTotal.fetch_add(1);

@@ -1,0 +1,6 @@
+release_wait_ms,verified,locked,rejected,worst_offset_us,skipped_ticks,delayed_ticks,unwaited_ticks,worst_lateness_us,worst_read_us
+0,3591,3582,9,800,42,0,14,3493,18864
+2,3595,3595,0,776,0,13,0,778,29107
+4,3594,3593,1,2985,0,20,0,2986,29606
+8,3594,3593,1,4689,0,13,0,4690,32499
+16,3596,3595,1,2857,0,16,0,2858,29479

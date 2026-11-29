@@ -32,7 +32,8 @@ struct channel_config {
 struct app_config {
     std::string collectorId = "collector01";
     int fps = 30;
-    int decoderThreads = 8;  // starting value for 1080p, to be settled by measurement
+    int decoderThreads = 8;                         // starting value for 1080p, to be settled by measurement
+    std::chrono::milliseconds releaseWaitLimit{8};  // the release of a tick waits this long for a late channel
     std::vector<channel_config> channels;
     std::string encoderPreset = "veryfast";  // provisional until the benchmark, user decision 2026-11-29
     bool encoderZeroLatency = false;

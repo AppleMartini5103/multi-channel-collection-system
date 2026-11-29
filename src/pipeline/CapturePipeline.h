@@ -37,6 +37,8 @@ struct pipeline_config {
     segment_cut_mode cutMode = segment_cut_mode::force_keyframe;
     // how long the stages may go on saving what is queued after a stop request. zero means no limit
     std::chrono::milliseconds drainLimit{0};
+    // how long the release of a tick waits for a channel that is not ready. zero never waits
+    std::chrono::milliseconds releaseWaitLimit{8};
 };
 
 struct channel_status {

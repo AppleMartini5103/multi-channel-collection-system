@@ -286,3 +286,11 @@ TEST_CASE("AppConfig takes a device index as the path of a webcam channel") {
         { "path": "a.mp4" }, { "type": "webcam", "path": "1" }, { "path": "c.mp4" } ] } })")
                 .config.has_value());
 }
+
+TEST_CASE("AppConfig bounds the time a tick release waits for a late channel") {
+    REQUIRE(parseAppConfig(MINIMAL_CONFIG).config->releaseWaitLimit.count() == 8);
+    REQUIRE(parseAppConfig(withCapture(R"("release_wait_ms": 0)")).config->releaseWaitLimit.count() == 0);
+    REQUIRE(parseAppConfig(withCapture(R"("release_wait_ms": 16)")).config->releaseWaitLimit.count() == 16);
+    REQUIRE_FALSE(parseAppConfig(withCapture(R"("release_wait_ms": -1)")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withCapture(R"("release_wait_ms": 17)")).config.has_value());
+}

@@ -319,3 +319,120 @@ TEST_CASE("CapturePipeline ends on a stop request and saves what was queued") {
     REQUIRE(status.frameQueue.size == 0);
     REQUIRE(status.packetQueue.size == 0);
 }
+
+namespace {
+
+// an encoder that takes a fixed time per picture, so that pictures pile up in front of it
+class SlowEncoder final : public IEncoder {
+public:
+    explicit SlowEncoder(std::chrono::milliseconds delay)
+        : _delay(delay) {
+    }
+
+    const char* get_name() const override {
+        return "slow_encoder";
+    }
+
+    bool open(const encoder_config& config) override {
+        return _inner.open(config);
+    }
+
+    bool encode(const decoded_picture& picture, uint64_t tick, bool forceKeyframe,
+                std::vector<encoded_packet>& output) override {
+        std::this_thread::sleep_for(_delay);
+        return _inner.encode(picture, tick, forceKeyframe, output);
+    }
+
+    bool flush(std::vector<encoded_packet>& output) override {
+        return _inner.flush(output);
+    }
+
+    void close() override {
+        _inner.close();
+    }
+
+private:
+    std::chrono::milliseconds _delay;
+    X264Encoder _inner;
+};
+
+constexpr std::chrono::milliseconds SLOW_ENCODE_TIME(30);
+constexpr size_t BACKLOG_FRAMES = 60;
+
+std::unique_ptr<IEncoder> makeSlowEncoder() {
+    return std::make_unique<SlowEncoder>(SLOW_ENCODE_TIME);
+}
+
+// a pipeline whose encode stage falls behind, stopped once enough frames are waiting
+pipeline_config makeBacklogConfig(const std::filesystem::path& outputRoot, std::chrono::milliseconds drainLimit) {
+    pipeline_config config = makeConfig(outputRoot);
+    config.frameQueueCapacity = TEST_CHANNEL_COUNT * 200;
+    config.drainLimit = drainLimit;
+    return config;
+}
+
+bool waitForBacklog(const CapturePipeline& pipeline) {
+    const std::chrono::steady_clock::time_point limit = std::chrono::steady_clock::now() + TEST_WAIT_LIMIT;
+    while (pipeline.get_status().frameQueue.size < BACKLOG_FRAMES) {
+        if (std::chrono::steady_clock::now() >= limit) {
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return true;
+}
+
+}  // namespace
+
+TEST_CASE("CapturePipeline saves a long backlog at a stop when there is no drain limit") {
+    TempDirectory directory("collector_pipeline_drain_all");
+    CapturePipeline pipeline(makeBacklogConfig(directory.get_path(), std::chrono::milliseconds(0)),
+                             makeSources(TEST_CHANNEL_COUNT, ENDLESS), makeSlowEncoder);
+    REQUIRE(pipeline.start());
+    REQUIRE(waitForBacklog(pipeline));
+
+    const std::chrono::steady_clock::time_point stopped = std::chrono::steady_clock::now();
+    pipeline.requestStop();
+    const pipeline_result result = pipeline.wait();
+    const std::chrono::milliseconds drainTime =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - stopped);
+    const pipeline_status status = pipeline.get_status();
+
+    INFO("drain_ms=" << drainTime.count() << " encoded_sets=" << status.encodedSetTotal);
+    REQUIRE(result.ok);
+    // the backlog took time to save, and nothing of it was given up
+    REQUIRE(drainTime >= SLOW_ENCODE_TIME * static_cast<int>(BACKLOG_FRAMES / 2));
+    REQUIRE(status.discardedAtStopTotal == 0);
+    REQUIRE(status.frameQueue.droppedTotal == 0);
+    REQUIRE(status.storedPacketTotal == status.encodedSetTotal * TEST_CHANNEL_COUNT);
+    REQUIRE(status.frameQueue.size == 0);
+    REQUIRE(status.packetQueue.size == 0);
+}
+
+TEST_CASE("CapturePipeline gives up what is left when the drain limit runs out, and counts it") {
+    constexpr std::chrono::milliseconds DRAIN_LIMIT(300);
+    TempDirectory directory("collector_pipeline_drain_limit");
+    CapturePipeline pipeline(makeBacklogConfig(directory.get_path(), DRAIN_LIMIT),
+                             makeSources(TEST_CHANNEL_COUNT, ENDLESS), makeSlowEncoder);
+    REQUIRE(pipeline.start());
+    REQUIRE(waitForBacklog(pipeline));
+
+    const std::chrono::steady_clock::time_point stopped = std::chrono::steady_clock::now();
+    pipeline.requestStop();
+    const pipeline_result result = pipeline.wait();
+    const std::chrono::milliseconds drainTime =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - stopped);
+    const pipeline_status status = pipeline.get_status();
+
+    INFO("drain_ms=" << drainTime.count() << " discarded=" << status.discardedAtStopTotal);
+    // giving up is not a failure of the run: the files written so far are complete
+    REQUIRE(result.ok);
+    REQUIRE(status.discardedAtStopTotal > 0);
+    // the stop did not take much longer than the limit: one picture in progress is finished
+    REQUIRE(drainTime < DRAIN_LIMIT + std::chrono::seconds(2));
+    REQUIRE(status.frameQueue.size == 0);
+    REQUIRE(status.packetQueue.size == 0);
+    // the store stage gives up its queue too: never more is stored than was encoded
+    REQUIRE(status.storedPacketTotal <= status.encodedSetTotal * TEST_CHANNEL_COUNT);
+    REQUIRE(status.storedPacketTotal > 0);
+}

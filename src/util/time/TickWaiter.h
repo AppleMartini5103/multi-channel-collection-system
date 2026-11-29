@@ -37,3 +37,15 @@ bool raiseCurrentThreadPriority();
  * does not depend on the granularity of the sleep. call from a capture thread only
  */
 void waitUntilTick(std::chrono::steady_clock::time_point target);
+
+/**
+ * @brief one turn of a loop that waits without giving the processor away
+ *
+ * yield() hands the core to whatever
+ * thread is ready on it, and that thread may keep it for
+ * milliseconds. a thread that has to act within microseconds
+ * of an event stays on its core and
+ * only tells the processor that it is spinning. use for stretches of a few
+ * milliseconds at most
+ */
+void relaxProcessor();
