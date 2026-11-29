@@ -1,23 +1,34 @@
-# 다채널 비디오·센서 데이터 수집 시스템
+# multi-channel-collection-system
 
-GMSL 카메라 여러 대와 센서에서 데이터를 모으는 수집 시스템을, 하드웨어 없이 시뮬레이션 입력으로 구현한 것이다. C++17 로 썼고 Windows 에서 빌드하고 측정했다.
+A C++17 collection system for multi-channel video and sensor data, built for a GMSL camera rig and
+run here in simulation mode, without the hardware. Three or four 1920x1080 channels are captured at
+20 to 30 fps from files, a webcam or a network stream, stamped **together** on one trigger, verified
+to lie within 2 ms of each other, encoded to H.264 with libx264 and stored in a new file per
+interval. Sensor readings are recorded alongside, the status goes out over HTTP and MQTT, and a
+separate status server relays control commands back.
 
-| 하는 일 | 내용 |
-| --- | --- |
-| 비디오 캡처 | 3 ~ 4 채널, 20 ~ 30 fps. 입력은 파일 (MP4, AVI), 웹캠, 네트워크 스트림 (RTSP, HLS) |
-| 프레임 동기화 | 모든 채널이 신호 하나에 함께 타임스탬프를 찍는다. 채널 간 차이가 2 ms 이내인 묶음만 인코딩한다 |
-| 인코딩 | libx264 로 H.264 스트림 (`.h264`) |
-| 분리 저장 | 영상과 센서 데이터 모두 설정한 간격 (기본 3 분) 마다 새 파일 |
-| 센서 수집 | 온도, 습도, 가속도. CSV 파일 재생 또는 `std::mt19937` 난수 |
-| 상태 전송 | 20 초마다 HTTP POST 와 MQTT 로 상태 JSON |
-| 제어 | MQTT `video/control` 로 start, stop, 채널 수 변경 |
-| 상태 서버 | `POST /status`, `GET /status`, `POST /control`. OpenAPI 명세와 Dockerfile 포함 |
+Measured at the assignment's condition (4 channels, 1920x1080, 30 fps, preset `veryfast`, 300 s):
 
-설계의 이유와 측정은 [docs/design.md](docs/design.md), API 는 [docs/openapi.yaml](docs/openapi.yaml), 값을 정한 실험은 [docs/experiments/README.md](docs/experiments/README.md) 에 있다.
+| | |
+|---|---|
+| Frame sets | **8,993 verified, 8,993 within 2 ms, 0 rejected** |
+| Worst offset between channels | **0.627 ms** against a limit of 2 ms |
+| CPU | **2.44 cores** on average, about 30% of the 8-core machine |
+| Memory | **1,873 MB** peak working set |
+| Queue drops | 0 frames, 0 packets |
 
-## 1. 구성
+The first design let every channel wake on its own timer and lost 4 frame sets in 215 s with a worst
+offset of 5.198 ms. Section 5 describes how the cause was found and what replaced it.
 
-프로그램은 셋이다.
+Design rationale is in [docs/design.md](docs/design.md), the server API in
+[docs/openapi.yaml](docs/openapi.yaml), and the measurements every chosen value comes from in
+[docs/experiments/README.md](docs/experiments/README.md).
+
+---
+
+## 1. Overview
+
+Three programs take part.
 
 ```text
  collector  ------ HTTP POST /status ------>  status_server  <---- GET /status, POST /control ---- operator
@@ -26,54 +37,73 @@ GMSL 카메라 여러 대와 센서에서 데이터를 모으는 수집 시스�
      +------- MQTT video/control <---  (Mosquitto)
 ```
 
-| 프로그램 | 역할 | 실행 |
-| --- | --- | --- |
-| `collector` | 수집 시스템 본체 | 이 PC 에서 직접 |
-| `status_server` | 상태를 받아 보관하고 명령을 전달하는 서버 | Docker 컨테이너 또는 직접 |
-| MQTT 브로커 | 메시지 중계. Eclipse Mosquitto 2.0.22 | Docker 컨테이너 |
+| Program | Role | Runs as |
+|---|---|---|
+| `collector` | the collection system itself | a native executable |
+| `status_server` | stores the status, answers queries, relays commands | a Docker container, or native |
+| MQTT broker | Eclipse Mosquitto 2.0.22 | a Docker container |
 
-## 2. 빌드
+| Requirement | How it is met |
+|---|---|
+| Video capture | `IVideoSource` with `FileVideoSource` (MP4, AVI), `WebcamVideoSource` (OpenCV), `NetworkStreamVideoSource` (RTSP, HLS) |
+| Frame synchronization | one trigger thread releases every capture thread at the tick; only sets within 2 ms are encoded |
+| Encoding | libx264, Annex B stream in `.h264` files |
+| Interval storage | video and sensor data both start a new file per interval (180 s by default) |
+| Sensors | `ISensorSource` with `CsvSensorSource` and `SimulatedSensorSource` (`std::mt19937`) |
+| Pipeline | capture threads -> encode thread -> store thread over bounded queues; `std::future` carries the end and the exception of each thread |
+| Status | one status per 20 s, sent by HTTP POST and published to `video/status` |
+| Control | `video/control`: `start`, `stop`, `set_channels` |
+| Status server | `POST /status`, `GET /status`, `POST /control`, an OpenAPI specification and Dockerfiles |
 
-### 2.1 필요한 것 (Windows 11 x64)
+---
 
-| 도구 | 용도 |
-| --- | --- |
-| Visual Studio 2022 Build Tools, C++ 워크로드 | 컴파일러. CMake 와 Ninja 가 함께 들어 있다 |
-| MSYS2 (`C:\msys64`) 와 `pacman -S --needed make nasm diffutils pkgconf` | x264 와 FFmpeg 의 빌드 |
-| Docker Desktop | 상태 서버와 브로커. 수집기만 돌릴 때는 필요 없다 |
-| ffmpeg 명령 | 1080p 시험 영상을 만들 때만. 저장소의 작은 샘플로 돌릴 때는 필요 없다 |
+## 2. Build
 
-외부 라이브러리는 전부 `3rdparty/` 에 버전을 고정해 넣어 두었다. 빌드 중에 내려받는 것은 없다.
+### Requirements (Windows 11 x64)
 
-### 2.2 빌드 순서
+| | |
+|---|---|
+| Compiler | Visual Studio 2022 Build Tools with the C++ workload. CMake and Ninja ship with it |
+| For x264 and FFmpeg | MSYS2 in `C:\msys64` with `pacman -S --needed make nasm diffutils pkgconf` |
+| For the server and the broker | Docker Desktop. Not needed to run the collector alone |
+| For 1080p test video | the `ffmpeg` command. Not needed for the small samples in the repository |
 
-x264, FFmpeg, OpenCV 를 먼저 빌드한다. 한 번만 하면 되고 10 분쯤 걸린다.
+Every third-party library is pinned and committed under `3rdparty/`. Nothing is downloaded during a
+build.
+
+### Three commands
 
 ```bat
-build_3rdparty_window.bat
+build_3rdparty_window.bat         REM x264, FFmpeg, OpenCV. once, about ten minutes
+build_project_window.bat          REM configure, build, run the unit tests
+build_docker_window.bat           REM base image, then the status server image
 ```
 
-그다음 프로젝트를 빌드한다. 구성, 빌드, 단위 시험까지 한 번에 한다.
+Outputs:
 
-```bat
-build_project_window.bat
+```text
+build\collector.exe               the collector
+build\status_server.exe           the status server, native
+build\collector_tests.exe         test runner
+collection-system-server:0.1.0    the status server image
 ```
 
-결과물은 `build\collector.exe`, `build\status_server.exe`, `build\collector_tests.exe` 다.
+The scripts find Visual Studio with `vswhere` and enter the x64 developer environment themselves, so
+they run from an ordinary prompt. x264 and FFmpeg are built in `C:\cs3p` and then copied into
+`3rdparty/_install/`, because their make files do not survive a path with spaces.
 
-상태 서버와 브로커의 이미지를 만든다.
+Linux counterparts exist (`3rdparty/build_3rdparty.sh`, `build_docker_linux.sh`). The status server
+was built with GCC on Ubuntu 24.04 inside its image, with `-Wall -Wextra -Wpedantic -Werror`. The
+collector has not been built on Linux yet.
 
-```bat
-build_docker_window.bat
-```
+---
 
-Linux 용 스크립트 (`3rdparty/build_3rdparty.sh`, `build_docker_linux.sh`) 도 있다. 상태 서버는 Ubuntu 24.04 컨테이너의 GCC 에서 빌드되는 것을 확인했다. 수집기의 Linux 빌드는 아직 확인하지 않았다.
+## 3. Run
 
-## 3. 실행
+### 3.1 The shortest run: the integration test
 
-### 3.1 가장 짧은 실행: 통합 시험
-
-저장소의 샘플 영상과 샘플 센서 CSV 로 수집기를 15 초 돌리고 결과를 검사한다. Git Bash 또는 Linux 셸에서 실행한다.
+It runs the real collector for 15 seconds on the sample video and the sample sensor file in the
+repository and checks what was stored and what was logged. Git Bash or a Linux shell:
 
 ```bash
 bash tools/run_integration_test.sh
@@ -92,51 +122,36 @@ bash tools/run_integration_test.sh
 RESULT: PASS
 ```
 
-전체 출력은 [docs/experiments/integration_test.txt](docs/experiments/integration_test.txt) 에 있다.
+All 17 checks are in [docs/experiments/integration_test.txt](docs/experiments/integration_test.txt).
 
-### 3.2 과제 조건으로 실행 (4 채널, 1920x1080, 30 fps)
-
-시험 영상을 만든다. 채널마다 60 초짜리 파일 하나이고 수집기가 반복 재생한다.
+### 3.2 The assignment's condition: 4 channels, 1920x1080, 30 fps
 
 ```bash
-bash tools/make_test_video.sh 4 60 30 output/testvideo
+bash tools/make_test_video.sh 4 60 30 output/testvideo      # one 60 s file per channel, replayed in a loop
 ```
-
-브로커와 서버를 띄운다.
 
 ```bat
 docker compose --env-file docker/versions.env up -d
-```
-
-수집기를 실행한다. `--duration` 을 빼면 Ctrl+C 를 누를 때까지 돈다.
-
-```bat
 build\collector.exe --config config\collector.example.json --duration 200
-```
-
-끝낼 때는 이렇게 한다.
-
-```bat
 docker compose --env-file docker/versions.env down
 ```
 
-서버와 브로커 없이 수집만 하려면 설정의 `status.server_url` 과 `mqtt.broker_url` 을 빈 문자열로 둔다.
+Without `--duration` the collector runs until Ctrl+C. To collect without a server and a broker, set
+`status.server_url` and `mqtt.broker_url` to empty strings.
 
-### 3.3 저장되는 것
+### 3.3 What is stored
 
 ```text
 output/
 └── collector01_20261129_215346/            one folder per start: {collector_id}_{YYYYMMDD_HHMMSS}
     ├── ch0_20261129_215346.h264            channel 0, first interval
-    ├── ch0_20261129_215646.h264            channel 0, second interval (3 minutes later)
+    ├── ch0_20261129_215646.h264            channel 0, second interval, three minutes later
     ├── ch1_20261129_215346.h264
     ├── ...
-    ├── sensor_20261129_215346.csv          sensor readings, same intervals
+    ├── sensor_20261129_215346.csv          sensor readings, the same intervals
     ├── sensor_20261129_215646.csv
     └── index.csv                           one row per closed video file
 ```
-
-센서 파일의 모양이다. `no` 는 파일이 바뀌어도 이어진다.
 
 ```text
 no,time,temperature,humidity,acceleration
@@ -144,9 +159,13 @@ no,time,temperature,humidity,acceleration
 2,2026-11-29 21:53:46.927,8.49,66.97,17.07
 ```
 
-`index.csv` 는 파일마다 구간, 채널, 첫 눈금과 끝 눈금, 패킷 수, 크기, 키프레임으로 시작하는지를 적는다. 영상 파일은 각각 키프레임에서 시작하므로 따로 재생할 수 있다.
+`no` runs on through the files of a session. `index.csv` records, per file, the interval, the
+channel, the first and last capture tick, the packet count, the size, and whether the file starts
+with a keyframe. Every file does, so each can be played on its own. Interval boundaries are counted
+in capture ticks, not in the time the store thread happens to run, so the video and the sensor files
+change at the same boundary.
 
-### 3.4 상태 조회와 제어
+### 3.4 Status and control
 
 ```bash
 curl http://127.0.0.1:8080/status
@@ -163,59 +182,72 @@ curl http://127.0.0.1:8080/status
  "rejected_sets":0,"dropped_frames":0,"dropped_packets":0}
 ```
 
+`fps`, `max_offset_ms` and `locked` describe the time since the previous status; the three counters
+at the end are totals since the start. The container has no time zone, so `received_at` is UTC.
+
 ```bash
 curl -X POST -d '{"command":"stop"}' http://127.0.0.1:8080/control
 curl -X POST -d '{"command":"set_channels","count":3}' http://127.0.0.1:8080/control
 curl -X POST -d '{"command":"start"}' http://127.0.0.1:8080/control
 ```
 
-| 명령 | 수집기의 동작 |
-| --- | --- |
-| `stop` | 캡처를 멈추고 큐에 남은 것을 저장한 뒤 기다린다. 프로그램은 끝나지 않고 `state` 가 `stopped` 가 된다 |
-| `start` | 새 세션 폴더에 다시 수집한다 |
-| `set_channels` | 설정 파일의 앞에서부터 N 개 채널로 다시 시작한다. N 은 3 또는 4 |
+| Command | What the collector does |
+|---|---|
+| `stop` | stops capturing, saves what is queued, and waits. The process stays; `state` becomes `stopped` |
+| `start` | collects again, into a new session folder |
+| `set_channels` | restarts with the first N configured channels. N is 3 or 4 |
 
-서버의 응답은 200 (브로커가 받음), 400 (형식 오류), 503 (브로커에 닿지 않음) 이다. 컨테이너에는 시간대 설정이 없어 `received_at` 은 UTC 로 나온다.
+The server answers 200 once the broker acknowledged the command, 400 for a body it cannot read, and
+503 when the broker cannot be reached.
 
-## 4. 시뮬레이션 입력
+---
 
-채널마다 입력 종류를 고른다. 설정 파일의 `capture.channels[]` 다.
+## 4. Simulation inputs
 
-| `type` | `path` | 구현 | 확인한 범위 |
-| --- | --- | --- | --- |
-| `file` | 파일 경로 | `FileVideoSource`. FFmpeg 로 MP4, AVI | 단위 시험과 과제 조건의 실행 |
-| `webcam` | 장치 번호 0 ~ 63 | `WebcamVideoSource`. OpenCV `VideoCapture` | 가짜 장치로 한 단위 시험과 색 변환 시험. 실제 카메라로는 돌려 보지 않았다 |
-| `network` | `rtsp://...` 또는 `http://...` | `NetworkStreamVideoSource`. FFmpeg | HTTP 위의 HLS 로 시험. RTSP 는 스트림 서버가 없어 돌려 보지 않았다. `https` 는 받지 않는다 |
+Each channel names its input in `capture.channels[]`.
 
-센서는 `sensor.type` 으로 고른다.
+| `type` | `path` | Implementation | Verified by |
+|---|---|---|---|
+| `file` | a file path | `FileVideoSource`, FFmpeg | unit tests and every measurement in this document |
+| `webcam` | a device index, 0 to 63 | `WebcamVideoSource`, OpenCV `VideoCapture` | unit tests against a fake device and the colour conversion. **Not run with a real camera** |
+| `network` | `rtsp://...` or `http://...` | `NetworkStreamVideoSource`, FFmpeg | HLS over HTTP, including a lost and restored server. **RTSP not run**: no stream server at hand. `https` is refused |
 
-| `type` | 구현 | 내용 |
-| --- | --- | --- |
-| `simulated` | `SimulatedSensorSource` | `std::mt19937`. 같은 `seed` 는 같은 값. 범위는 `sensor.temperature` 등의 `min`, `max` |
-| `csv` | `CsvSensorSource` | `no,time,temperature,humidity,acceleration`. `time` 은 읽기만 하고 재생은 `period_ms` 를 따른다. 샘플은 `tests/data/sensor/sample_sensor_10s.csv` |
+| `sensor.type` | Implementation | |
+|---|---|---|
+| `simulated` | `SimulatedSensorSource` | `std::mt19937`; the same `seed` gives the same sequence. Ranges are `sensor.temperature` etc. |
+| `csv` | `CsvSensorSource` | `no,time,temperature,humidity,acceleration`. `time` is read but the replay follows `period_ms`. Sample: `tests/data/sensor/sample_sensor_10s.csv` |
 
-입력은 인터페이스 (`IVideoSource`, `ISensorSource`) 뒤에 있다. 실제 GMSL 캡처 장치를 붙일 때는 구현 클래스 하나를 더하고 조립하는 곳 (`CollectorController`) 에서 고르면 된다.
+The inputs sit behind `IVideoSource` and `ISensorSource`. A real GMSL capture device is one more
+implementation class and one more branch where the sources are assembled (`CollectorController`);
+nothing downstream knows which kind of source it reads.
 
-## 5. 동기화
+---
 
-### 5.1 방식
+## 5. Synchronization
 
-1. 모든 채널이 하나의 눈금 (`FrameClock`, 1 / fps) 을 쓴다.
-2. 신호 스레드 하나 (`TickTrigger`) 가 눈금 시각에 모든 캡처 스레드를 한꺼번에 푼다. 캡처 스레드는 풀리는 즉시 `std::chrono::steady_clock` 으로 타임스탬프를 찍는다. 실제 장비에서 프레임 동기 신호 하나가 모든 카메라를 함께 촬영시키는 것과 같은 구조다.
-3. 눈금 시각에 준비되지 않은 채널이 있으면 8 ms 까지 기다렸다가 함께 푼다. 모두 같이 늦으므로 묶음의 동기는 유지된다.
-4. 인코딩 스레드가 같은 눈금의 프레임을 묶고 `SyncVerifier` 가 검사한다. 가장 늦은 타임스탬프와 가장 이른 타임스탬프의 차이가 2 ms 이내이고 모든 채널이 있을 때만 통과다.
-5. 통과한 묶음만 인코딩한다. 탈락한 묶음은 저장하지 않고 수를 센다. 저장된 데이터는 항상 2 ms 이내다.
+### 5.1 How it works
 
-### 5.2 확인하는 방법
+1. Every channel shares one clock of ticks (`FrameClock`, one per 1/fps). The time of a tick is
+   computed from its index, never accumulated.
+2. One trigger thread (`TickTrigger`) wakes the capture threads 2 ms before a tick and releases them
+   all at the tick with a single store. Each stamps its frame with `std::chrono::steady_clock` the
+   moment it is released. This is the shape of a real rig, where one frame sync signal triggers
+   every camera.
+3. A channel that is not ready at the tick is waited for, up to 8 ms. Everyone is then late
+   together, so the set stays synchronized.
+4. The encode thread groups the frames of a tick and `SyncVerifier` checks them: every channel
+   present, and latest timestamp minus earliest at most 2 ms.
+5. Only a set that passes is encoded. A set that fails is not stored; it is counted and the change
+   of state is logged. **What is on disk is always within 2 ms.**
 
-| 방법 | 어디서 |
-| --- | --- |
-| 통합 시험 스크립트 | `bash tools/run_integration_test.sh`. 모든 묶음이 통과했는지와 최악 차이를 검사한다 |
-| 로그 | 20 초마다, 그리고 끝날 때 한 줄. 상태가 바뀔 때마다 한 줄 |
-| 상태 API | `GET /status` 의 `sync_status.max_offset_ms`, `sync_status.locked`, `rejected_sets` |
-| 단위 시험 | `SyncVerifier` (2 ms 경계, 채널 누락, 중복), `TickTrigger`, `FrameSetAssembler`, `CapturePipeline` |
+### 5.2 How to check it
 
-로그의 모양이다.
+| | |
+|---|---|
+| Integration test | `bash tools/run_integration_test.sh` asserts that every set passed and prints the worst offset |
+| Log | one line every 20 s and one at the end; one line whenever the state changes |
+| Status API | `sync_status.max_offset_ms`, `sync_status.locked` and `rejected_sets` in `GET /status` |
+| Unit tests | `SyncVerifier` (the 2 ms boundary, a missing or doubled channel), `TickTrigger`, `FrameSetAssembler`, `CapturePipeline` |
 
 ```text
 [I][23:47:42.103][21976] [app    ][STAT] sync verified=8993 locked=8993 rejected=0 last_offset_us=0 worst_offset_us=627 last_locked=true
@@ -224,123 +256,199 @@ curl -X POST -d '{"command":"start"}' http://127.0.0.1:8080/control
 [I][21:54:12.037][8772] [sync   ][STAT] sync locked tick=753 offset_us=0
 ```
 
-| 값 | 뜻 |
-| --- | --- |
-| `verified`, `locked`, `rejected` | 검사한 묶음, 통과한 묶음, 탈락한 묶음 |
-| `worst_offset_us` | 시작 이후 채널 간 차이의 최악값 |
-| `delayed_ticks` | 준비되지 않은 채널을 기다리느라 늦게 푼 눈금 수 |
-| `unwaited_ticks` | 한도까지 기다려도 오지 않아 그 채널을 빼고 푼 눈금 수 |
-| `skipped_ticks` (채널별) | 그 채널이 프레임을 만들지 못한 눈금 수 |
+| Value | Meaning |
+|---|---|
+| `verified`, `locked`, `rejected` | sets checked, sets passed, sets failed |
+| `worst_offset_us` | worst offset between channels since the start |
+| `delayed_ticks` | ticks released late because a channel was waited for |
+| `unwaited_ticks` | ticks released without a channel: the wait limit ran out |
+| `skipped_ticks` (per channel) | ticks that channel produced no frame for |
 
-### 5.3 측정한 결과
+### 5.3 What was measured, and what it took to get there
 
-조건은 4 채널, 1920x1080, 30 fps, preset `veryfast`, 센서 100 ms 주기다. 장비는 Windows 11, Ryzen 7 7800X3D (8 코어), `Release` 빌드다.
+Windows 11, Ryzen 7 7800X3D (8 cores), `Release`, the condition at the top of this document.
 
-| 실행 | 묶음 | 통과 | 탈락 | 최악 차이 |
-| --- | --- | --- | --- | --- |
-| 300 초, 대기 한도 8 ms | 8,993 | 8,993 | 0 | 0.627 ms |
-| 300 초, 대기 한도 2 ms | 8,996 | 8,993 | 3 | 0.224 ms |
+| Design | Run | Sets | Rejected | Worst offset |
+|---|---|---|---|---|
+| each channel waits on its own timer | 215 s | 6,444 | 4 | 5.198 ms |
+| one trigger releases all; it waits for nobody | 2 x 120 s | 7,181 | 8, all incomplete | 0.445 ms |
+| the trigger waits for a late channel; waiters yield | 5 x 120 s | | 0 to 1 per run | 0.78 to 4.69 ms |
+| the same, waiters spin instead of yielding | 2 x 300 s | 17,989 | 0 at 8 ms, 3 at 2 ms | 0.627 ms |
 
-처음 구조는 채널마다 자기 타이머로 깨어났고, 같은 조건에서 215 초에 4 묶음이 탈락했으며 최악 차이는 5.198 ms 였다. 원인을 채널별 측정으로 가려 지금의 구조로 바꾼 과정은 [docs/experiments/README.md](docs/experiments/README.md) 2 절과 [docs/design.md](docs/design.md) 4.11 절에 있다.
+Each step answered a measurement, not a guess:
 
-한계도 적는다. 8 ms 실행에서 시스템 전체가 약 115 ms 멈춘 일이 한 번 있었고, 그동안의 눈금 3 개에는 프레임이 만들어지지 않았다. 탈락은 아니지만 9,000 개 중 3 개가 비었다. 이것은 `unwaited_ticks` 로 기록된다.
+- **Own timers.** Per-channel counters showed that in one run all four channels woke 7.6 ms late
+  *and no set failed*, while in another a single channel woke 2.1 ms late and its set did. Being
+  late together is harmless; being late apart is not. Four timers are late by four different amounts.
+- **One trigger.** The offset fell to 0.45 ms, but a thread that woke after the release now missed
+  its tick entirely, which showed up as incomplete sets.
+- **A trigger that waits.** The incomplete sets went away. An offset above 2 ms still appeared about
+  once in two minutes, at every wait limit tried, so the limit was not the cause.
+- **No yielding.** A thread that yields while it waits hands its core to whatever is ready on it,
+  and an encoder thread can keep it for milliseconds. Spinning on the core through the last 2 ms
+  removed it: nothing above 0.63 ms in 600 s.
 
-## 6. CPU 와 메모리
+The wait limit of 8 ms was chosen from the last row: at 2 ms a slow read left a channel out three
+times in 300 s, at 8 ms never.
 
-5.3 절의 300 초 실행에서 함께 잰 값이다.
+One limit remains and is stated rather than hidden. In the 8 ms run the whole system stalled for
+about 115 ms once, and three ticks out of 9,000 produced no frame at all. No wait limit covers a
+stall that long. Those ticks are not failed sets, they are gaps, and `unwaited_ticks` counts them.
 
-| 항목 | 값 |
-| --- | --- |
-| 조건 | 4 채널, 1920x1080, 30 fps, libx264 preset `veryfast`, 센서 포함 |
-| 평균 CPU | 2.44 코어. 8 코어의 약 30 % |
-| 최대 메모리 | 1,873 MB |
-| 큐에서 버린 프레임과 패킷 | 0 |
-| 프레임 큐의 최대 적재 | 4. 묶음 하나 |
+---
 
-CPU 는 프로세스의 누적 CPU 시간을 실행 시간으로 나눈 값이고, 메모리는 0.5 초마다 본 최대 작업 집합이다. 실행 로그는 `docs/experiments/run_spin_wait8_300s.txt` 다. preset 을 바꿔 가며 비교하는 측정은 하지 않았다.
+## 6. CPU and memory
 
-## 7. 설정
+Taken in the 300 s run of section 5.3.
 
-파일 하나 (JSON) 다. 예시는 [config/collector.example.json](config/collector.example.json) 이고, 모든 키의 기본값과 허용 범위는 [docs/design.md](docs/design.md) 9 절의 표에 있다. 범위를 벗어난 값은 이유와 함께 거절하고 시작하지 않는다.
+| | |
+|---|---|
+| Condition | 4 channels, 1920x1080, 30 fps, libx264 preset `veryfast`, sensors at 100 ms |
+| CPU | 2.44 cores on average: process CPU time divided by wall time |
+| Memory | 1,873 MB peak working set, sampled every 0.5 s |
+| Frame queue | at most 4 frames waiting, which is one set |
+| Dropped by a queue | 0 frames, 0 packets |
 
-| 구역 | 주요 키 |
-| --- | --- |
-| `capture` | `fps` (20 ~ 30), `channels[]` (3 ~ 4 개), `decoder_threads`, `release_wait_ms` |
+The run log is [docs/experiments/run_spin_wait8_300s.txt](docs/experiments/run_spin_wait8_300s.txt).
+Other presets were not measured.
+
+---
+
+## 7. Configuration
+
+One JSON file; the example is [config/collector.example.json](config/collector.example.json). Every
+key, its default and its allowed range are in section 9 of [docs/design.md](docs/design.md). A value
+outside its range is refused with the reason, and the collector does not start.
+
+| Section | Keys |
+|---|---|
+| `capture` | `fps` (20 to 30), `channels[]` (3 or 4), `decoder_threads`, `release_wait_ms` |
 | `encoder` | `preset`, `zerolatency`, `threads` |
-| `storage` | `output_dir`, `segment_seconds` (기본 180), `cut_mode` |
+| `storage` | `output_dir`, `segment_seconds` (180), `cut_mode` |
 | `queue` | `frame_sets`, `packets` |
-| `status` | `server_url`, `period_s` (20 ~ 30), 제한 시간, `retry_delay_s` |
+| `status` | `server_url`, `period_s` (20 to 30), timeouts, `retry_delay_s` |
 | `mqtt` | `broker_url`, `client_id`, `status_topic`, `control_topic` |
-| `sensor` | `type`, `path`, `loop`, `period_ms`, `seed`, 값 범위 |
-| `shutdown` | `drain_limit_ms`. 정지할 때 남은 것을 저장하는 데 허용할 시간 |
+| `sensor` | `type`, `path`, `loop`, `period_ms`, `seed`, value ranges |
+| `shutdown` | `drain_limit_ms`: how long a stop may go on saving what is queued |
 
-## 8. 장애에 대한 동작
+---
 
-| 상황 | 동작 | 확인 |
-| --- | --- | --- |
-| 상태 서버가 죽음 | 수집은 계속된다. 전송 실패를 기록하고 10 초 뒤 한 번 재시도한 뒤 정상 주기로 돌아간다 | 실제 실행 |
-| 브로커가 죽음 | 수집은 계속된다. 2, 4, 8, 16 초로 늘리며 (최대 30 초) 다시 연결하고 구독을 다시 건다 | 215 초 실행 중 35 초 동안 브로커를 내림 |
-| 네트워크 스트림이 끊김 | 2 초 뒤 재접속한다. 그동안 그 채널이 빠진 묶음은 탈락한다 | HLS 시험 |
-| 인코더가 캡처를 못 따라감 | 큐가 차면 가장 오래된 것을 버리고 수를 상태에 싣는다 | 단위 시험 |
-| 정지 요청 | 큐에 남은 것을 저장하고 끝난다. 30 초가 지나면 남은 것을 버리고 그 수를 기록한다 | 단위 시험 |
-| 서버에 요청이 몰림 | 스레드 4 개, 대기 10 개. 넘는 연결은 즉시 닫는다 | 부하 시험과 실험 |
-| 읽을 수 없는 상태나 명령 | 400 으로 거절하고 이유를 기록한다 | 단위 시험 |
+## 8. When something fails
 
-서버의 스레드 수, 대기 자리, keep-alive 시간은 실험으로 정했다. 요약하면 이렇다. 수집기는 응답을 3 초 기다리므로 keep-alive 가 5 초면 스레드가 모두 잡혔을 때 상태 전송이 실패하고, 2 초면 기다렸다가 성공한다. 표는 [docs/experiments/README.md](docs/experiments/README.md) 1 절에 있다.
+| Situation | Behaviour | Verified by |
+|---|---|---|
+| The status server is down | collection goes on. The failure is logged and counted; one retry after 10 s, then the normal period again | a run without the server |
+| The broker is down | collection goes on. Reconnects after 2, 4, 8, 16 s (at most 30 s) and subscribes again | a 215 s run with the broker stopped for 35 s |
+| A network stream is lost | reconnects after 2 s. Sets without that channel fail meanwhile | the HLS tests |
+| The encoder falls behind | a full queue drops its oldest item; the count is in the status | unit tests |
+| A stop request | saves what is queued, then ends. After 30 s it gives up the rest and counts it | unit tests with a slow encoder |
+| The server is flooded | 4 threads, 10 waiting connections; one more is closed at once | load tests and the experiment below |
+| A status or command that cannot be read | refused with 400 and the reason | unit tests |
 
-## 9. 시험
+### How the server's limits were chosen
+
+The HTTP library gives each connection a thread until the connection closes, so a thread is held
+by a client that keeps its connection open (keep-alive) and by a command waiting for the broker's
+acknowledgement. The collector gives up on a status after 3 s. The experiment sent one status
+through every combination of 0 to 4 idle clients and 0 to 2 waiting commands:
+
+| Keep-alive time | 2 threads | 3 | 4 | 6 | 8 |
+|---|---|---|---|---|---|
+| 5 s, the library's default | 5 / 12 | 11 / 12 | 9 / 12 | 12 / 12 | 12 / 12 |
+| 2 s | 10 / 12 | 12 / 12 | 12 / 12 | 12 / 12 | 12 / 12 |
+
+With fewer holders than threads the status is served in 15 ms. With more, it waits for a thread to
+come free: 5 s is longer than the collector waits, 2 s is not. A second experiment sent eight
+statuses at once and found that 10 waiting places take them all and 64 add nothing, while a long
+line behind a single busy thread only turns an immediate refusal into a three-second timeout.
+
+| Value | Chosen | Why |
+|---|---|---|
+| Keep-alive time | 2 s | it must be shorter than the 3 s the collector waits |
+| Worker threads | 4 | two idle clients, one waiting command, and the status; beyond that the status waits under 2 s and still arrives |
+| Waiting connections | 10 | the arrival rate gives 3 to 4; twice that burst was taken whole, and 64 gained nothing |
+
+The tables are in [docs/experiments/README.md](docs/experiments/README.md), and
+`build\collector_tests.exe "[experiment]"` reproduces them in about ten minutes.
+
+---
+
+## 9. Tests
 
 ```bat
 build\collector_tests.exe
 ```
 
-단위 시험과 통합 시험 171 개, 단언 8,912 개가 통과한다 (Windows x64, `Release`). 실제 브로커가 필요한 2 개는 환경 변수 `MQTT_TEST_BROKER=tcp://127.0.0.1:1883` 이 없으면 건너뛴다.
+171 test cases, 8,912 assertions (Windows x64, `Release`). Two need a real broker and are skipped
+unless `MQTT_TEST_BROKER=tcp://127.0.0.1:1883` is set.
 
-| 종류 | 대상 |
-| --- | --- |
-| 단위 | 큐, 눈금, 동기 판정, 묶음 조립, 설정, 상태 JSON, 제어 명령, 주소 검사, 센서 입력, 파일 기록 |
-| 통합 (프로세스 안) | 캡처에서 저장까지의 파이프라인, 정지와 재시작, 실제 소켓의 HTTP 전송과 서버, 서버의 부하, HLS 스트림 |
-| 통합 (실행 파일) | `tools/run_integration_test.sh` |
-| 실험 | `build\collector_tests.exe "[experiment]"`. 서버의 값을 정한 측정. 10 분쯤 걸린다 |
+| Kind | Covers |
+|---|---|
+| Unit | queues, the tick clock, the sync verdict, set assembly, configuration, status JSON, control commands, address checks, sensor inputs, file writers |
+| Integration, in process | the pipeline from capture to files, stop and restart, the HTTP sender against the real server over a socket, the server under load, an HLS stream with a lost server |
+| Integration, executable | `tools/run_integration_test.sh` |
+| Experiment | `"[experiment]"`, hidden by default: the measurements behind the server's limits |
 
-## 10. 확인하지 못한 것
+Every value that comes from outside is checked before it is used: lengths and counts in a status,
+the size of a received MQTT message, the picture size a camera or a file reports, each
+configuration key against its range.
 
-| 항목 | 상태 |
-| --- | --- |
-| 실제 웹캠 | 장치가 없어 돌려 보지 않았다 |
-| RTSP 스트림 | 스트림 서버가 없어 돌려 보지 않았다. HLS 만 시험했다 |
-| 수집기의 Linux 빌드 | 하지 않았다. 서버만 Linux 컨테이너에서 빌드했다 |
-| TLS | 넣지 않았다. HTTP 와 MQTT 모두 평문이고 계정도 없다. 닫힌 시험망을 전제로 한다 |
-| 5 분보다 긴 실행 | 동기 측정은 300 초가 가장 길다 |
-| preset 별 비교 | `veryfast` 만 쟀다 |
-| 센서 값의 단위 | 과제가 밝히지 않아 온도 °C, 습도 %RH, 가속도 m/s² 로 가정했다 |
+---
 
-## 11. 폴더
+## 10. Not verified
+
+| | |
+|---|---|
+| A real webcam | no device at hand |
+| RTSP | no stream server at hand; HLS only |
+| The collector on Linux | not built. Only the server, in its container |
+| TLS | not implemented. HTTP and MQTT are plain and without accounts; a closed test network is assumed |
+| Runs longer than five minutes | the longest sync measurement is 300 s |
+| Presets other than `veryfast` | not measured |
+| Sensor units | the assignment does not state them; °C, %RH and m/s² are assumed |
+
+---
+
+## 11. Repository layout
 
 ```text
-3rdparty/        pinned third-party libraries (archives or sources)
+3rdparty/        pinned third-party libraries, as sources or archives, and their build script
 config/          example configuration
 docker/          Dockerfiles, broker configuration, image versions
 docs/            design document, OpenAPI specification, experiments
-src/             app, server, pipeline, source, encoder, storage, sensor, network, protocol, config, model, core, util
-tests/           Catch2 tests and sample data (video, HLS, sensor CSV)
+src/
+  app/           collector entry point, CollectorController
+  server/        status server entry point, StatusServer, StatusStore, control publisher
+  pipeline/      CapturePipeline, TickTrigger, FrameClock, FrameSetAssembler, SyncVerifier, StageQueue
+  source/        IVideoSource and ISensorSource with their implementations
+  encoder/       IEncoder, X264Encoder
+  storage/       SegmentWriter, IndexFile, SensorFileWriter
+  sensor/        SensorCollector
+  network/       StatusReporter, HTTP and MQTT status senders, MqttClient, address checks
+  protocol/      status JSON and control JSON, shared by the collector and the server
+  component/     StatusBuilder
+  config/        AppConfig
+  model/         value types and limits
+  core/, util/   bounded queue, logger, time text, tick waiting
+tests/           Catch2 tests and sample data: video, HLS, sensor CSV
 tools/           integration test, test video generator, convention check
 ```
 
-## 12. 외부 라이브러리
+---
 
-| 라이브러리 | 버전 | 용도 | 라이선스 |
-| --- | --- | --- | --- |
-| x264 | stable b35605ac | H.264 인코딩 | GPL-2.0 이상 |
-| FFmpeg | 8.0.1 | 파일과 스트림의 디먹싱, 디코딩. 인코더와 GPL 부분은 뺐다 | LGPL-2.1 이상 |
-| OpenCV | 4.14.0 | 웹캠. `core`, `imgproc`, `videoio` 만 | Apache-2.0 |
-| Eclipse Paho MQTT C | 1.3.16 | MQTT 클라이언트 | EPL-2.0 또는 EDL-1.0 |
-| cpp-httplib | 0.67.0 | HTTP 클라이언트와 서버 | MIT |
+## 12. Third-party libraries
+
+| Library | Version | Used for | License |
+|---|---|---|---|
+| x264 | stable b35605ac | H.264 encoding | GPL-2.0-or-later |
+| FFmpeg | 8.0.1 | demuxing and decoding files and streams; no encoders and no GPL parts built | LGPL-2.1-or-later |
+| OpenCV | 4.14.0 | webcam; `core`, `imgproc`, `videoio` only | Apache-2.0 |
+| Eclipse Paho MQTT C | 1.3.16 | MQTT client | EPL-2.0 or EDL-1.0 |
+| cpp-httplib | 0.67.0 | HTTP client and server | MIT |
 | nlohmann/json | 3.12.0 | JSON | MIT |
-| spdlog | 1.16.0 | 로그 | MIT |
-| Catch2 | 3.11.0 | 시험 | BSL-1.0 |
-| libuv | 1.51.0 | `src/core` 의 이벤트 루프 클래스. 실행 파일은 쓰지 않는다 | MIT |
+| spdlog | 1.16.0 | logging | MIT |
+| Catch2 | 3.11.0 | tests | BSL-1.0 |
+| libuv | 1.51.0 | the event loop classes in `src/core`, which the executables do not use | MIT |
 
-`3rdparty/openssl` 의 OpenSSL 3.5.9 압축 파일은 TLS 를 넣을 때 쓰려고 둔 것이고 지금은 빌드하지 않는다.
-
-x264 를 정적으로 링크하므로 `collector` 실행 파일은 GPL 의 조건을 따른다.
+x264 is linked statically, so the `collector` executable falls under the terms of the GPL. The
+OpenSSL 3.5.9 archive under `3rdparty/openssl` is kept for TLS and is not built.
