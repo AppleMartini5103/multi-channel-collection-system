@@ -1,6 +1,6 @@
 # Build environment shared by the images of this project.
 #
-#   docker build -f docker/base.Dockerfile -t collection-system-base .
+#   build_docker_window.bat (Windows) or ./build_docker_linux.sh (Linux)
 FROM ubuntu:24.04
 
 RUN apt-get update \

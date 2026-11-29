@@ -1,0 +1,23 @@
+# Broker and status server of the collection system.
+#
+#   docker compose --env-file docker/versions.env up -d
+#   docker compose --env-file docker/versions.env down
+#
+# Build the images first: build_docker_window.bat (Windows) or build_docker_linux.sh (Linux).
+services:
+  broker:
+    image: eclipse-mosquitto:${MOSQUITTO_VERSION}
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    restart: unless-stopped
+
+  server:
+    image: collection-system-server:${VERSION}
+    command: ["--port", "8080", "--mqtt-broker", "tcp://broker:1883"]
+    ports:
+      - "8080:8080"
+    depends_on:
+      - broker
+    restart: unless-stopped
