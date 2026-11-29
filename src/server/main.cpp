@@ -1,8 +1,10 @@
 #include <csignal>
+#include <cstdio>
 #include <cstdlib>
 
 #include <atomic>
 #include <chrono>
+#include <exception>
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -28,17 +30,22 @@ constexpr const char* DEFAULT_CONTROL_TOPIC = "video/control";  // assignment 3.
 // of the collector (user decision 2026-11-28); applying it here is an assumption of the implementation
 constexpr std::chrono::milliseconds PUBLISH_TIMEOUT(3000);
 
-// set by the signal handler, read by the main thread
-std::atomic<bool> g_stopSignalled{false};
+// set by the signal handler, read by the main thread. a function-local static instead of a
+// global: main() touches it once before the handlers are installed, so it exists by then
+std::atomic<bool>& stopSignal() {
+    static std::atomic<bool> signalled{false};
+    return signalled;
+}
 
 void onStopSignal(int) {
-    g_stopSignalled.store(true);
+    stopSignal().store(true);
 }
 
 struct command_line {
     status_server_config server;
     std::optional<server_address> broker;  // absent: POST /control answers 503
     std::string controlTopic = DEFAULT_CONTROL_TOPIC;
+    std::string brokerCaFile;  // CA the broker is verified against, for an ssl:// broker
     bool showHelp = false;
     bool valid = true;
 };
@@ -62,6 +69,12 @@ command_line parseCommandLine(int argc, char** argv) {
             if (!parsed.broker.has_value()) {
                 parsed.valid = false;
             }
+        } else if (argument == "--tls-cert" && index + 1 < argc) {
+            parsed.server.tlsCertFile = argv[++index];
+        } else if (argument == "--tls-key" && index + 1 < argc) {
+            parsed.server.tlsKeyFile = argv[++index];
+        } else if (argument == "--tls-ca" && index + 1 < argc) {
+            parsed.brokerCaFile = argv[++index];
         } else if (argument == "--control-topic" && index + 1 < argc) {
             parsed.controlTopic = argv[++index];
             if (!isValidMqttTopic(parsed.controlTopic)) {
@@ -71,17 +84,31 @@ command_line parseCommandLine(int argc, char** argv) {
             parsed.valid = false;
         }
     }
+    // a certificate without its key, or the other way round, is a mistake, not a choice
+    if (parsed.server.tlsCertFile.empty() != parsed.server.tlsKeyFile.empty()) {
+        parsed.valid = false;
+    }
+    if (parsed.broker.has_value() && parsed.broker->tls && parsed.brokerCaFile.empty()) {
+        parsed.valid = false;
+    }
     return parsed;
 }
 
 void printUsage() {
-    std::cout << "usage: status_server [--port <port>]\n"
-                 "  --port  port to listen on, 1 to 65535. 8080 without it\n";
+    std::cout << "usage: status_server [--port <port>] [--mqtt-broker <url>] [--control-topic <topic>]\n"
+                 "                     [--tls-cert <file> --tls-key <file>] [--tls-ca <file>]\n"
+                 "  --port           port to listen on, 1 to 65535. 8080 without it\n"
+                 "  --mqtt-broker    broker that POST /control publishes to, tcp://host[:port] or\n"
+                 "                   ssl://host[:port]. without it POST /control answers 503\n"
+                 "  --control-topic  topic of the commands. video/control without it\n"
+                 "  --tls-cert       certificate in PEM form. with --tls-key the server speaks HTTPS\n"
+                 "  --tls-key        private key of the certificate, PEM\n"
+                 "  --tls-ca         CA the broker is verified against, required for an ssl:// broker\n";
 }
 
-}  // namespace
-
-int main(int argc, char** argv) {
+// the program itself. main() only keeps an exception from leaving the process without a word
+int run(int argc, char** argv) {
+    stopSignal().store(false);
     const command_line arguments = parseCommandLine(argc, argv);
     if (arguments.showHelp) {
         printUsage();
@@ -99,6 +126,7 @@ int main(int argc, char** argv) {
         mqtt_client_config clientConfig;
         clientConfig.broker = *arguments.broker;
         clientConfig.clientId = SERVER_CLIENT_ID;
+        clientConfig.caFile = arguments.brokerCaFile;
         mqtt = std::make_shared<MqttClient>(clientConfig);
         if (mqtt->start()) {
             publisher = std::make_shared<MqttControlPublisher>(mqtt, arguments.controlTopic, PUBLISH_TIMEOUT);
@@ -114,7 +142,7 @@ int main(int argc, char** argv) {
         Logger::shutdown();
         return EXIT_FAILURE;
     }
-    while (!g_stopSignalled.load()) {
+    while (!stopSignal().load()) {
         std::this_thread::sleep_for(WATCH_PERIOD);
     }
     server.stop();
@@ -123,4 +151,19 @@ int main(int argc, char** argv) {
     }
     Logger::shutdown();
     return EXIT_SUCCESS;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& error) {
+        std::fputs("[E] unhandled exception: ", stderr);
+        std::fputs(error.what(), stderr);
+        std::fputs("\n", stderr);
+    } catch (...) {
+        std::fputs("[E] unhandled exception of unknown type\n", stderr);
+    }
+    return EXIT_FAILURE;
 }
