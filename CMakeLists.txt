@@ -208,6 +208,7 @@ add_library(collector_core STATIC
   src/source/CsvSensorSource.cpp
   src/source/FfmpegReader.cpp
   src/source/FileVideoSource.cpp
+  src/source/NetworkStreamVideoSource.cpp
   src/source/OpenCvCameraDevice.cpp
   src/source/WebcamVideoSource.cpp
   # encoder
@@ -257,6 +258,7 @@ add_executable(collector_tests
   tests/HttpStatusTest.cpp
   tests/IndexFileTest.cpp
   tests/MqttClientTest.cpp
+  tests/NetworkStreamVideoSourceTest.cpp
   tests/SegmentWriterTest.cpp
   tests/SensorCollectorTest.cpp
   tests/SensorFileWriterTest.cpp

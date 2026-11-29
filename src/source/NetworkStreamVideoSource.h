@@ -1,0 +1,57 @@
+#pragma once
+
+#include <cstdint>
+
+#include <chrono>
+#include <optional>
+#include <string>
+
+#include "network/ServerUrl.h"
+#include "source/FfmpegReader.h"
+#include "source/IVideoSource.h"
+
+// times: user decision 2026-11-11
+struct network_stream_config {
+    std::string url;  // rtsp:// or http:// (HLS). checked with isValidStreamUrl()
+    int decoderThreads = 1;
+    std::chrono::milliseconds openTimeout{5000};     // connecting and reading the stream header
+    std::chrono::milliseconds readTimeout{3000};     // one blocking read; also the longest time without a frame
+    std::chrono::milliseconds reconnectDelay{2000};  // wait after a lost connection before connecting again
+};
+
+/**
+ * @brief pictures from an RTSP or HLS stream (assignment 3.1)
+ *
+ * a network stream is expected to fail now and then. when a read fails or no frame arrives
+ * within the read timeout, the source closes the connection and read() answers "retry": the
+ * channel has no picture for this tick, the run goes on. the next read() after the reconnect
+ * delay connects again. the first open() is different: a stream that cannot be opened at the
+ * start is a configuration error and fails the run.
+ *
+ * the size of the pictures is fixed by the first connection, because the encoder is opened
+ * for it. a stream that comes back with another size is refused and tried again later
+ */
+class NetworkStreamVideoSource final : public IVideoSource {
+public:
+    explicit NetworkStreamVideoSource(const network_stream_config& config);
+
+    const char* get_name() const override;
+    bool open() override;
+    std::optional<video_source_info> get_info() const override;
+    video_read_result read() override;
+    void close() override;
+
+    uint64_t get_reconnectTotal() const;
+    uint64_t get_lostTotal() const;
+
+private:
+    void dropConnection(const char* reason);
+
+    network_stream_config _config;
+    FfmpegReader _reader;
+    std::optional<video_source_info> _info;  // of the first connection
+    bool _connected;
+    std::chrono::steady_clock::time_point _retryTime;  // when the next connect may be tried
+    uint64_t _reconnectTotal;
+    uint64_t _lostTotal;
+};

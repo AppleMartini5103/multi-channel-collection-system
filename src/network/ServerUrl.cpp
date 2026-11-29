@@ -12,6 +12,7 @@ constexpr int MAX_PORT = 65535;
 constexpr int DECIMAL_BASE = 10;
 constexpr char FIRST_VISIBLE_CHARACTER = '!';
 constexpr char LAST_VISIBLE_CHARACTER = '~';
+constexpr const char* RTSP_SCHEME = "rtsp://";
 
 bool isHostCharacter(char character) {
     return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
@@ -82,4 +83,25 @@ bool isValidMqttTopic(const std::string& topic) {
         }
     }
     return true;
+}
+
+bool isValidStreamUrl(const std::string& url) {
+    if (url.size() > MAX_STREAM_URL_LENGTH) {
+        return false;
+    }
+    for (const std::string scheme : {std::string(RTSP_SCHEME), std::string(HTTP_SCHEME)}) {
+        if (url.compare(0, scheme.size(), scheme) != 0) {
+            continue;
+        }
+        if (url.size() == scheme.size()) {
+            return false;
+        }
+        for (const char character : url) {
+            if (character < FIRST_VISIBLE_CHARACTER || character > LAST_VISIBLE_CHARACTER) {
+                return false;
+            }
+        }
+        return true;
+    }
+    return false;
 }

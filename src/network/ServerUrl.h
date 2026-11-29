@@ -32,3 +32,15 @@ constexpr size_t MAX_MQTT_TOPIC_LENGTH = 128;
  *         characters, no wildcard ('#', '+') and no space
  */
 bool isValidMqttTopic(const std::string& topic);
+
+// longest stream address accepted from a configuration. a bound chosen by the implementation
+constexpr size_t MAX_STREAM_URL_LENGTH = 1024;
+
+/**
+ * @return true for the address of a network video stream: rtsp:// or http:// followed by
+ *         something, no
+ * blank and no control character, at most 1024 characters. https is not
+ *         accepted: the FFmpeg build of this
+ * project carries no TLS
+ */
+bool isValidStreamUrl(const std::string& url);
