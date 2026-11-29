@@ -548,6 +548,12 @@ void CapturePipeline::runStore() {
             if (!index.append(record)) {
                 failures += 1;
             }
+            // the status names the latest files only: the list must not grow with the run (P5)
+            const std::lock_guard<std::mutex> lock(_statusMutex);
+            if (_status.closedFiles.size() >= MAX_REPORTED_FILES) {
+                _status.closedFiles.erase(_status.closedFiles.begin());
+            }
+            _status.closedFiles.push_back(directory.filename().string() + "/" + record.fileName);
         }
         closed.clear();
     };

@@ -13,6 +13,7 @@
 #include <thread>
 #include <vector>
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 
 #include "encoder/X264Encoder.h"
@@ -266,6 +267,11 @@ TEST_CASE("CapturePipeline stores every verified set as a decodable segment file
         indexedPackets += row.packetCount;
     }
     REQUIRE(indexedPackets == status.storedPacketTotal);
+
+    // the status names the closed files, the latest ones when there are more than it may carry
+    REQUIRE(status.closedFiles.size() == std::min(rows.size(), MAX_REPORTED_FILES));
+    const std::string sessionFolder = status.sessionDirectory.filename().string();
+    REQUIRE(status.closedFiles.back() == sessionFolder + "/" + rows.back().fileName);
 }
 
 TEST_CASE("CapturePipeline reports the failure of a source that cannot be opened") {

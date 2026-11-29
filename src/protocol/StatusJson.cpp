@@ -106,6 +106,8 @@ std::string toStatusJson(const collector_status& status, const std::string& rece
         document["sensor_status"] = nullptr;
     }
 
+    document["stored_files"] = status.storedFiles;
+
     document["rejected_sets"] = status.rejectedSets;
     document["dropped_frames"] = status.droppedFrames;
     document["dropped_packets"] = status.droppedPackets;
@@ -209,6 +211,24 @@ status_parse_result parseStatusJson(const std::string& text) {
             status.sensor = sample;
         } else if (!sensor.is_null()) {
             return refuse("sensor_status must be an object or null");
+        }
+
+        if (!document.contains("stored_files") || !document.at("stored_files").is_array()) {
+            return refuse("stored_files must be an array");
+        }
+        const json_t& files = document.at("stored_files");
+        if (files.size() > MAX_REPORTED_FILES) {
+            return refuse("stored_files must have at most 16 entries");
+        }
+        for (const json_t& entry : files) {
+            if (!entry.is_string()) {
+                return refuse("stored_files[] must be a string");
+            }
+            const std::string name = entry.get<std::string>();
+            if (name.empty() || name.size() > MAX_REPORTED_FILE_NAME_LENGTH) {
+                return refuse("stored_files[] must be 1 to 255 characters");
+            }
+            status.storedFiles.push_back(name);
         }
 
         if (!readCount(document, "rejected_sets", status.rejectedSets) ||

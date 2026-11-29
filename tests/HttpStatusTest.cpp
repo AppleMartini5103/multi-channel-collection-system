@@ -78,6 +78,7 @@ collector_status makeStatus(const std::string& timestamp) {
     }
     status.maxOffsetMs = 0.86;
     status.locked = true;
+    status.storedFiles = {"collector01_20261129_021005/ch0_20261129_021005.h264"};
     return status;
 }
 
@@ -123,6 +124,8 @@ TEST_CASE("HttpStatusSender delivers a status that GET /status hands out again")
     REQUIRE(document.at("sync_status").at("max_offset_ms") == 0.86);
     REQUIRE(document.at("sync_status").at("locked") == true);
     REQUIRE(document.at("sensor_status").is_null());
+    REQUIRE(document.at("stored_files").size() == 1);
+    REQUIRE(document.at("stored_files")[0] == "collector01_20261129_021005/ch0_20261129_021005.h264");
 }
 
 TEST_CASE("StatusServer refuses a status it cannot read and keeps the one it has") {

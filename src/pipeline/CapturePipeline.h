@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "encoder/IEncoder.h"
+#include "model/CollectorStatus.h"
 #include "model/VideoFrame.h"
 #include "pipeline/FrameClock.h"
 #include "pipeline/StageQueue.h"
@@ -54,6 +55,8 @@ struct pipeline_status {
     uint64_t writeFailureTotal = 0;
     uint64_t discardedAtStopTotal = 0;  // frames and packets given up when the drain limit ran out
     std::filesystem::path sessionDirectory;
+    // closed segment files as "session folder/file", oldest first, at most MAX_REPORTED_FILES
+    std::vector<std::string> closedFiles;
 };
 
 struct pipeline_result {
