@@ -81,6 +81,7 @@ add_library(collector_common STATIC
   src/util/log/Logger.cpp
   src/util/time/TimeText.cpp
   # network
+  src/network/MqttClient.cpp
   src/network/ServerUrl.cpp
   # protocol
   src/protocol/ControlCommand.cpp
@@ -169,6 +170,7 @@ add_library(collector_core STATIC
   src/component/StatusBuilder.cpp
   # network
   src/network/HttpStatusSender.cpp
+  src/network/MqttStatusSender.cpp
   src/network/StatusReporter.cpp
   # core
   src/core/UvLoop.cpp
@@ -224,6 +226,7 @@ add_executable(collector_tests
   tests/FrameSetAssemblerTest.cpp
   tests/HttpStatusTest.cpp
   tests/IndexFileTest.cpp
+  tests/MqttClientTest.cpp
   tests/SegmentWriterTest.cpp
   tests/ServerUrlTest.cpp
   tests/SimulatedSensorSourceTest.cpp
