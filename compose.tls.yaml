@@ -1,0 +1,19 @@
+# TLS on top of compose.yaml: the broker also listens on 8883 with TLS, and the status server
+# speaks HTTPS and reaches the broker over TLS. Make the test certificates first.
+#
+#   bash tools/make_test_certs.sh
+#   docker compose --env-file docker/versions.env -f compose.yaml -f compose.tls.yaml up -d
+#   docker compose --env-file docker/versions.env -f compose.yaml -f compose.tls.yaml down
+services:
+  broker:
+    ports:
+      - "8883:8883"
+    volumes:
+      - ./docker/mosquitto.tls.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./certs:/mosquitto/certs:ro
+
+  server:
+    command: ["--port", "8080", "--mqtt-broker", "ssl://broker:8883", "--tls-ca", "/certs/ca.crt",
+              "--tls-cert", "/certs/server.crt", "--tls-key", "/certs/server.key"]
+    volumes:
+      - ./certs:/certs:ro

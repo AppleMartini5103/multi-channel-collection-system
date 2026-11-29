@@ -24,7 +24,13 @@ RUN test -x build/status_server && build/status_server --help
 
 FROM ubuntu:24.04
 
-RUN useradd --system --no-create-home server
+# libssl3: TLS. tzdata: set TZ (for example TZ=Asia/Seoul) to get local time in received_at
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        libssl3 \
+        tzdata \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --no-create-home server
 COPY --from=build /work/build/status_server /usr/local/bin/status_server
 
 USER server
