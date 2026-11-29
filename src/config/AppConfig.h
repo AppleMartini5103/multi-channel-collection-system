@@ -8,7 +8,13 @@
 #include <string>
 #include <vector>
 
+#include "source/SimulatedSensorSource.h"
 #include "storage/SegmentWriter.h"
+
+enum class sensor_source_type {
+    simulated,
+    csv
+};
 
 enum class channel_source_type {
     file,
@@ -48,7 +54,26 @@ struct app_config {
     std::string mqttClientId;   // the collector id unless the file names one
     std::string mqttStatusTopic = "video/status";
     std::string mqttControlTopic = "video/control";
+    // sensors (assignment overview, 3.1). keys: user decision 2026-11-29. period and ranges: 2026-11-28
+    sensor_source_type sensorType = sensor_source_type::simulated;
+    std::filesystem::path sensorPath;  // csv only
+    bool sensorLoop = true;            // csv only: start again at the end of the file
+    std::chrono::milliseconds sensorPeriod{100};
+    uint32_t sensorSeed = 1;                      // simulated only
+    value_range sensorTemperature{-40.0, 85.0};   // simulated only. degrees Celsius assumed
+    value_range sensorHumidity{0.0, 100.0};       // simulated only. percent relative humidity assumed
+    value_range sensorAcceleration{-19.6, 19.6};  // simulated only. metres per second squared assumed
 };
+
+// largest camera index a webcam channel may name. a bound chosen by the implementation
+constexpr int MAX_WEBCAM_INDEX = 63;
+
+/**
+ * @brief reads the device index a webcam channel carries in its path
+ * @return nothing when the text is not a
+ * number between 0 and MAX_WEBCAM_INDEX
+ */
+std::optional<int> parseWebcamIndex(const std::string& text);
 
 struct config_load_result {
     std::optional<app_config> config;

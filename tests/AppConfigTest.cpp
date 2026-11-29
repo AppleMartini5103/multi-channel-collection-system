@@ -223,3 +223,66 @@ TEST_CASE("AppConfig refuses mqtt values it cannot use") {
     REQUIRE_FALSE(parseAppConfig(withSection(R"("mqtt": { "status_topic": "video/x", "control_topic": "video/x" })"))
                       .config.has_value());
 }
+
+TEST_CASE("AppConfig simulates the sensors over the decided ranges unless told otherwise") {
+    const config_load_result result = parseAppConfig(MINIMAL_CONFIG);
+    REQUIRE(result.config.has_value());
+    REQUIRE(result.config->sensorType == sensor_source_type::simulated);
+    REQUIRE(result.config->sensorPeriod.count() == 100);
+    REQUIRE(result.config->sensorSeed == 1);
+    REQUIRE(result.config->sensorTemperature.minimum == -40.0);
+    REQUIRE(result.config->sensorTemperature.maximum == 85.0);
+    REQUIRE(result.config->sensorHumidity.maximum == 100.0);
+    REQUIRE(result.config->sensorAcceleration.minimum == -19.6);
+}
+
+TEST_CASE("AppConfig reads the sensor section") {
+    const config_load_result csv = parseAppConfig(
+        withSection(R"("sensor": { "type": "csv", "path": "data/sensor.csv", "loop": false, "period_ms": 250 })"));
+    REQUIRE(csv.config.has_value());
+    REQUIRE(csv.config->sensorType == sensor_source_type::csv);
+    REQUIRE(csv.config->sensorPath == "data/sensor.csv");
+    REQUIRE_FALSE(csv.config->sensorLoop);
+    REQUIRE(csv.config->sensorPeriod.count() == 250);
+
+    const config_load_result simulated = parseAppConfig(withSection(R"("sensor": { "seed": 77,
+        "temperature": { "min": 10, "max": 30 }, "humidity": { "max": 60 }, "acceleration": { "min": 0 } })"));
+    REQUIRE(simulated.config.has_value());
+    REQUIRE(simulated.config->sensorSeed == 77);
+    REQUIRE(simulated.config->sensorTemperature.minimum == 10.0);
+    REQUIRE(simulated.config->sensorTemperature.maximum == 30.0);
+    // a key that is absent keeps its default
+    REQUIRE(simulated.config->sensorHumidity.minimum == 0.0);
+    REQUIRE(simulated.config->sensorHumidity.maximum == 60.0);
+    REQUIRE(simulated.config->sensorAcceleration.minimum == 0.0);
+    REQUIRE(simulated.config->sensorAcceleration.maximum == 19.6);
+}
+
+TEST_CASE("AppConfig refuses sensor values it cannot use") {
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("sensor": { "type": "i2c" })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("sensor": { "type": "csv" })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("sensor": { "period_ms": 9 })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("sensor": { "period_ms": 60001 })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("sensor": { "seed": -1 })")).config.has_value());
+    REQUIRE_FALSE(
+        parseAppConfig(withSection(R"("sensor": { "temperature": { "min": 5, "max": 1 } })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("sensor": { "humidity": [0, 100] })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("sensor": { "acceleration": { "max": 1e9 } })")).config.has_value());
+}
+
+TEST_CASE("AppConfig takes a device index as the path of a webcam channel") {
+    REQUIRE(parseWebcamIndex("0") == 0);
+    REQUIRE(parseWebcamIndex("63") == 63);
+    REQUIRE_FALSE(parseWebcamIndex("").has_value());
+    REQUIRE_FALSE(parseWebcamIndex("64").has_value());
+    REQUIRE_FALSE(parseWebcamIndex("-1").has_value());
+    REQUIRE_FALSE(parseWebcamIndex("1x").has_value());
+    REQUIRE_FALSE(parseWebcamIndex("camera").has_value());
+
+    REQUIRE_FALSE(parseAppConfig(R"({ "capture": { "channels": [
+        { "path": "a.mp4" }, { "type": "webcam", "path": "front" }, { "path": "c.mp4" } ] } })")
+                      .config.has_value());
+    REQUIRE(parseAppConfig(R"({ "capture": { "channels": [
+        { "path": "a.mp4" }, { "type": "webcam", "path": "1" }, { "path": "c.mp4" } ] } })")
+                .config.has_value());
+}

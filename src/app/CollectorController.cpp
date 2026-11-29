@@ -1,11 +1,15 @@
 #include "app/CollectorController.h"
 
+#include <algorithm>
 #include <utility>
 #include <vector>
 
 #include "encoder/X264Encoder.h"
 #include "model/CaptureLimits.h"
+#include "model/CollectorStatus.h"
+#include "source/CsvSensorSource.h"
 #include "source/FileVideoSource.h"
+#include "source/SimulatedSensorSource.h"
 #include "util/log/Logger.h"
 
 namespace {
@@ -43,6 +47,43 @@ pipeline_config makePipelineConfig(const app_config& config, size_t channelCount
     pipeline.cutMode = config.cutMode;
     pipeline.drainLimit = config.drainLimit;
     return pipeline;
+}
+
+std::unique_ptr<ISensorSource> makeSensorSource(const app_config& config) {
+    if (config.sensorType == sensor_source_type::csv) {
+        csv_sensor_config csvConfig;
+        csvConfig.path = config.sensorPath;
+        csvConfig.loop = config.sensorLoop;
+        return std::make_unique<CsvSensorSource>(csvConfig);
+    }
+    simulated_sensor_config simulated;
+    simulated.seed = config.sensorSeed;
+    simulated.temperature = config.sensorTemperature;
+    simulated.humidity = config.sensorHumidity;
+    simulated.acceleration = config.sensorAcceleration;
+    return std::make_unique<SimulatedSensorSource>(simulated);
+}
+
+// the time a file name ends with, YYYYMMDD_HHMMSS before the extension. names sort by it
+std::string fileTimeOf(const std::string& name) {
+    constexpr size_t FILE_TIME_LENGTH = 15;
+    const size_t dot = name.rfind('.');
+    if (dot == std::string::npos || dot < FILE_TIME_LENGTH) {
+        return std::string();
+    }
+    return name.substr(dot - FILE_TIME_LENGTH, FILE_TIME_LENGTH);
+}
+
+// video and sensor files in the order they were begun, the latest MAX_REPORTED_FILES of them
+std::vector<std::string> mergeFiles(std::vector<std::string> video, const std::vector<std::string>& sensor) {
+    video.insert(video.end(), sensor.begin(), sensor.end());
+    std::stable_sort(video.begin(), video.end(), [](const std::string& left, const std::string& right) {
+        return fileTimeOf(left) < fileTimeOf(right);
+    });
+    if (video.size() > MAX_REPORTED_FILES) {
+        video.erase(video.begin(), video.end() - static_cast<std::ptrdiff_t>(MAX_REPORTED_FILES));
+    }
+    return video;
 }
 
 }  // namespace
@@ -92,6 +133,7 @@ bool CollectorController::start() {
         _result = running->wait();
         _ended.store(true);
     });
+    startSensors(running);
     LOG_INFO(app, life, "collection started channels={}", channelCount);
     return true;
 }
@@ -112,8 +154,17 @@ pipeline_result CollectorController::stop() {
     if (_waiter.joinable()) {
         _waiter.join();
     }
+    // the sensor thread asks the pipeline for the session folder: end it before the pipeline goes
+    if (_sensors != nullptr) {
+        _sensors->stop();
+    }
     {
         const std::lock_guard<std::mutex> lock(_mutex);
+        if (_sensors != nullptr) {
+            _lastSample = _sensors->get_latest();
+            _lastSensorFiles = _sensors->get_closedFiles();
+            _sensors.reset();
+        }
         _lastStatus = _pipeline->get_status();
         _pipeline.reset();
     }
@@ -164,6 +215,9 @@ status_input CollectorController::makeStatusInput() {
             input.pipeline.channels[index].id = index;
         }
     }
+    input.sensor = _sensors != nullptr ? _sensors->get_latest() : _lastSample;
+    input.pipeline.closedFiles = mergeFiles(std::move(input.pipeline.closedFiles),
+                                            _sensors != nullptr ? _sensors->get_closedFiles() : _lastSensorFiles);
     input.now = capture_clock_t::now();
     input.wallNow = std::chrono::system_clock::now();
     return input;
@@ -172,4 +226,27 @@ status_input CollectorController::makeStatusInput() {
 pipeline_status CollectorController::get_pipeline_status() const {
     const std::lock_guard<std::mutex> lock(_mutex);
     return _pipeline != nullptr ? _pipeline->get_status() : _lastStatus;
+}
+
+void CollectorController::startSensors(CapturePipeline* running) {
+    sensor_collector_config sensorConfig;
+    sensorConfig.period = _config.sensorPeriod;
+    sensorConfig.segmentSeconds = _config.segmentSeconds;
+    // the session folder exists once the store stage has created it: asked on the sensor thread
+    sensor_session_provider_t provider = [running]() -> std::optional<sensor_session> {
+        const pipeline_status status = running->get_status();
+        if (status.sessionDirectory.empty()) {
+            return std::nullopt;
+        }
+        return sensor_session{status.sessionDirectory, status.sessionStart};
+    };
+    std::unique_ptr<SensorCollector> sensors =
+        std::make_unique<SensorCollector>(sensorConfig, makeSensorSource(_config), std::move(provider));
+    if (!sensors->start()) {
+        // the video is collected without the sensors; the status reports no reading (P4)
+        LOG_WARN(app, life, "sensors not collected reason=sensor_collector_not_started");
+        return;
+    }
+    const std::lock_guard<std::mutex> lock(_mutex);
+    _sensors = std::move(sensors);
 }

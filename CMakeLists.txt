@@ -182,6 +182,8 @@ add_library(collector_core STATIC
   src/pipeline/FrameSetAssembler.cpp
   src/pipeline/SyncVerifier.cpp
   src/pipeline/TickTrigger.cpp
+  # sensor
+  src/sensor/SensorCollector.cpp
   # source
   src/source/SimulatedSensorSource.cpp
   src/source/CsvSensorSource.cpp
@@ -192,6 +194,7 @@ add_library(collector_core STATIC
   # storage
   src/storage/IndexFile.cpp
   src/storage/SegmentWriter.cpp
+  src/storage/SensorFileWriter.cpp
 )
 target_include_directories(collector_core SYSTEM PUBLIC
   ${LIBUV_DIR}/include
@@ -232,6 +235,8 @@ add_executable(collector_tests
   tests/IndexFileTest.cpp
   tests/MqttClientTest.cpp
   tests/SegmentWriterTest.cpp
+  tests/SensorCollectorTest.cpp
+  tests/SensorFileWriterTest.cpp
   tests/ServerUrlTest.cpp
   tests/SimulatedSensorSourceTest.cpp
   tests/StageQueueTest.cpp

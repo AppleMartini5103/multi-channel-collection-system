@@ -10,8 +10,11 @@
 
 namespace {
 
-constexpr size_t CSV_COLUMN_COUNT = 3;
-// a sensor row is three short numbers. anything longer is not a row of this file format
+// no,time,temperature,humidity,acceleration (user decision 2026-11-28, 2026-11-29)
+constexpr size_t CSV_COLUMN_COUNT = 5;
+constexpr size_t CSV_VALUE_COUNT = 3;
+constexpr size_t CSV_MAX_TIME_LENGTH = 32;
+// a sensor row is a number, a time and three short numbers. anything longer is not a row of this format
 constexpr size_t CSV_MAX_ROW_LENGTH = 256;
 constexpr char CSV_SEPARATOR = ',';
 constexpr char CSV_COMMENT = '#';
@@ -40,6 +43,18 @@ bool parseNumber(std::string_view text, double& value) {
     }
     value = parsed;
     return true;
+}
+
+bool parseCount(std::string_view text) {
+    const std::string_view trimmed = trim(text);
+    if (trimmed.empty()) {
+        return false;
+    }
+    uint64_t parsed = 0;
+    const char* begin = trimmed.data();
+    const char* end = trimmed.data() + trimmed.size();
+    const std::from_chars_result result = std::from_chars(begin, end, parsed);
+    return result.ec == std::errc() && result.ptr == end;
 }
 
 bool isHeaderOrBlank(std::string_view row) {
@@ -110,7 +125,7 @@ bool CsvSensorSource::parseRow(const std::string& row, sensor_sample& sample) {
     if (row.size() > CSV_MAX_ROW_LENGTH) {
         return false;
     }
-    std::array<double, CSV_COLUMN_COUNT> values{};
+    std::array<std::string_view, CSV_COLUMN_COUNT> fields{};
     std::string_view rest(row);
     for (size_t column = 0; column < CSV_COLUMN_COUNT; ++column) {
         const bool isLast = column + 1 == CSV_COLUMN_COUNT;
@@ -118,12 +133,21 @@ bool CsvSensorSource::parseRow(const std::string& row, sensor_sample& sample) {
         if (isLast != (separator == std::string_view::npos)) {
             return false;  // too few or too many columns
         }
-        const std::string_view field = isLast ? rest : rest.substr(0, separator);
-        if (!parseNumber(field, values[column])) {
-            return false;
-        }
+        fields[column] = isLast ? rest : rest.substr(0, separator);
         if (!isLast) {
             rest.remove_prefix(separator + 1);
+        }
+    }
+    // the row number has to be a number. the time is read but not used: the replay follows the
+    // read period of the collector, not the times in the file (user decision 2026-11-29)
+    const std::string_view time = trim(fields[1]);
+    if (!parseCount(fields[0]) || time.empty() || time.size() > CSV_MAX_TIME_LENGTH) {
+        return false;
+    }
+    std::array<double, CSV_VALUE_COUNT> values{};
+    for (size_t index = 0; index < CSV_VALUE_COUNT; ++index) {
+        if (!parseNumber(fields[index + 2], values[index])) {
+            return false;
         }
     }
     sample.temperature = values[0];

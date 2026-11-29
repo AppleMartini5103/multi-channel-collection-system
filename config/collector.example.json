@@ -39,5 +39,15 @@
     "client_id": "collector01",
     "status_topic": "video/status",
     "control_topic": "video/control"
+  },
+  "sensor": {
+    "type": "simulated",
+    "path": "",
+    "loop": true,
+    "period_ms": 100,
+    "seed": 1,
+    "temperature": { "min": -40, "max": 85 },
+    "humidity": { "min": 0, "max": 100 },
+    "acceleration": { "min": -19.6, "max": 19.6 }
   }
 }

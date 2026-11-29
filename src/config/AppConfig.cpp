@@ -1,5 +1,6 @@
 #include "config/AppConfig.h"
 
+#include <charconv>
 #include <fstream>
 #include <sstream>
 #include <system_error>
@@ -24,6 +25,12 @@ constexpr int64_t MAX_HTTP_TIMEOUT_MS = 60 * 1000;
 // assignment 3.4: "HTTP POST every 20 to 30 seconds"
 constexpr int64_t MIN_STATUS_PERIOD_S = 20;
 constexpr int64_t MAX_STATUS_PERIOD_S = 30;
+// bounds of the sensor read period, chosen by the implementation: faster than 10 ms is not a
+// sensor log any more, slower than a minute leaves the status without a fresh reading
+constexpr int64_t MIN_SENSOR_PERIOD_MS = 10;
+constexpr int64_t MAX_SENSOR_PERIOD_MS = 60000;
+// largest magnitude a simulated value may be configured to
+constexpr double MAX_SENSOR_MAGNITUDE = 1.0e6;
 
 using json = nlohmann::json;
 
@@ -57,6 +64,21 @@ bool parseCutMode(const std::string& text, segment_cut_mode& mode) {
     return true;
 }
 
+// reads { "min": a, "max": b } of a sensor value. a missing key keeps its default
+bool readRange(const json& sensor, const char* name, value_range& range) {
+    if (!sensor.contains(name)) {
+        return true;
+    }
+    const json& entry = sensor.at(name);
+    if (!entry.is_object()) {
+        return false;
+    }
+    range.minimum = entry.value("min", range.minimum);
+    range.maximum = entry.value("max", range.maximum);
+    return range.minimum <= range.maximum && range.minimum >= -MAX_SENSOR_MAGNITUDE &&
+           range.maximum <= MAX_SENSOR_MAGNITUDE;
+}
+
 // the section of the document with this name, or an empty object when it is absent
 json section(const json& document, const char* name) {
     if (!document.contains(name)) {
@@ -66,6 +88,17 @@ json section(const json& document, const char* name) {
 }
 
 }  // namespace
+
+std::optional<int> parseWebcamIndex(const std::string& text) {
+    int index = 0;
+    const char* begin = text.data();
+    const char* end = text.data() + text.size();
+    const std::from_chars_result result = std::from_chars(begin, end, index);
+    if (text.empty() || result.ec != std::errc() || result.ptr != end || index < 0 || index > MAX_WEBCAM_INDEX) {
+        return std::nullopt;
+    }
+    return index;
+}
 
 config_load_result parseAppConfig(const std::string& text) {
     app_config config;
@@ -104,6 +137,9 @@ config_load_result parseAppConfig(const std::string& text) {
             channel.path = entry.value("path", std::string());
             if (channel.path.empty()) {
                 return refuse("capture.channels[].path must not be empty");
+            }
+            if (channel.type == channel_source_type::webcam && !parseWebcamIndex(channel.path).has_value()) {
+                return refuse("capture.channels[].path of a webcam must be a device index between 0 and 63");
             }
             channel.loop = entry.value("loop", false);
             config.channels.push_back(channel);
@@ -192,6 +228,36 @@ config_load_result parseAppConfig(const std::string& text) {
         }
         if (config.mqttStatusTopic == config.mqttControlTopic) {
             return refuse("mqtt.status_topic and mqtt.control_topic must differ");
+        }
+
+        const json sensor = section(document, "sensor");
+        const std::string sensorType = sensor.value("type", std::string("simulated"));
+        if (sensorType == "simulated") {
+            config.sensorType = sensor_source_type::simulated;
+        } else if (sensorType == "csv") {
+            config.sensorType = sensor_source_type::csv;
+        } else {
+            return refuse("sensor.type must be simulated or csv");
+        }
+        config.sensorPath = sensor.value("path", std::string());
+        if (config.sensorType == sensor_source_type::csv && config.sensorPath.empty()) {
+            return refuse("sensor.path must not be empty when sensor.type is csv");
+        }
+        config.sensorLoop = sensor.value("loop", config.sensorLoop);
+        const int64_t sensorPeriodMs = sensor.value("period_ms", static_cast<int64_t>(config.sensorPeriod.count()));
+        if (sensorPeriodMs < MIN_SENSOR_PERIOD_MS || sensorPeriodMs > MAX_SENSOR_PERIOD_MS) {
+            return refuse("sensor.period_ms must be between 10 and 60000");
+        }
+        config.sensorPeriod = std::chrono::milliseconds(sensorPeriodMs);
+        if (sensor.contains("seed") && !sensor.at("seed").is_number_unsigned()) {
+            return refuse("sensor.seed must be an unsigned integer");
+        }
+        config.sensorSeed = sensor.value("seed", config.sensorSeed);
+        if (!readRange(sensor, "temperature", config.sensorTemperature) ||
+            !readRange(sensor, "humidity", config.sensorHumidity) ||
+            !readRange(sensor, "acceleration", config.sensorAcceleration)) {
+            return refuse("sensor.temperature, sensor.humidity and sensor.acceleration must be { min, max } with "
+                          "min <= max");
         }
     } catch (const json::exception& error) {
         // a syntax error, a value of the wrong type, or a number outside its type
