@@ -257,6 +257,7 @@ add_executable(collector_tests
   tests/FrameSetAssemblerTest.cpp
   tests/HttpStatusTest.cpp
   tests/IndexFileTest.cpp
+  tests/LoggerTest.cpp
   tests/MqttClientTest.cpp
   tests/NetworkStreamVideoSourceTest.cpp
   tests/SegmentWriterTest.cpp

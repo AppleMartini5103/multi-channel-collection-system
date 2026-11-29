@@ -28,6 +28,8 @@
 namespace {
 
 constexpr std::chrono::milliseconds WATCH_PERIOD(100);
+// next to where the program is started. rotated by size inside the logger (user decision 2026-11-30)
+constexpr const char* COLLECTOR_LOG_FILE = "logs/collector.log";
 constexpr std::chrono::seconds STATUS_LOG_PERIOD(20);  // user decision 2026-11-28
 // how long a publish waits for the acknowledgement of the broker. same as the HTTP response
 // limit (user decision 2026-11-28); applying it to MQTT is an assumption of the implementation
@@ -213,7 +215,7 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    Logger::initialize(log_level::info);
+    Logger::initialize(log_level::info, COLLECTOR_LOG_FILE);
     const config_load_result loaded = loadAppConfig(arguments.configPath);
     if (!loaded.config.has_value()) {
         LOG_ERROR(config, cfg, "configuration refused reason={}", loaded.error);

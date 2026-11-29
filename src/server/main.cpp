@@ -18,6 +18,9 @@
 namespace {
 
 constexpr std::chrono::milliseconds WATCH_PERIOD(100);
+// next to where the program is started. rotated by size inside the logger (user decision 2026-11-30).
+// in the container the folder cannot be created and the log goes to the console alone
+constexpr const char* SERVER_LOG_FILE = "logs/status_server.log";
 constexpr long MAX_PORT = 65535;
 constexpr const char* SERVER_CLIENT_ID = "status_server";
 constexpr const char* DEFAULT_CONTROL_TOPIC = "video/control";  // assignment 3.5
@@ -89,7 +92,7 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    Logger::initialize(log_level::info);
+    Logger::initialize(log_level::info, SERVER_LOG_FILE);
     std::shared_ptr<MqttClient> mqtt;
     std::shared_ptr<IControlPublisher> publisher;
     if (arguments.broker.has_value()) {

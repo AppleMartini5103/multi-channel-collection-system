@@ -591,7 +591,10 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 
 - 장치 태그: `app config bus loop capture sync encode store sensor http mqtt server test`
 - 분류 태그: `LIFE CFG NET TX RX CMD STAT HW PROT SYS TEST`
-- 현재는 콘솔만 쓴다. 시간별 파일(`YYYY-MM-DD-HH.log`)과 보존 정리는 예정.
+- 콘솔과 파일에 함께 쓴다. 파일은 실행한 곳의 `logs/collector.log`, `logs/status_server.log` 이고 줄마다 날짜가 붙는다.
+- 파일은 크기로 돌려 쓴다. 5 MiB 가 차면 다음 파일로 넘기고 3 개까지 둔다 (사용자 결정 2026-11-30). 로그가 디스크를 15 MiB 넘게 쓰지 않는다. 처음에 정했던 시간별 파일 방식을 이것으로 바꿨다.
+- 파일을 열 수 없으면 콘솔만으로 계속하고 그 사실을 한 줄로 남긴다. 컨테이너 안의 서버가 그렇다.
+- 기록마다 파일에 바로 내보낸다. 분당 몇 줄이라 비용이 없고, 비정상 종료 때 잃는 줄이 없다.
 
 ## 9. Configuration
 
@@ -668,6 +671,10 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | 제어 명령 큐의 상한 | 10 | 사용자 결정 2026-11-29 |
 | 상태 서버의 작업 스레드, 대기 연결, keep-alive 시간 | 4, 10, 2 초 | 실험 `docs/experiments` 1 절. keep-alive 유지는 사용자 결정 2026-11-29 |
 | 눈금을 푸는 신호가 채널을 기다리는 한도 | 8 ms | 실험 `docs/experiments` 2 절 |
+| 설정 키 `capture.release_wait_ms` | 유지 | 사용자 결정 2026-11-30 |
+| 쓰지 않는 `src/core` 의 이벤트 루프 클래스와 libuv | 그대로 두고 문서에 밝힘 | 사용자 결정 2026-11-30 |
+| 로그 파일 | 5 MiB 파일 3 개를 돌려 씀. 설정 키 없음 | 사용자 결정 2026-11-30 |
+| README 의 저작권 문구 | 넣지 않음 | 사용자 결정 2026-11-30 |
 
 ## 10. Build
 
@@ -700,7 +707,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 
 ## 11. Test Strategy
 
-단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 171 개 시험, 8,912 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-29). 실제 브로커가 필요한 시험 2 개는 환경 변수 `MQTT_TEST_BROKER` 가 없으면 건너뛴다.
+단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 173 개 시험, 8,920 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-29). 실제 브로커가 필요한 시험 2 개는 환경 변수 `MQTT_TEST_BROKER` 가 없으면 건너뛴다.
 
 | 대상 | 확인하는 것 |
 | --- | --- |
@@ -792,7 +799,7 @@ collection-system/
 | 상태 서버 (`status_server`), OpenAPI 스펙 (`docs/openapi.yaml`), Dockerfile (base, server) | 구현됨. `--mqtt-broker` 가 없으면 `POST /control` 은 503 |
 | compose (브로커와 서버), Docker 빌드 스크립트 | 구현됨. 수집기의 Dockerfile 은 없음. 과제 3.6 의 대상은 서버다 |
 | 프로세스를 다시 띄우지 않는 채널 수 변경 | 구현됨. 파이프라인은 다시 시작한다 (4.10 절) |
-| 시간별 로그 파일과 보존 정리 | 미구현. 로그는 콘솔로만 나간다 |
+| 로그 파일 | 구현됨. 크기로 돌려 쓰는 파일 3 개 (8 절) |
 | 통합 시험 스크립트, README, 클래스와 시퀀스 다이어그램 | 구현됨 |
 | 수집기의 Linux 빌드 | 확인하지 않음. 서드파티와 Docker 의 Linux 스크립트는 있고, 서버는 Linux 컨테이너에서 빌드됨 |
 | TLS | 미구현. HTTP 와 MQTT 는 평문이고 계정이 없다. `3rdparty/openssl` 의 압축 파일은 빌드하지 않는다 |
