@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstddef>
+
+#include <chrono>
 #include <memory>
 #include <string>
 
@@ -8,6 +11,16 @@
 struct status_server_config {
     std::string bindAddress = "0.0.0.0";
     int port = 8080;  // user decision 2026-11-29. 0 lets the system choose, for tests
+    // the three values below come from the experiment in docs/experiments (2026-11-29).
+    // connections served at the same time. one thread serves one connection: two clients that
+    // keep a connection open, one command waiting for the broker, and the status of the collector
+    size_t workerThreads = 4;
+    // accepted connections that may wait for a free thread. one over this is closed at once
+    size_t maxWaitingConnections = 10;
+    // a client may keep its connection open between requests (user decision 2026-11-29). while it
+    // does, it holds one thread, for at most this long without a request. shorter than the 3 s the
+    // collector waits for an answer, so that a status that had to wait for a thread still arrives
+    std::chrono::seconds keepAliveTimeout{2};
 };
 
 /**
@@ -17,9 +30,13 @@ struct status_server_config {
  * GET  /status   hands out the latest status it received   200, 404
  * POST /control  checks a command and publishes it         200, 400, 503
  *
- * requests are served by the worker threads of the HTTP library. a request body over the
- * size limit is refused by the library before a handler sees it (P3), and requests over the
- * waiting limit are turned away (P5).
+ * the HTTP library gives every connection a worker thread of its own until the connection
+ * closes. a request body
+ * over the size limit is refused by the library before a handler sees
+ * it (P3), and a connection that finds every
+ * thread and every waiting place taken is closed at
+ * once (P5): the collector then counts a failed send and tries
+ * again later.
  *
  * start(), stop() and get_port() belong to one controlling thread
  */
