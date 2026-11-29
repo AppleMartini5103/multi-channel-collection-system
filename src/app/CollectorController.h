@@ -5,12 +5,16 @@
 #include <atomic>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "component/StatusBuilder.h"
 #include "config/AppConfig.h"
+#include "model/SensorSample.h"
 #include "pipeline/CapturePipeline.h"
+#include "sensor/SensorCollector.h"
 
 /**
  * @brief starts and stops the capture pipeline while the process stays alive
@@ -18,6 +22,8 @@
  * a stop command ends the pipeline after it saved what was queued; a start command builds a
  * new pipeline, which writes into a new session folder (user decision 2026-11-29). a change of
  * the channel count is a stop followed by a start with the first N configured channels.
+ * the sensors are read while
+ * the pipeline runs and recorded into the same session folder.
  *
  * start(), stop() and set_channelCount() belong to the controlling thread. hasEnded(),
  * isRunning(), makeStatusInput() and get_pipeline_status() are safe from any thread
@@ -63,6 +69,8 @@ public:
     pipeline_status get_pipeline_status() const;
 
 private:
+    void startSensors(CapturePipeline* running);
+
     app_config _config;
 
     mutable std::mutex _mutex;
@@ -70,6 +78,11 @@ private:
     pipeline_status _lastStatus;                 // guarded by _mutex. of the run that ended last
     size_t _channelCount;                        // guarded by _mutex
     pipeline_result _result;                     // written by the waiter, read after it was joined
+
+    // created and destroyed by the controlling thread, read by the others under _mutex
+    std::unique_ptr<SensorCollector> _sensors;  // guarded by _mutex. null while stopped
+    std::optional<sensor_sample> _lastSample;   // guarded by _mutex. latest reading of the run that ended last
+    std::vector<std::string> _lastSensorFiles;  // guarded by _mutex. of the run that ended last
 
     std::thread _waiter;       // blocks in CapturePipeline::wait()
     std::atomic<bool> _ended;  // set by the waiter when the stages have ended
