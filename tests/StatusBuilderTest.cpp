@@ -37,6 +37,7 @@ TEST_CASE("StatusBuilder carries the fixed fields and the momentary values") {
     input.sensor = sensor_sample{21.5, 40.25, 0.12};
     input.pipeline.frameQueue.droppedTotal = 5;
     input.pipeline.packetQueue.droppedTotal = 7;
+    input.pipeline.closedFiles = {"rig-01_20261129_021005/ch0_20261129_021005.h264"};
 
     const collector_status status = builder.build(input);
     REQUIRE(status.collectorId == "rig-01");
@@ -50,6 +51,7 @@ TEST_CASE("StatusBuilder carries the fixed fields and the momentary values") {
     REQUIRE(status.sensor->humidity == 40.25);
     REQUIRE(status.droppedFrames == 5);
     REQUIRE(status.droppedPackets == 7);
+    REQUIRE(status.storedFiles == input.pipeline.closedFiles);
 }
 
 TEST_CASE("StatusBuilder measures fps over the time since the previous status") {

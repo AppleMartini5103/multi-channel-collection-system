@@ -23,6 +23,8 @@ collector_status makeStatus() {
     status.maxOffsetMs = 0.4149;
     status.locked = true;
     status.sensor = sensor_sample{24.512, 60.2, 0.034};
+    status.storedFiles = {"collector01_20261129_021005/ch0_20261129_021005.h264",
+                          "collector01_20261129_021005/ch1_20261129_021005.h264"};
     status.rejectedSets = 1;
     status.droppedFrames = 2;
     status.droppedPackets = 3;
@@ -46,6 +48,8 @@ TEST_CASE("StatusJson writes the fields of the assignment in order, rounded") {
             R"({"id":2,"fps":30.0,"queue_length":2},{"id":3,"fps":30.0,"queue_length":2}],)"
             R"("sync_status":{"max_offset_ms":0.41,"locked":true},)"
             R"("sensor_status":{"temperature":24.51,"humidity":60.2,"acceleration":0.03},)"
+            R"("stored_files":["collector01_20261129_021005/ch0_20261129_021005.h264",)"
+            R"("collector01_20261129_021005/ch1_20261129_021005.h264"],)"
             R"("rejected_sets":1,"dropped_frames":2,"dropped_packets":3})");
 }
 
@@ -79,6 +83,8 @@ TEST_CASE("StatusJson reads back what it wrote") {
     REQUIRE(status.locked);
     REQUIRE(status.sensor.has_value());
     REQUIRE(status.sensor->temperature == 24.51);
+    REQUIRE(status.storedFiles.size() == 2);
+    REQUIRE(status.storedFiles[1] == "collector01_20261129_021005/ch1_20261129_021005.h264");
     REQUIRE(status.rejectedSets == 1);
     REQUIRE(status.droppedFrames == 2);
     REQUIRE(status.droppedPackets == 3);
@@ -139,4 +145,16 @@ TEST_CASE("StatusJson refuses a channel list it cannot trust") {
                       .status.has_value());
     REQUIRE_FALSE(
         parseStatusJson(withMember("channel_status", nlohmann::json::array({channel, channel, 5}))).status.has_value());
+}
+
+TEST_CASE("StatusJson refuses a file list it cannot trust") {
+    REQUIRE(parseStatusJson(withMember("stored_files", nlohmann::json::array())).status.has_value());
+    REQUIRE(parseStatusJson(withMember("stored_files", nlohmann::json(16, "a.h264"))).status.has_value());
+    // too many, not an array, not strings, an empty or an over-long name
+    REQUIRE_FALSE(parseStatusJson(withMember("stored_files", nlohmann::json(17, "a.h264"))).status.has_value());
+    REQUIRE_FALSE(parseStatusJson(withMember("stored_files", "a.h264")).status.has_value());
+    REQUIRE_FALSE(parseStatusJson(withMember("stored_files", nlohmann::json::array({1, 2}))).status.has_value());
+    REQUIRE_FALSE(parseStatusJson(withMember("stored_files", nlohmann::json::array({""}))).status.has_value());
+    REQUIRE_FALSE(
+        parseStatusJson(withMember("stored_files", nlohmann::json::array({std::string(256, 'a')}))).status.has_value());
 }

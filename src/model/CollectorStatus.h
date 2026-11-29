@@ -11,6 +11,11 @@
 // longest collector id. it becomes part of a folder name and travels in every status
 constexpr size_t MAX_COLLECTOR_ID_LENGTH = 64;
 
+// how many stored files a status names: the latest 16 (user decision 2026-11-29)
+constexpr size_t MAX_REPORTED_FILES = 16;
+// longest file name a status may carry. a bound chosen by the implementation
+constexpr size_t MAX_REPORTED_FILE_NAME_LENGTH = 255;
+
 /**
  * @return true when the id is 1 to 64 characters of letters, digits, '_' or '-'
  */
@@ -47,10 +52,11 @@ struct collector_status {
     collector_state state = collector_state::stopped;
     int targetFps = 0;
     std::vector<channel_report> channels;
-    double maxOffsetMs = 0.0;             // worst timestamp difference between channels since the previous status
-    bool locked = false;                  // true when sets were verified since the previous status and none failed
-    std::optional<sensor_sample> sensor;  // latest reading; absent when there is none
-    uint64_t rejectedSets = 0;            // sets not encoded since the start: over the tolerance or incomplete
-    uint64_t droppedFrames = 0;           // frames dropped by the full frame queue since the start
-    uint64_t droppedPackets = 0;          // packets dropped by the full packet queue since the start
+    double maxOffsetMs = 0.0;              // worst timestamp difference between channels since the previous status
+    bool locked = false;                   // true when sets were verified since the previous status and none failed
+    std::optional<sensor_sample> sensor;   // latest reading; absent when there is none
+    std::vector<std::string> storedFiles;  // latest closed files as "session folder/file", oldest first
+    uint64_t rejectedSets = 0;             // sets not encoded since the start: over the tolerance or incomplete
+    uint64_t droppedFrames = 0;            // frames dropped by the full frame queue since the start
+    uint64_t droppedPackets = 0;           // packets dropped by the full packet queue since the start
 };

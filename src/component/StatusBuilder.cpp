@@ -49,6 +49,7 @@ collector_status StatusBuilder::build(const status_input& input) {
     _previousTime = input.now;
 
     status.sensor = input.sensor;
+    status.storedFiles = input.pipeline.closedFiles;
     status.rejectedSets = sync.rejectedTotal;
     status.droppedFrames = input.pipeline.frameQueue.droppedTotal;
     status.droppedPackets = input.pipeline.packetQueue.droppedTotal;

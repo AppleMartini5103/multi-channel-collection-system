@@ -209,7 +209,7 @@ HTTP 는 구현되었다. `StatusReporter` 는 보낼 것을 쌓아 두지 않�
 
 | 기준 | 값 |
 | --- | --- |
-| 순간 | `timestamp`, `state`, `queue_length`, `sensor_status` |
+| 순간 | `timestamp`, `state`, `queue_length`, `sensor_status`, `stored_files` |
 | 직전 상태를 만든 뒤 | `fps`, `max_offset_ms`, `locked` |
 | 시작 이후 누적 | `rejected_sets`, `dropped_frames`, `dropped_packets` |
 
@@ -243,6 +243,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | 기다리는 묶음 (인코딩 스레드 안) | 4 | 가장 오래된 묶음을 불완전으로 넘김 | 조립기의 `incompleteTotal` |
 | 상태 전송 | 큐 없음. 전송 중인 상태는 많아야 하나 | 전달하지 못한 상태는 새 상태로 대신함 | `StatusReporter` 의 `failedTotal` 과 로그 |
 | 상태 서버의 대기 요청 | 64. 작업 스레드 4 개. 구현이 정한 값 | 넘는 연결은 받지 않음 | HTTP 라이브러리가 연결을 닫음 |
+| 상태에 싣는 파일 목록 | 16 개 (사용자 결정 2026-11-29) | 가장 오래된 이름을 뺌 | 전체 목록은 `index.csv` 에 남음 |
 | 상태 서버의 요청 본문 | 64 KiB. 구현이 정한 값 | 413 으로 거절 | 응답 코드 |
 ## 5. Safety and Security Design
 
@@ -275,6 +276,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | `sync_status.max_offset_ms` | 소수 2 자리 | 직전 상태 뒤의 채널 간 시각 차이 최악값 | 0 이상 |
 | `sync_status.locked` | 불 | 직전 상태 뒤에 검증한 묶음이 있고 탈락이 없으면 true | 불 |
 | `sensor_status` | 객체 또는 null | 가장 최근 센서 표본. 소수 2 자리. 없으면 null | 숫자 셋 또는 null |
+| `stored_files` | 문자열 배열 | 최근에 닫은 파일. `세션 폴더/파일` 형태이고 오래된 것부터. 많아야 16 개 (과제 3.6, 사용자 결정 2026-11-29). 쓰는 중인 파일은 들어가지 않는다 | 16 개 이하, 각 1~255 자 |
 | `rejected_sets` | 정수 | 시작 이후 인코딩하지 않은 묶음 수. 2 ms 초과와 불완전한 묶음을 합침 | 음이 아닌 정수 |
 | `dropped_frames` | 정수 | 시작 이후 프레임 큐가 가득 차 버린 프레임 수 | 음이 아닌 정수 |
 | `dropped_packets` | 정수 | 시작 이후 패킷 큐가 가득 차 버린 패킷 수 | 음이 아닌 정수 |
@@ -398,7 +400,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 
 ## 11. Test Strategy
 
-단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 121 개 시험, 8,187 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-29).
+단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 122 개 시험, 8,201 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-29).
 
 | 대상 | 확인하는 것 |
 | --- | --- |
