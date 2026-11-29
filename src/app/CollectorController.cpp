@@ -10,17 +10,37 @@
 #include "source/CsvSensorSource.h"
 #include "source/FileVideoSource.h"
 #include "source/SimulatedSensorSource.h"
+#include "source/WebcamVideoSource.h"
 #include "util/log/Logger.h"
 
 namespace {
+
+// assignment overview: 2 MP (1920x1080) video input
+constexpr int REQUESTED_CAMERA_WIDTH = 1920;
+constexpr int REQUESTED_CAMERA_HEIGHT = 1080;
 
 std::vector<std::unique_ptr<IVideoSource>> makeSources(const app_config& config, size_t channelCount,
                                                        std::string& error) {
     std::vector<std::unique_ptr<IVideoSource>> sources;
     for (size_t index = 0; index < channelCount; ++index) {
         const channel_config& channel = config.channels[index];
+        if (channel.type == channel_source_type::webcam) {
+            const std::optional<int> deviceIndex = parseWebcamIndex(channel.path);
+            if (!deviceIndex.has_value()) {
+                error = "webcam path is not a device index";
+                return {};
+            }
+            // the size of the assignment is asked for; the camera decides what it delivers
+            camera_request request;
+            request.deviceIndex = *deviceIndex;
+            request.width = REQUESTED_CAMERA_WIDTH;
+            request.height = REQUESTED_CAMERA_HEIGHT;
+            request.fps = config.fps;
+            sources.push_back(std::make_unique<WebcamVideoSource>(request, makeOpenCvCameraDevice()));
+            continue;
+        }
         if (channel.type != channel_source_type::file) {
-            error = "only the file video source is implemented in this build";
+            error = "the network video source is not implemented in this build";
             return {};
         }
         file_video_config fileConfig;

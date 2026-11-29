@@ -141,10 +141,28 @@ if(WIN32)
   set(THIRD_PARTY_INSTALL_DIR ${CMAKE_SOURCE_DIR}/3rdparty/_install/windows-x64)
   set(X264_LIBRARY ${THIRD_PARTY_INSTALL_DIR}/lib/libx264.lib)
   set(FFMPEG_SYSTEM_LIBRARIES ws2_32 secur32 bcrypt)
+  # order matters for static linking: a library comes before the ones it uses
+  set(OPENCV_LIBRARIES
+    ${THIRD_PARTY_INSTALL_DIR}/lib/opencv_videoio4140.lib
+    ${THIRD_PARTY_INSTALL_DIR}/lib/opencv_imgcodecs4140.lib
+    ${THIRD_PARTY_INSTALL_DIR}/lib/opencv_imgproc4140.lib
+    ${THIRD_PARTY_INSTALL_DIR}/lib/opencv_core4140.lib
+    ${THIRD_PARTY_INSTALL_DIR}/lib/zlib.lib
+  )
+  # Media Foundation and DirectShow, the camera backends of OpenCV on Windows
+  set(OPENCV_SYSTEM_LIBRARIES mf mfplat mfreadwrite mfuuid d3d11 strmiids ole32 oleaut32 uuid)
 else()
   set(THIRD_PARTY_INSTALL_DIR ${CMAKE_SOURCE_DIR}/3rdparty/_install/linux-x64)
   set(X264_LIBRARY ${THIRD_PARTY_INSTALL_DIR}/lib/libx264.a)
   set(FFMPEG_SYSTEM_LIBRARIES m pthread dl)
+  set(OPENCV_LIBRARIES
+    ${THIRD_PARTY_INSTALL_DIR}/lib/libopencv_videoio.a
+    ${THIRD_PARTY_INSTALL_DIR}/lib/libopencv_imgcodecs.a
+    ${THIRD_PARTY_INSTALL_DIR}/lib/libopencv_imgproc.a
+    ${THIRD_PARTY_INSTALL_DIR}/lib/libopencv_core.a
+    ${THIRD_PARTY_INSTALL_DIR}/lib/libzlib.a
+  )
+  set(OPENCV_SYSTEM_LIBRARIES pthread dl)
 endif()
 # order matters for static linking: a library comes before the ones it uses
 set(FFMPEG_LIBRARIES
@@ -153,7 +171,8 @@ set(FFMPEG_LIBRARIES
   ${THIRD_PARTY_INSTALL_DIR}/lib/libswscale.a
   ${THIRD_PARTY_INSTALL_DIR}/lib/libavutil.a
 )
-foreach(required ${X264_LIBRARY} ${FFMPEG_LIBRARIES} ${THIRD_PARTY_INSTALL_DIR}/include/x264.h)
+foreach(required ${X264_LIBRARY} ${FFMPEG_LIBRARIES} ${OPENCV_LIBRARIES}
+    ${THIRD_PARTY_INSTALL_DIR}/include/x264.h ${THIRD_PARTY_INSTALL_DIR}/include/opencv2/videoio.hpp)
   if(NOT EXISTS ${required})
     message(FATAL_ERROR "third-party build output is missing: ${required}\n"
                         "run build_3rdparty_window.bat (Windows) or 3rdparty/build_3rdparty.sh (Linux) first")
@@ -189,6 +208,8 @@ add_library(collector_core STATIC
   src/source/CsvSensorSource.cpp
   src/source/FfmpegReader.cpp
   src/source/FileVideoSource.cpp
+  src/source/OpenCvCameraDevice.cpp
+  src/source/WebcamVideoSource.cpp
   # encoder
   src/encoder/X264Encoder.cpp
   # storage
@@ -206,7 +227,9 @@ target_link_libraries(collector_core PUBLIC
   $<LINK_ONLY:uv_a>
   ${FFMPEG_LIBRARIES}
   ${X264_LIBRARY}
+  ${OPENCV_LIBRARIES}
   ${FFMPEG_SYSTEM_LIBRARIES}
+  ${OPENCV_SYSTEM_LIBRARIES}
   # timeBeginPeriod, for the 1 ms timer the capture threads wait on
   $<$<PLATFORM_ID:Windows>:winmm>
 )
@@ -246,6 +269,7 @@ add_executable(collector_tests
   tests/SyncVerifierTest.cpp
   tests/TickTriggerTest.cpp
   tests/UvLoopTest.cpp
+  tests/WebcamVideoSourceTest.cpp
   tests/X264EncoderTest.cpp
 )
 target_link_libraries(collector_tests PRIVATE collector_core status_server_core Catch2::Catch2WithMain)
