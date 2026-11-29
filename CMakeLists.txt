@@ -76,6 +76,18 @@ target_compile_definitions(collector_common PUBLIC
 )
 target_compile_options(collector_common PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
 
+# ---- status server (assignment 3.6) ---------------------------------------------
+add_library(status_server_core STATIC
+  src/server/StatusServer.cpp
+)
+target_link_libraries(status_server_core PUBLIC collector_common)
+target_compile_options(status_server_core PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
+
+add_executable(status_server src/server/main.cpp)
+target_link_libraries(status_server PRIVATE status_server_core)
+target_compile_options(status_server PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
+target_link_options(status_server PRIVATE ${PROJECT_SANITIZER_FLAGS})
+
 if(NOT BUILD_COLLECTOR)
   return()
 endif()
@@ -181,6 +193,7 @@ add_executable(collector_tests
   tests/FileVideoSourceTest.cpp
   tests/FrameClockTest.cpp
   tests/FrameSetAssemblerTest.cpp
+  tests/HttpStatusTest.cpp
   tests/IndexFileTest.cpp
   tests/SegmentWriterTest.cpp
   tests/ServerUrlTest.cpp
@@ -193,7 +206,7 @@ add_executable(collector_tests
   tests/UvLoopTest.cpp
   tests/X264EncoderTest.cpp
 )
-target_link_libraries(collector_tests PRIVATE collector_core Catch2::Catch2WithMain)
+target_link_libraries(collector_tests PRIVATE collector_core status_server_core Catch2::Catch2WithMain)
 target_compile_definitions(collector_tests PRIVATE TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
 target_compile_options(collector_tests PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
 target_link_options(collector_tests PRIVATE ${PROJECT_SANITIZER_FLAGS})
