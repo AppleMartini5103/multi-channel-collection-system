@@ -28,10 +28,8 @@ constexpr int HTTP_NOT_FOUND = 404;
 constexpr int HTTP_INTERNAL_ERROR = 500;
 constexpr int HTTP_UNAVAILABLE = 503;
 
-// bounds chosen by the implementation: a status is under 1 KiB, a collector sends one per period
+// a bound chosen by the implementation: a status is under 1 KiB
 constexpr size_t MAX_BODY_BYTES = static_cast<size_t>(64) * 1024;
-constexpr size_t WORKER_THREADS = 4;
-constexpr size_t MAX_WAITING_REQUESTS = 64;
 
 std::string errorBody(const std::string& reason) {
     nlohmann::ordered_json document;
@@ -126,9 +124,18 @@ StatusServer::StatusServer(const status_server_config& config, std::shared_ptr<I
     _impl->config = config;
     _impl->publisher = std::move(publisher);
     _impl->server.set_payload_max_length(MAX_BODY_BYTES);
-    _impl->server.new_task_queue = []() {
-        return new httplib::ThreadPool(WORKER_THREADS, WORKER_THREADS, MAX_WAITING_REQUESTS);
+    // zero would mean "no limit" to the library: at least one thread and one waiting place
+    const size_t workers = config.workerThreads > 0 ? config.workerThreads : 1;
+    const size_t waiting = config.maxWaitingConnections > 0 ? config.maxWaitingConnections : 1;
+    _impl->server.new_task_queue = [workers, waiting]() {
+        return new httplib::ThreadPool(workers, workers, waiting);
     };
+    if (config.keepAliveTimeout.count() > 0) {
+        _impl->server.set_keep_alive_timeout(static_cast<time_t>(config.keepAliveTimeout.count()));
+    } else {
+        // no keep-alive: the connection is closed after every request
+        _impl->server.set_keep_alive_max_count(1);
+    }
     _impl->addRoutes();
 }
 

@@ -266,6 +266,7 @@ add_executable(collector_tests
   tests/StatusBuilderTest.cpp
   tests/StatusJsonTest.cpp
   tests/StatusReporterTest.cpp
+  tests/StatusServerLoadTest.cpp
   tests/SyncVerifierTest.cpp
   tests/TickTriggerTest.cpp
   tests/UvLoopTest.cpp
