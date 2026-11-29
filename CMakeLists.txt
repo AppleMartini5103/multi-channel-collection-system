@@ -164,6 +164,8 @@ endforeach()
 add_library(collector_core STATIC
   # util
   src/util/time/TickWaiter.cpp
+  # app
+  src/app/CollectorController.cpp
   # config
   src/config/AppConfig.cpp
   # component
@@ -219,6 +221,7 @@ add_executable(collector_tests
   tests/AppConfigTest.cpp
   tests/BoundedQueueTest.cpp
   tests/CapturePipelineTest.cpp
+  tests/CollectorControllerTest.cpp
   tests/ControlCommandTest.cpp
   tests/CsvSensorSourceTest.cpp
   tests/FileVideoSourceTest.cpp
