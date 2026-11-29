@@ -18,7 +18,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | `src/` | 수집 시스템 (이 문서의 주제) |
 | `server/` | 상태 집계와 제어 명령을 맡는 REST 서버 (예정) |
 | `tests/` | 단위 시험 |
-| `simulation/` | 가상 통합 시험과 시험용 영상 생성 스크립트 (예정) |
+| `tools/` | 통합 시험 스크립트 `run_integration_test.sh` 와 시험용 영상 생성 스크립트 `make_test_video.sh` |
 | `3rdparty/` | 버전을 고정해 커밋한 외부 라이브러리 |
 | `docs/` | 설계 문서 |
 
@@ -81,7 +81,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 
 | Principle | Statement | 이 시스템에서의 뜻 |
 | --- | --- | --- |
-| P1. 하나의 루프 | 컴포넌트 코드는 루프 스레드에서만 실행한다 | 명령 처리, 상태 집계, 설정 변경은 루프 스레드 하나가 한다. 락이 필요 없다 |
+| P1. 하나의 루프 | 컴포넌트 코드는 루프 스레드에서만 실행한다 | 파이프라인을 세우고 내리는 결정은 주 스레드 하나가 한다. 다른 스레드의 요청은 명령 큐로만 들어온다. 순수 로직 (`src/component`) 에는 스레드도 락도 없다 |
 | P2. 블로킹은 밖으로 | 블로킹 호출은 전용 스레드에서만 한다 | 영상 읽기, 인코딩, 파일 쓰기, HTTP, MQTT 는 각자의 스레드에서 한다. 서버가 끊겨도 수집은 계속된다 |
 | P3. 경계 검사 | 외부에서 온 길이와 인덱스는 믿지 않는다 | CSV 행, 제어 메시지, 설정 값은 길이와 범위를 검사한 뒤에 쓴다 |
 | P4. 조용히 실패하지 않기 | 실패에는 응답하고, 버림은 기록한다 | 버린 프레임 묶음은 건별로 남기고 누적 수를 상태에 싣는다 |
@@ -93,50 +93,61 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 
 | 계층 | 디렉터리 | 내용 |
 | --- | --- | --- |
-| app | `src/app` | 조립, 시작 순서, 정지 순서, `main` (예정) |
-| component | `src/component` | 컴포넌트. 루프 스레드에서 실행 (예정) |
-| core | `src/core` | `UvLoop`, `MessageBus`, `StateSlot`, `BoundedQueue`, `IComponent` |
-| pipeline | `src/pipeline` | 단계 스레드 사이의 큐, 캡처 눈금, 동기 판정, 인코더, 분할 저장 |
+| app | `src/app` | 수집기의 조립 루트 `main`, 파이프라인을 세우고 내리는 `CollectorController` |
+| server | `src/server` | 상태 서버의 조립 루트 `main`, `StatusServer`, `StatusStore`, `IControlPublisher` 와 MQTT 구현 |
+| component | `src/component` | 스레드도 락도 없는 순수 로직. `StatusBuilder` |
+| sensor | `src/sensor` | 센서를 주기마다 읽는 스레드 `SensorCollector` |
+| pipeline | `src/pipeline` | 캡처, 인코딩, 저장 단계와 그 사이의 큐, 공통 눈금, 동기 판정 |
 | source | `src/source` | `IVideoSource`, `ISensorSource` 와 구현 |
-| network | `src/network` | HTTP 클라이언트, MQTT 클라이언트, 상태 전송 스레드 |
-| model | `src/model` | 값 타입. 프레임, 프레임 묶음, 센서 값, 한계 상수 |
-| config | `src/config` | 설정 파서와 타입 있는 설정 구조체 (예정) |
-| util | `src/util` | 로거 |
+| encoder, storage | `src/encoder`, `src/storage` | `IEncoder` 와 x264 구현, 간격별 파일 기록 |
+| network | `src/network` | HTTP 전송, MQTT 클라이언트, 상태 전송 스레드, 주소 검사 |
+| protocol | `src/protocol` | 상태 JSON 과 제어 JSON 의 직렬화와 검사. 수집기와 서버가 함께 쓴다 |
+| config | `src/config` | 설정 파서와 타입 있는 설정 구조체 |
+| model | `src/model` | 값 타입. 프레임, 프레임 묶음, 센서 값, 상태, 한계 상수 |
+| core, util | `src/core`, `src/util` | 상한 있는 큐, 로거, 시각 문자열, 눈금 대기 |
 
-`pipeline` 과 `source` 는 이 과제를 위해 둔 계층이다. 블로킹 호출을 스레드로 격리한다는 점에서 `network` 와 같은 높이에 있다.
+조립은 두 곳에서만 한다. 수집기의 `src/app/main.cpp` 와 서버의 `src/server/main.cpp` 다. 다른 계층은 인터페이스로만 서로를 안다.
 
-### 3.3 컴포넌트 모델
+### 3.3 구성 요소
 
-| Component | Rate | Responsibility | 상태 |
+| 구성 요소 | 스레드 | 주기 | 하는 일 |
 | --- | --- | --- | --- |
-| `CaptureComponent` | 이벤트 | start, stop, 채널 수 변경 명령을 받아 파이프라인을 세우고 내린다 | 예정 |
-| `SensorComponent` | 미결 | 센서 값을 읽어 상태에 쓰고 파일로 기록한다 | 예정 |
-| `StatusReportComponent` | 20 초 | 상태를 모아 HTTP POST 와 MQTT 로 보낸다 | 예정 |
-| `ControlComponent` | 이벤트 | `video/control` 메시지를 검사해 명령 메시지로 바꾼다 | 예정 |
+| `CollectorController` | 주 스레드 | 명령이 올 때 | start, stop, 채널 수 변경으로 파이프라인과 센서 수집을 세우고 내린다 |
+| `CapturePipeline` | 캡처 N 개, 신호 1 개, 인코딩 1 개, 저장 1 개 | 1 / fps | 공통 눈금에 프레임을 만들고, 묶어 검증하고, 인코딩해 간격별 파일로 쓴다 |
+| `SensorCollector` | 1 개 | 100 ms | 센서를 읽어 최신 값을 보관하고 간격별 CSV 로 쓴다 |
+| `StatusReporter` | 1 개 | 20 초 | 상태 하나를 만들어 HTTP 와 MQTT 로 보낸다. 실패하면 10 초 뒤 한 번 재시도한다 |
+| `MqttClient` | 감시 1 개와 라이브러리의 스레드 | 이벤트 | 브로커 연결을 유지하고, 받은 명령을 검사해 큐로 넘긴다 |
+| `StatusServer` (별도 프로그램) | 작업 4 개 | 요청이 올 때 | 상태를 받아 보관하고, 조회에 답하고, 명령을 브로커로 발행한다 |
 
-컴포넌트마다의 명세는 구현에 앞서 이 절에 추가한다.
+`src/core` 의 `UvLoop`, `MessageBus`, `StateSlot` 은 처음 설계에서 이벤트 루프 하나에 컴포넌트를 올리려고 만든 것이다. 시험은 통과하지만 두 실행 파일은 이것을 쓰지 않는다. 지금의 구조에서는 주 스레드가 그 역할을 한다. 파이프라인을 세우고 내리는 결정은 주 스레드 하나만 하고, 다른 스레드의 요청은 상한이 있는 큐로만 들어온다.
 
 ### 3.4 스레드 모델
 
 ```text
- loop thread (libuv)                         stage threads
- +----------------------------+
- | components, MessageBus,    |   capture ch0 --+
- | StateSlot, timers          |   capture ch1 --+--> frame queue -> group + verify + encode -> packet queue -> store
- +-------------+--------------+   capture ch2 --+        (StageQueue)                    (StageQueue)
-               ^                  capture ch3 --+
-               |
-        UvLoop::post()            http worker      mqtt worker      sensor reader
-        (only way in)
+ collector process
+
+ main thread                          capture ch0 --+
+ +------------------------------+     capture ch1 --+--> frame queue --> group + verify + encode --> packet queue --> store
+ | CollectorController          |     capture ch2 --+     (StageQueue)        (one thread)           (StageQueue)   (one thread)
+ | start / stop / set_channels  |     capture ch3 --+
+ | polls every 100 ms           |          ^
+ +---------------+--------------+          | released together at each tick
+                 ^                    tick trigger (one thread)
+                 | command queue (10)
+        MQTT library thread           status reporter (one thread) --> HTTP POST /status, MQTT video/status
+        (checks the command)          sensor collector (one thread) --> sensor CSV files
+        MQTT supervisor (one thread, keeps the connection)
+
+ status_server process:  4 worker threads, one listener, one MQTT supervisor
 ```
 
 - 과제 3.2 의 "캡처 스레드 → 인코딩 스레드 → 저장 스레드" 가 단계 스레드다. 단계 사이의 큐는 `std::mutex` 와 `std::condition_variable` 로 만든 `StageQueue` 다.
 - 단계 스레드의 종료와 예외는 `std::promise` / `std::future` 로 전달한다. `CapturePipeline::wait()` 가 모든 스레드를 합류시킨 뒤 첫 실패의 이유를 돌려준다.
 - 캡처 스레드는 채널마다 하나, 인코딩 스레드와 저장 스레드는 하나씩이다. 인코딩 스레드가 프레임을 눈금별로 묶고, 검증하고, 채널마다의 인코더를 차례로 부른다.
-- 단계 스레드의 결과가 루프 스레드로 들어오는 길은 `UvLoop::post()` 하나뿐이다.
-- 상태 전송 스레드는 하나다 (`StatusReporter`). 주기를 기다리고, 상태를 만들고, HTTP 로 보내는 일만 한다. 블로킹 호출은 이 스레드 안에만 있다 (P2).
-- 상태 서버는 별도의 실행 파일 `status_server` 다. 요청은 HTTP 라이브러리의 작업 스레드 4 개가 처리하고, 공유하는 것은 뮤텍스로 지키는 `StatusStore` 하나다.
-- MQTT 연결마다 감시 스레드가 하나 있다 (`MqttClient`). 연결하고, 끊기면 다시 연결한다. 받은 명령은 MQTT 라이브러리의 스레드에서 검사해 큐에 넣고, 주 스레드가 꺼내 처리한다.
+- 신호 스레드 하나가 눈금마다 모든 캡처 스레드를 함께 푼다 (4.11 절).
+- 블로킹 호출은 그 일을 맡은 스레드 안에만 있다 (P2). 영상 읽기는 캡처 스레드, 인코딩과 파일 쓰기는 각 단계 스레드, HTTP 와 MQTT 발행은 상태 전송 스레드, 센서 읽기와 센서 파일은 센서 스레드다.
+- 주 스레드로 들어오는 길은 명령 큐 하나뿐이다. MQTT 라이브러리의 스레드는 명령의 형식만 검사해 큐에 넣는다.
+- 상태 서버는 별도의 실행 파일 `status_server` 다. 연결 하나를 작업 스레드 하나가 맡고, 공유하는 것은 뮤텍스로 지키는 `StatusStore` 하나다.
 
 ### 3.5 메시지 흐름
 
@@ -154,13 +165,23 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 명령 경로:
 
 ```text
- POST /control (server) -> MQTT video/control -> ControlComponent (validate)
-   -> command message on the bus -> CaptureComponent -> pipeline start / stop
+ POST /control (status_server) -> check -> MQTT video/control (QoS 1)
+   -> MqttClient of the collector -> check -> command queue -> main thread
+   -> CollectorController: stop / start / set_channels
+```
+
+상태 경로:
+
+```text
+ every 20 s: StatusReporter -> CollectorController::makeStatusInput() -> StatusBuilder -> status JSON
+   -> HTTP POST /status (status_server stores it, GET /status hands it out)
+   -> MQTT video/status
 ```
 
 ### 3.6 상태 관리
 
-상태 종류마다 `StateSlot<T>` 하나를 둔다. 쓰는 쪽은 복사, 수정, 전체 교체 순서로 갱신하고 읽는 쪽은 바뀌지 않는 스냅숏을 받는다.
+공유하는 상태는 가진 쪽이 뮤텍스로 지키고, 읽는 쪽은 복사본을 받는다. `CapturePipeline::get_status()`, `SensorCollector::get_latest()`, `StatusStore::get_latest()` 가 그렇다. 락을 쥔 채로 블로킹 호출이나 다른 구성 요소를 부르지 않는다.
+상태 보고에 쓰는 값은 주기마다 한 번, 상태 전송 스레드에서만 모은다 (4.9 절).
 
 ### 3.7 시간 계약
 
@@ -174,6 +195,211 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | 캡처 눈금 | 위와 같음 | 위와 같음 | 해당 없음 | 0.872 ms | 공통 신호로 바꾼 뒤. 같은 과제 조건, Docker 와 서버와 브로커가 도는 상태에서 120 초, 묶음 3,597 개 모두 통과. Docker 를 끈 상태에서 120 초, 묶음 3,596 개 모두 통과, 최악 0.475 ms. 2026-11-29 |
 | 캡처 눈금 | 위와 같음 | 위와 같음 | 해당 없음 | 0.627 ms | 신호를 기다리며 양보하지 않게 한 뒤. 같은 과제 조건, 대기 한도 8 ms, 300 초, 묶음 8,993 개 모두 통과. 평균 2.44 코어, 최대 메모리 1,873 MB. 2026-11-29 |
 | 상태 보고 | 20 초 (과제 3.4, 미결 확인) | 30 초 (과제 3.6) | 미결 | 측정 예정 | |
+
+### 3.8 클래스 다이어그램
+
+수집기의 주요 클래스와 인터페이스다. 구현을 바꿔 끼우는 곳이 인터페이스 다섯 개다.
+
+```mermaid
+classDiagram
+    class IVideoSource {
+        <<interface>>
+        +open() bool
+        +get_info() video_source_info
+        +read() video_read_result
+        +close()
+    }
+    class ISensorSource {
+        <<interface>>
+        +open() bool
+        +read() sensor_sample
+        +close()
+    }
+    class IEncoder {
+        <<interface>>
+        +open(encoder_config) bool
+        +encode(picture, tick, forceKeyframe, output) bool
+        +flush(output) bool
+        +close()
+    }
+    class IStatusSender {
+        <<interface>>
+        +send(body) send_result
+    }
+    class ICameraDevice {
+        <<interface>>
+        +open(camera_request) bool
+        +read(picture) bool
+        +close()
+    }
+    IVideoSource <|.. FileVideoSource
+    IVideoSource <|.. WebcamVideoSource
+    IVideoSource <|.. NetworkStreamVideoSource
+    FileVideoSource *-- FfmpegReader
+    NetworkStreamVideoSource *-- FfmpegReader
+    WebcamVideoSource o-- ICameraDevice
+    ICameraDevice <|.. OpenCvCameraDevice
+    ISensorSource <|.. CsvSensorSource
+    ISensorSource <|.. SimulatedSensorSource
+    IEncoder <|.. X264Encoder
+    IStatusSender <|.. HttpStatusSender
+    IStatusSender <|.. MqttStatusSender
+    MqttStatusSender o-- MqttClient
+
+    class CollectorController {
+        +start() bool
+        +stop() pipeline_result
+        +set_channelCount(count) bool
+        +makeStatusInput() status_input
+    }
+    class CapturePipeline {
+        +start() bool
+        +requestStop()
+        +wait() pipeline_result
+        +get_status() pipeline_status
+        +takePeriodWorstOffset() nanoseconds
+    }
+    class SensorCollector {
+        +start() bool
+        +stop()
+        +get_latest() sensor_sample
+    }
+    class StatusReporter {
+        +start() bool
+        +stop()
+    }
+    class StatusBuilder {
+        +build(status_input) collector_status
+    }
+    CollectorController *-- CapturePipeline
+    CollectorController *-- SensorCollector
+    CapturePipeline o-- IVideoSource
+    CapturePipeline o-- IEncoder
+    CapturePipeline *-- TickTrigger
+    CapturePipeline *-- FrameSetAssembler
+    CapturePipeline *-- SyncVerifier
+    CapturePipeline *-- SegmentWriter
+    CapturePipeline *-- IndexFile
+    CapturePipeline *-- StageQueue
+    SensorCollector o-- ISensorSource
+    SensorCollector *-- SensorFileWriter
+    StatusReporter o-- IStatusSender
+    StatusReporter ..> StatusBuilder : builds one status per period
+    StatusBuilder ..> CollectorController : reads
+```
+
+상태 서버의 클래스다.
+
+```mermaid
+classDiagram
+    class IControlPublisher {
+        <<interface>>
+        +publish(payload) bool
+    }
+    class StatusServer {
+        +start() bool
+        +stop()
+        +get_port() int
+    }
+    class StatusStore {
+        +put(status, receivedAt)
+        +get_latest() stored_status
+    }
+    StatusServer *-- StatusStore
+    StatusServer o-- IControlPublisher
+    IControlPublisher <|.. MqttControlPublisher
+    MqttControlPublisher o-- MqttClient
+    StatusServer ..> StatusJson : parseStatusJson, toStatusJson
+    StatusServer ..> ControlCommand : parseControlCommand, toControlJson
+```
+
+### 3.9 시퀀스 다이어그램
+
+한 눈금의 프레임이 파일이 되기까지다.
+
+```mermaid
+sequenceDiagram
+    participant T as TickTrigger
+    participant C as capture threads (one per channel)
+    participant Q1 as frame queue
+    participant E as encode thread
+    participant Q2 as packet queue
+    participant S as store thread
+    Note over C: each has read its next picture already
+    T->>C: arm, 2 ms before tick n
+    T->>C: release at tick n (waits up to 8 ms for a channel that is not ready)
+    C->>C: stamp with steady_clock
+    C->>Q1: push frame (tick n, channel, timestamp)
+    C->>C: read the picture for tick n+1
+    Q1->>E: pop
+    E->>E: FrameSetAssembler groups by tick
+    E->>E: SyncVerifier, latest - earliest <= 2 ms
+    alt locked
+        E->>E: X264Encoder per channel, keyframe at a segment boundary
+        E->>Q2: push packets
+        Q2->>S: pop
+        S->>S: SegmentWriter, new file per interval, IndexFile row per closed file
+    else rejected
+        E->>E: count it, log the change of state, encode nothing
+    end
+```
+
+상태 보고와 실패 뒤의 재시도다.
+
+```mermaid
+sequenceDiagram
+    participant R as StatusReporter thread
+    participant K as CollectorController
+    participant B as StatusBuilder
+    participant H as status_server
+    participant M as MQTT broker
+    loop every 20 s
+        R->>K: makeStatusInput()
+        K-->>R: pipeline totals, period worst offset, latest sensor reading
+        R->>B: build()
+        B-->>R: status of this period
+        R->>H: POST /status (3 s connect, 3 s response)
+        alt 200
+            H-->>R: ok
+        else no answer or error
+            R->>R: log and count the failure, wait 10 s
+            R->>H: POST /status with the then latest status, once
+        end
+        R->>M: publish video/status (QoS 1)
+    end
+```
+
+명령이 수집기에 닿기까지다.
+
+```mermaid
+sequenceDiagram
+    participant U as operator
+    participant H as status_server
+    participant M as MQTT broker
+    participant L as MQTT thread of the collector
+    participant X as main thread of the collector
+    participant K as CollectorController
+    U->>H: POST /control {"command":"stop"}
+    H->>H: parseControlCommand
+    alt not a valid command
+        H-->>U: 400 with the reason
+    else valid
+        H->>M: publish video/control (QoS 1)
+        alt acknowledged within 3 s
+            M-->>H: ack
+            H-->>U: 200 published
+        else broker away
+            H-->>U: 503 broker unavailable
+        end
+        M->>L: deliver
+        L->>L: parseControlCommand, refuse and log what is not valid
+        L->>X: command queue (10, oldest dropped)
+        X->>K: stop()
+        K->>K: stop capture, save what is queued, keep the process
+        Note over K: the next status reports state "stopped"
+    end
+```
+
 
 ## 4. Key Design Decisions
 
@@ -499,7 +725,8 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `WebcamVideoSource` | 가짜 장치로: 장치가 알린 크기로 전달, 없는 장치와 범위 밖의 번호, 쓸 수 없는 크기의 거절, 장치가 멈추거나 크기를 바꿀 때의 실패. OpenCV 로: BGR 에서 I420 변환, 없는 카메라 열기 |
 | `NetworkStreamVideoSource` (통합) | 루프백의 HTTP 서버가 내주는 HLS 와 MP4 로: 주소 검사, 없는 스트림의 첫 열기 실패와 그 시간, 스트림이 끝난 뒤의 재접속, 서버가 내려간 동안의 `retry` 와 재시도 간격, 서버가 돌아온 뒤의 복구 |
 
-예정: 새니타이저 빌드(`address`, `thread`)는 Linux 에서 실행한다. 가상 통합 시험은 가짜 서버와 브로커가 실제로 받은 것으로 판정한다.
+실행 파일 전체의 통합 시험은 `tools/run_integration_test.sh` 다. 샘플 영상 4 채널과 샘플 센서 CSV 로 수집기를 15 초 돌린 뒤 종료 코드, 모든 묶음의 통과, 최악 차이, 간격별 영상 파일과 인덱스, 센서 파일의 머리 행과 이어지는 번호, 큐의 버림을 검사하고, ffprobe 가 있으면 저장된 영상을 디코딩해 인덱스의 수와 맞춰 본다. 검사 17 개가 통과한다 (`docs/experiments/integration_test.txt`).
+새니타이저 빌드(`address`, `thread`)는 Linux 에서 실행해야 하고 아직 하지 않았다.
 
 ## 12. Source Layout
 
@@ -507,26 +734,31 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 collection-system/
 ├── 3rdparty/                     # pinned third-party libraries
 ├── config/                       # example configuration
-├── docker/                       # base and server images
+├── docker/                       # base and server images, broker configuration, image versions
 ├── docs/design.md                # this document
 ├── docs/openapi.yaml             # API of the status server
+├── docs/experiments/             # measurements the chosen values come from
 ├── src/
-│   ├── app/                      # collector executable (assembly root)
-│   ├── component/                # StatusBuilder, StatusReporter
+│   ├── app/                      # collector executable (assembly root), CollectorController
+│   ├── component/                # StatusBuilder
 │   ├── config/                   # AppConfig
-│   ├── core/                     # UvLoop, MessageBus, StateSlot, BoundedQueue, IComponent
+│   ├── core/                     # BoundedQueue, IComponent, UvLoop, MessageBus, StateSlot
 │   ├── encoder/                  # IEncoder, X264Encoder
 │   ├── model/                    # VideoFrame, SensorSample, CaptureLimits, CollectorStatus
-│   ├── network/                  # IStatusSender, HttpStatusSender, ServerUrl
-│   ├── pipeline/                 # CapturePipeline, StageQueue, FrameClock, FrameSetAssembler, SyncVerifier
+│   ├── network/                  # StatusReporter, IStatusSender and its senders, MqttClient, ServerUrl
+│   ├── pipeline/                 # CapturePipeline, TickTrigger, StageQueue, FrameClock, FrameSetAssembler, SyncVerifier
 │   ├── protocol/                 # StatusJson, ControlCommand
+│   ├── sensor/                   # SensorCollector
 │   ├── server/                   # status_server executable, StatusServer, StatusStore, IControlPublisher
-│   ├── source/                   # IVideoSource, FileVideoSource, ISensorSource and its sources
-│   ├── storage/                  # SegmentWriter, IndexFile
+│   ├── source/                   # IVideoSource and ISensorSource with their sources
+│   ├── storage/                  # SegmentWriter, IndexFile, SensorFileWriter
 │   └── util/                     # Logger, TickWaiter, TimeText
-├── tests/                        # Catch2 unit tests
-├── tools/check-conventions       # convention checks
-├── build_project_window.bat
+├── tests/                        # Catch2 tests and sample data
+├── tools/                        # integration test, test video generator, convention check
+├── build_3rdparty_window.bat     # x264, FFmpeg, OpenCV
+├── build_project_window.bat      # configure, build, test
+├── build_docker_window.bat       # base and server images
+├── compose.yaml                  # broker and status server
 └── CMakeLists.txt
 ```
 
@@ -560,8 +792,11 @@ collection-system/
 | 상태 서버 (`status_server`), OpenAPI 스펙 (`docs/openapi.yaml`), Dockerfile (base, server) | 구현됨. `--mqtt-broker` 가 없으면 `POST /control` 은 503 |
 | compose (브로커와 서버), Docker 빌드 스크립트 | 구현됨. 수집기의 Dockerfile 은 없음. 과제 3.6 의 대상은 서버다 |
 | 프로세스를 다시 띄우지 않는 채널 수 변경 | 구현됨. 파이프라인은 다시 시작한다 (4.10 절) |
-| 설정 파일, 시간별 로그 파일과 보존 정리 | 미구현 |
-| 가상 통합 시험, Linux 빌드 스크립트 | 미구현 |
+| 시간별 로그 파일과 보존 정리 | 미구현. 로그는 콘솔로만 나간다 |
+| 통합 시험 스크립트, README, 클래스와 시퀀스 다이어그램 | 구현됨 |
+| 수집기의 Linux 빌드 | 확인하지 않음. 서드파티와 Docker 의 Linux 스크립트는 있고, 서버는 Linux 컨테이너에서 빌드됨 |
+| TLS | 미구현. HTTP 와 MQTT 는 평문이고 계정이 없다. `3rdparty/openssl` 의 압축 파일은 빌드하지 않는다 |
+| `src/core` 의 `UvLoop`, `MessageBus`, `StateSlot` | 시험은 있으나 실행 파일이 쓰지 않는다 (3.3 절) |
 
 ## Appendix D. 원칙 예외
 
@@ -575,7 +810,7 @@ collection-system/
 
 | # | 항목 | 제안 |
 | --- | --- | --- |
-| 1 | 큐 상한 (묶음 큐, 패킷 큐, 루프의 post 큐, 메시지 버스) | 벤치마크 뒤에 결정 |
+| 1 | 묶음 큐와 패킷 큐의 상한, preset. 임시값 8, 64, `veryfast` 로 300 초 동안 버림이 없었다. preset 별 비교는 하지 않았다 | 임시값 유지 |
 | 3 | 재시도에서 보내는 내용. 제안대로 구현했다 | 재시도 시점의 최신 상태 |
 | 5 | 컨테이너의 `received_at` 이 UTC 로 나온다 | 이미지에 시간대 자료를 넣고 `TZ` 로 지정 |
 | 6 | 서버의 요청 본문 상한 64 KiB | 그대로 |
