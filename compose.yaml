@@ -16,6 +16,10 @@ services:
   server:
     image: collection-system-server:${VERSION}
     command: ["--port", "8080", "--mqtt-broker", "tcp://broker:1883"]
+    environment:
+      # the server stamps received_at with its local time (user decision 2026-11-30: fixed here).
+      # the image carries the time zone data; without this line the time is UTC
+      TZ: Asia/Seoul
     ports:
       - "8080:8080"
     depends_on:
