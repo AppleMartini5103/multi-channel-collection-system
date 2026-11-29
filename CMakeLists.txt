@@ -34,12 +34,65 @@ set(LIBUV_DIR ${CMAKE_SOURCE_DIR}/3rdparty/libuv/libuv-v1.51.0)
 set(CATCH2_DIR ${CMAKE_SOURCE_DIR}/3rdparty/Catch2/Catch2-3.11.0)
 set(SPDLOG_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/3rdparty/spdlog/include)
 set(NLOHMANN_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/3rdparty/nlohmann/include)
+set(HTTPLIB_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/3rdparty/cpp-httplib)
+
+# OFF builds the status server alone, which needs none of the video libraries (docker/server.Dockerfile)
+option(BUILD_COLLECTOR "build the collector and the tests" ON)
+
+find_package(Threads REQUIRED)
 
 foreach(required
-    ${LIBUV_DIR}/CMakeLists.txt
-    ${CATCH2_DIR}/CMakeLists.txt
+    ${HTTPLIB_INCLUDE_DIR}/httplib.h
     ${SPDLOG_INCLUDE_DIR}/spdlog/spdlog.h
     ${NLOHMANN_INCLUDE_DIR}/nlohmann/json.hpp)
+  if(NOT EXISTS ${required})
+    message(FATAL_ERROR "third-party file is missing: ${required}")
+  endif()
+endforeach()
+
+# ---- shared by the collector and the status server -----------------------------
+add_library(collector_common STATIC
+  # util
+  src/util/log/Logger.cpp
+  src/util/time/TimeText.cpp
+  # protocol
+  src/protocol/ControlCommand.cpp
+  src/protocol/StatusJson.cpp
+)
+target_include_directories(collector_common PUBLIC src)
+target_include_directories(collector_common SYSTEM PUBLIC
+  ${SPDLOG_INCLUDE_DIR}
+  ${NLOHMANN_INCLUDE_DIR}
+  ${HTTPLIB_INCLUDE_DIR}
+)
+target_link_libraries(collector_common PUBLIC
+  Threads::Threads
+  # sockets, for the HTTP library
+  $<$<PLATFORM_ID:Windows>:ws2_32>
+)
+target_compile_definitions(collector_common PUBLIC
+  $<$<PLATFORM_ID:Windows>:NOMINMAX>
+  $<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN>
+)
+target_compile_options(collector_common PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
+
+# ---- status server (assignment 3.6) ---------------------------------------------
+add_library(status_server_core STATIC
+  src/server/StatusServer.cpp
+)
+target_link_libraries(status_server_core PUBLIC collector_common)
+target_compile_options(status_server_core PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
+
+add_executable(status_server src/server/main.cpp)
+target_link_libraries(status_server PRIVATE status_server_core)
+target_compile_options(status_server PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
+target_link_options(status_server PRIVATE ${PROJECT_SANITIZER_FLAGS})
+
+if(NOT BUILD_COLLECTOR)
+  return()
+endif()
+
+foreach(required ${LIBUV_DIR}/CMakeLists.txt ${CATCH2_DIR}/CMakeLists.txt)
   if(NOT EXISTS ${required})
     message(FATAL_ERROR "third-party file is missing: ${required}")
   endif()
@@ -79,11 +132,15 @@ endforeach()
 # ---- product library ----------------------------------------------------------
 add_library(collector_core STATIC
   # util
-  src/util/log/Logger.cpp
   src/util/time/TickWaiter.cpp
-  src/util/time/TimeText.cpp
   # config
   src/config/AppConfig.cpp
+  # component
+  src/component/StatusBuilder.cpp
+  # network
+  src/network/HttpStatusSender.cpp
+  src/network/ServerUrl.cpp
+  src/network/StatusReporter.cpp
   # core
   src/core/UvLoop.cpp
   # pipeline
@@ -102,25 +159,19 @@ add_library(collector_core STATIC
   src/storage/IndexFile.cpp
   src/storage/SegmentWriter.cpp
 )
-target_include_directories(collector_core PUBLIC src)
 target_include_directories(collector_core SYSTEM PUBLIC
-  ${SPDLOG_INCLUDE_DIR}
-  ${NLOHMANN_INCLUDE_DIR}
   ${LIBUV_DIR}/include
   ${THIRD_PARTY_INSTALL_DIR}/include
 )
 # LINK_ONLY: take the library and its system libraries, but keep its headers SYSTEM (above)
 target_link_libraries(collector_core PUBLIC
+  collector_common
   $<LINK_ONLY:uv_a>
   ${FFMPEG_LIBRARIES}
   ${X264_LIBRARY}
   ${FFMPEG_SYSTEM_LIBRARIES}
   # timeBeginPeriod, for the 1 ms timer the capture threads wait on
   $<$<PLATFORM_ID:Windows>:winmm>
-)
-target_compile_definitions(collector_core PUBLIC
-  $<$<PLATFORM_ID:Windows>:NOMINMAX>
-  $<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN>
 )
 target_compile_options(collector_core PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
 
@@ -137,19 +188,25 @@ add_executable(collector_tests
   tests/AppConfigTest.cpp
   tests/BoundedQueueTest.cpp
   tests/CapturePipelineTest.cpp
+  tests/ControlCommandTest.cpp
   tests/CsvSensorSourceTest.cpp
   tests/FileVideoSourceTest.cpp
   tests/FrameClockTest.cpp
   tests/FrameSetAssemblerTest.cpp
+  tests/HttpStatusTest.cpp
   tests/IndexFileTest.cpp
   tests/SegmentWriterTest.cpp
+  tests/ServerUrlTest.cpp
   tests/SimulatedSensorSourceTest.cpp
   tests/StageQueueTest.cpp
+  tests/StatusBuilderTest.cpp
+  tests/StatusJsonTest.cpp
+  tests/StatusReporterTest.cpp
   tests/SyncVerifierTest.cpp
   tests/UvLoopTest.cpp
   tests/X264EncoderTest.cpp
 )
-target_link_libraries(collector_tests PRIVATE collector_core Catch2::Catch2WithMain)
+target_link_libraries(collector_tests PRIVATE collector_core status_server_core Catch2::Catch2WithMain)
 target_compile_definitions(collector_tests PRIVATE TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
 target_compile_options(collector_tests PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
 target_link_options(collector_tests PRIVATE ${PROJECT_SANITIZER_FLAGS})

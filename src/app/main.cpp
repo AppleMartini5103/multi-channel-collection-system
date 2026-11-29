@@ -6,20 +6,27 @@
 #include <chrono>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
+#include "component/StatusBuilder.h"
+#include "network/StatusReporter.h"
 #include "config/AppConfig.h"
 #include "encoder/X264Encoder.h"
+#include "network/HttpStatusSender.h"
+#include "network/ServerUrl.h"
 #include "pipeline/CapturePipeline.h"
+#include "protocol/StatusJson.h"
 #include "source/FileVideoSource.h"
 #include "util/log/Logger.h"
 
 namespace {
 
 constexpr std::chrono::milliseconds WATCH_PERIOD(100);
-constexpr std::chrono::seconds STATUS_LOG_PERIOD(20);  // same period as the status report (user decision 2026-11-28)
+constexpr std::chrono::seconds STATUS_LOG_PERIOD(20);  // user decision 2026-11-28
 
 // set by the signal handler, read by the watcher thread
 std::atomic<bool> g_stopSignalled{false};
@@ -119,6 +126,40 @@ void logStatus(const pipeline_status& status) {
              status.sessionDirectory.string());
 }
 
+std::unique_ptr<StatusReporter> makeReporter(const app_config& config, CapturePipeline& pipeline,
+                                             StatusBuilder& builder) {
+    const std::optional<server_address> server = parseServerUrl(config.statusServerUrl);
+    if (!server.has_value()) {
+        LOG_INFO(app, cfg, "status report disabled reason=no_server_url");
+        return nullptr;
+    }
+    http_status_sender_config senderConfig;
+    senderConfig.server = *server;
+    senderConfig.connectTimeout = config.statusConnectTimeout;
+    senderConfig.readTimeout = config.statusReadTimeout;
+    status_reporter_config reporterConfig;
+    reporterConfig.period = config.statusPeriod;
+    reporterConfig.retryDelay = config.statusRetryDelay;
+
+    // runs on the reporter thread, the only reader of the period worst offset
+    status_provider_t provider = [&pipeline, &builder]() {
+        status_input input;
+        input.pipeline = pipeline.get_status();
+        input.periodWorstOffset = pipeline.takePeriodWorstOffset();
+        input.state = collector_state::running;
+        input.now = capture_clock_t::now();
+        input.wallNow = std::chrono::system_clock::now();
+        return toStatusJson(builder.build(input));
+    };
+    std::unique_ptr<StatusReporter> reporter = std::make_unique<StatusReporter>(
+        reporterConfig, std::move(provider), std::make_unique<HttpStatusSender>(senderConfig));
+    if (!reporter->initialize() || !reporter->start()) {
+        LOG_WARN(app, life, "status report disabled reason=reporter_not_started");
+        return nullptr;
+    }
+    return reporter;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -165,6 +206,10 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
+    // one status per period, built and sent on the thread of the reporter
+    StatusBuilder statusBuilder(config.collectorId, config.fps, capture_clock_t::now());
+    const std::unique_ptr<StatusReporter> reporter = makeReporter(config, pipeline, statusBuilder);
+
     // wait() blocks this thread until the stages have ended. the watcher turns a stop signal or
     // the end of the requested duration into a stop request, and logs the status meanwhile
     std::atomic<bool> finished{false};
@@ -189,6 +234,9 @@ int main(int argc, char** argv) {
     const pipeline_result result = pipeline.wait();
     finished.store(true);
     watcher.join();
+    if (reporter != nullptr) {
+        reporter->stop();
+    }
 
     logStatus(pipeline.get_status());
     Logger::shutdown();

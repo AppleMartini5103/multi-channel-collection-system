@@ -155,3 +155,39 @@ TEST_CASE("AppConfig fails to load a file that does not exist") {
     REQUIRE_FALSE(result.config.has_value());
     REQUIRE_FALSE(result.error.empty());
 }
+
+TEST_CASE("AppConfig leaves the status report off unless a server is named") {
+    const config_load_result result = parseAppConfig(MINIMAL_CONFIG);
+    REQUIRE(result.config.has_value());
+    REQUIRE(result.config->statusServerUrl.empty());
+    REQUIRE(result.config->statusPeriod.count() == 20);
+    REQUIRE(result.config->statusConnectTimeout.count() == 3000);
+    REQUIRE(result.config->statusReadTimeout.count() == 3000);
+    REQUIRE(result.config->statusRetryDelay.count() == 10);
+}
+
+TEST_CASE("AppConfig reads the status section") {
+    const config_load_result result = parseAppConfig(withSection(R"("status": {
+        "server_url": "http://10.0.0.5:9000", "period_s": 30,
+        "connect_timeout_ms": 1500, "read_timeout_ms": 2500, "retry_delay_s": 5 })"));
+    REQUIRE(result.config.has_value());
+    REQUIRE(result.config->statusServerUrl == "http://10.0.0.5:9000");
+    REQUIRE(result.config->statusPeriod.count() == 30);
+    REQUIRE(result.config->statusConnectTimeout.count() == 1500);
+    REQUIRE(result.config->statusReadTimeout.count() == 2500);
+    REQUIRE(result.config->statusRetryDelay.count() == 5);
+}
+
+TEST_CASE("AppConfig refuses status values outside their range") {
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("status": { "server_url": "ftp://host" })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("status": { "server_url": "http://host/path" })")).config.has_value());
+    // assignment 3.4: every 20 to 30 seconds
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("status": { "period_s": 19 })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("status": { "period_s": 31 })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("status": { "connect_timeout_ms": 0 })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("status": { "read_timeout_ms": 60001 })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("status": { "retry_delay_s": 0 })")).config.has_value());
+    // the retry has to be over before the next period
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("status": { "retry_delay_s": 20 })")).config.has_value());
+    REQUIRE(parseAppConfig(withSection(R"("status": { "retry_delay_s": 19 })")).config.has_value());
+}

@@ -7,18 +7,23 @@
 #include <nlohmann/json.hpp>
 
 #include "model/CaptureLimits.h"
+#include "model/CollectorStatus.h"
+#include "network/ServerUrl.h"
 
 namespace {
 
 // bounds of what the file may ask for. they keep a typing mistake from turning into
 // thousands of threads or gigabytes of queue; they are not tuning advice
 constexpr uintmax_t MAX_CONFIG_FILE_BYTES = 1024 * 1024;
-constexpr size_t MAX_COLLECTOR_ID_LENGTH = 64;
 constexpr int MAX_THREADS = 64;
 constexpr uint64_t MAX_SEGMENT_SECONDS = 24 * 60 * 60;
 constexpr size_t MAX_QUEUE_FRAME_SETS = 1024;
 constexpr size_t MAX_QUEUE_PACKETS = 65536;
 constexpr int64_t MAX_DRAIN_LIMIT_MS = 10 * 60 * 1000;
+constexpr int64_t MAX_HTTP_TIMEOUT_MS = 60 * 1000;
+// assignment 3.4: "HTTP POST every 20 to 30 seconds"
+constexpr int64_t MIN_STATUS_PERIOD_S = 20;
+constexpr int64_t MAX_STATUS_PERIOD_S = 30;
 
 using json = nlohmann::json;
 
@@ -26,21 +31,6 @@ config_load_result refuse(const std::string& reason) {
     config_load_result result;
     result.error = reason;
     return result;
-}
-
-// the collector id becomes part of a folder name: only characters that are safe there
-bool isValidCollectorId(const std::string& id) {
-    if (id.empty() || id.size() > MAX_COLLECTOR_ID_LENGTH) {
-        return false;
-    }
-    for (const char character : id) {
-        const bool allowed = (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
-                             (character >= '0' && character <= '9') || character == '_' || character == '-';
-        if (!allowed) {
-            return false;
-        }
-    }
-    return true;
 }
 
 bool parseSourceType(const std::string& text, channel_source_type& type) {
@@ -160,6 +150,31 @@ config_load_result parseAppConfig(const std::string& text) {
             return refuse("shutdown.drain_limit_ms must be between 0 and 600000");
         }
         config.drainLimit = std::chrono::milliseconds(drainLimitMs);
+
+        const json status = section(document, "status");
+        config.statusServerUrl = status.value("server_url", config.statusServerUrl);
+        if (!config.statusServerUrl.empty() && !parseServerUrl(config.statusServerUrl).has_value()) {
+            return refuse("status.server_url must be empty or http://host[:port]");
+        }
+        const int64_t periodS = status.value("period_s", static_cast<int64_t>(config.statusPeriod.count()));
+        if (periodS < MIN_STATUS_PERIOD_S || periodS > MAX_STATUS_PERIOD_S) {
+            return refuse("status.period_s must be between 20 and 30");
+        }
+        config.statusPeriod = std::chrono::seconds(periodS);
+        const int64_t connectMs =
+            status.value("connect_timeout_ms", static_cast<int64_t>(config.statusConnectTimeout.count()));
+        const int64_t readMs = status.value("read_timeout_ms", static_cast<int64_t>(config.statusReadTimeout.count()));
+        if (connectMs < 1 || connectMs > MAX_HTTP_TIMEOUT_MS || readMs < 1 || readMs > MAX_HTTP_TIMEOUT_MS) {
+            return refuse("status.connect_timeout_ms and status.read_timeout_ms must be between 1 and 60000");
+        }
+        config.statusConnectTimeout = std::chrono::milliseconds(connectMs);
+        config.statusReadTimeout = std::chrono::milliseconds(readMs);
+        const int64_t retryS = status.value("retry_delay_s", static_cast<int64_t>(config.statusRetryDelay.count()));
+        // the one retry has to be over before the next period begins
+        if (retryS < 1 || retryS >= periodS) {
+            return refuse("status.retry_delay_s must be at least 1 and less than status.period_s");
+        }
+        config.statusRetryDelay = std::chrono::seconds(retryS);
     } catch (const json::exception& error) {
         // a syntax error, a value of the wrong type, or a number outside its type
         return refuse(std::string("invalid configuration: ") + error.what());

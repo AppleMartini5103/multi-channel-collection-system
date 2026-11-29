@@ -222,6 +222,13 @@ pipeline_status CapturePipeline::get_status() const {
     return snapshot;
 }
 
+std::chrono::nanoseconds CapturePipeline::takePeriodWorstOffset() {
+    const std::lock_guard<std::mutex> lock(_statusMutex);
+    const std::chrono::nanoseconds worst = _periodWorstOffset;
+    _periodWorstOffset = std::chrono::nanoseconds(0);
+    return worst;
+}
+
 template <typename Body>
 void CapturePipeline::runStage(std::promise<void>& done, const char* name, Body body) {
     try {
@@ -412,6 +419,7 @@ void CapturePipeline::runEncode() {
         {
             const std::lock_guard<std::mutex> lock(_statusMutex);
             _status.sync = verifier.get_stats();
+            _periodWorstOffset = std::max(_periodWorstOffset, verdict.maxOffset);
         }
         if (locked != lastLocked) {
             // one line per change, not per set: a dead channel would otherwise write 30 lines a second

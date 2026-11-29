@@ -68,7 +68,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 
 | Peer | Direction | Address | Protocol | Rate |
 | --- | --- | --- | --- | --- |
-| 상태 서버 | 우리가 접속 | 설정 | HTTP POST `/status`, JSON | 20 초 이상 30 초 이하마다 (과제 3.4, 3.6) |
+| 상태 서버 | 우리가 접속 | `status.server_url` | HTTP POST `/status`, JSON | 기본 20 초. 설정 범위는 20 초 이상 30 초 이하 (과제 3.4, 3.6) |
 | MQTT 브로커 | 우리가 접속 | 설정 | MQTT. `video/status` 발행, `video/control` 구독 (과제 3.5) | 상태 주기와 같음, 명령은 이벤트 |
 | 영상 파일 | 우리가 읽음 | 파일 경로 | MP4, AVI (과제 3.1) | 공통 fps |
 | 웹캠 | 우리가 읽음 | 장치 번호 | OpenCV VideoCapture (과제 3.1) | 공통 fps |
@@ -134,6 +134,8 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 - 단계 스레드의 종료와 예외는 `std::promise` / `std::future` 로 전달한다. `CapturePipeline::wait()` 가 모든 스레드를 합류시킨 뒤 첫 실패의 이유를 돌려준다.
 - 캡처 스레드는 채널마다 하나, 인코딩 스레드와 저장 스레드는 하나씩이다. 인코딩 스레드가 프레임을 눈금별로 묶고, 검증하고, 채널마다의 인코더를 차례로 부른다.
 - 단계 스레드의 결과가 루프 스레드로 들어오는 길은 `UvLoop::post()` 하나뿐이다.
+- 상태 전송 스레드는 하나다 (`StatusReporter`). 주기를 기다리고, 상태를 만들고, HTTP 로 보내는 일만 한다. 블로킹 호출은 이 스레드 안에만 있다 (P2).
+- 상태 서버는 별도의 실행 파일 `status_server` 다. 요청은 HTTP 라이브러리의 작업 스레드 4 개가 처리하고, 공유하는 것은 뮤텍스로 지키는 `StatusStore` 하나다.
 
 ### 3.5 메시지 흐름
 
@@ -197,7 +199,24 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 
 ### 4.5 서버와 브로커는 가장 먼저 끊긴다고 가정한다
 
-HTTP 와 MQTT 호출은 전용 스레드에서 한다. 상대가 응답하지 않아도 캡처, 인코딩, 저장은 영향을 받지 않아야 한다. 이것은 가상 통합 시험의 판정 항목이다 (예정).
+HTTP 와 MQTT 호출은 전용 스레드에서 한다. 상대가 응답하지 않아도 캡처, 인코딩, 저장은 영향을 받지 않아야 한다.
+HTTP 는 구현되었다. `StatusReporter` 는 보낼 것을 쌓아 두지 않는다. 전송 중인 상태는 많아야 하나이고, 전달하지 못한 상태는 다음에 만드는 새 상태로 대신한다. 전송이 실패하면 10 초 뒤에 그 시점의 최신 상태로 한 번만 다시 보내고, 결과와 상관없이 정상 주기로 돌아간다 (사용자 결정 2026-11-28). 실패는 모두 로그와 누적 수(`failedTotal`)로 남는다.
+서버가 없는 상태에서 수집기를 돌려 확인했다 (2026-11-29). 20 초에 전송이 실패하고, 서버를 띄운 뒤 10 초 뒤의 재시도가 성공하고, 40 초와 60 초의 정상 주기 전송이 이어졌다. 그동안 저장은 계속되었다.
+
+### 4.9 상태는 주기마다 한 번 만들어 모든 수신처로 보낸다
+
+상태의 값은 기준이 셋이다 (사용자 결정 2026-11-29).
+
+| 기준 | 값 |
+| --- | --- |
+| 순간 | `timestamp`, `state`, `queue_length`, `sensor_status` |
+| 직전 상태를 만든 뒤 | `fps`, `max_offset_ms`, `locked` |
+| 시작 이후 누적 | `rejected_sets`, `dropped_frames`, `dropped_packets` |
+
+`fps` 와 `locked` 는 누적값 두 개의 차이로 구한다. `StatusBuilder` 가 직전의 누적값을 기억한다. 최악값은 누적값의 차이로 구할 수 없으므로, 파이프라인이 "마지막으로 읽은 뒤의 최악값" 을 따로 들고 있다가 `takePeriodWorstOffset()` 에서 내주고 0 으로 되돌린다.
+이 값을 읽는 쪽은 하나여야 한다. 둘이 읽으면 뒤에 읽는 쪽이 빈 값을 받는다. 그래서 상태는 주기마다 한 번만 만들고 같은 내용을 HTTP 와 MQTT 로 보낸다 (MQTT 는 예정).
+직전 상태 뒤에 검증한 묶음이 하나도 없으면 `max_offset_ms` 는 0.00, `locked` 는 false 다 (사용자 결정 2026-11-29). 검증한 것이 없으면 맞았다고 말하지 않는다.
+재시도로 보내는 상태는 실패한 전송 뒤의 10 초만 담는다. 실패한 상태가 담고 있던 구간의 `max_offset_ms` 는 전달되지 않는다. 누적값인 `rejected_sets` 에는 남는다.
 
 ### 4.6 채널마다 정해진 눈금에 깨어나 타임스탬프를 찍는다
 
@@ -222,6 +241,9 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | 프레임 큐 (캡처 -> 인코딩) | `queue.frame_sets` * 채널 수. 임시값 8 묶음 | 가장 오래된 프레임을 버림. 그 눈금의 묶음은 불완전으로 탈락 | 큐의 `droppedTotal`, 검증의 `rejectedTotal` |
 | 패킷 큐 (인코딩 -> 저장) | `queue.packets`. 임시값 64 | 가장 오래된 패킷을 버림 | 큐의 `droppedTotal` |
 | 기다리는 묶음 (인코딩 스레드 안) | 4 | 가장 오래된 묶음을 불완전으로 넘김 | 조립기의 `incompleteTotal` |
+| 상태 전송 | 큐 없음. 전송 중인 상태는 많아야 하나 | 전달하지 못한 상태는 새 상태로 대신함 | `StatusReporter` 의 `failedTotal` 과 로그 |
+| 상태 서버의 대기 요청 | 64. 작업 스레드 4 개. 구현이 정한 값 | 넘는 연결은 받지 않음 | HTTP 라이브러리가 연결을 닫음 |
+| 상태 서버의 요청 본문 | 64 KiB. 구현이 정한 값 | 413 으로 거절 | 응답 코드 |
 ## 5. Safety and Security Design
 
 - 기구를 움직이는 출력이 없으므로 안전 상태 기계는 해당 없음.
@@ -233,16 +255,47 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 
 | Protocol | Layout | Used by | 상태 |
 | --- | --- | --- | --- |
-| 상태 JSON | 과제 3.4 의 예시 + `collector_id` | HTTP POST `/status`, MQTT `video/status` | 필드 이름 미결 확인 |
-| 제어 JSON | `{"command":"start"}`, `{"command":"stop"}`, 채널 수 변경 | MQTT `video/control` | 형식 미결 |
+| 상태 JSON | 아래 표. 과제 3.4 의 예시에 필드를 더한 것 (사용자 결정 2026-11-29) | HTTP POST `/status`, MQTT `video/status` | HTTP 구현됨 |
+| 제어 JSON | `{"command":"start"}`, `{"command":"stop"}`, `{"command":"set_channels","count":3}` | HTTP POST `/control`, MQTT `video/control` | 검사와 서버 구현됨. MQTT 발행은 예정 |
+| 서버 API | `docs/openapi.yaml` | `status_server` | 구현됨 |
 | 센서 CSV | 한 행에 `temperature,humidity,acceleration`. `#` 주석과 머리 행은 건너뜀. 행 길이 상한 256 | `CsvSensorSource` | 구현됨. 형식은 제안 |
+
+상태 JSON 의 필드는 다음과 같다. 받는 쪽은 모든 필드의 형과 범위를 검사하고, 맞지 않으면 이유와 함께 거절한다 (`parseStatusJson`).
+
+| 필드 | 형 | 정의 | 받을 때의 검사 |
+| --- | --- | --- | --- |
+| `collector_id` | 문자열 | 설정 파일의 수집기 이름 | 영문자, 숫자, `_`, `-` 로 1~64 자 |
+| `timestamp` | 문자열 | 상태를 만든 현지 시각 | `YYYY-MM-DD HH:MM:SS.mmm` |
+| `state` | 문자열 | `running` 또는 `stopped` | 두 값 중 하나 |
+| `target_fps` | 정수 | 설정한 공통 프레임 속도 | 20~30 |
+| `channel_status[]` | 배열 | 채널마다 하나 | 3~4 개 |
+| `channel_status[].id` | 정수 | 채널 번호. 0 부터 | 0~3 |
+| `channel_status[].fps` | 소수 1 자리 | 직전 상태 뒤에 캡처한 프레임 수를 경과 시간으로 나눈 값 | 0~1000 |
+| `channel_status[].queue_length` | 정수 | 그 채널의 인코딩 대기 프레임 수 | 음이 아닌 정수 |
+| `sync_status.max_offset_ms` | 소수 2 자리 | 직전 상태 뒤의 채널 간 시각 차이 최악값 | 0 이상 |
+| `sync_status.locked` | 불 | 직전 상태 뒤에 검증한 묶음이 있고 탈락이 없으면 true | 불 |
+| `sensor_status` | 객체 또는 null | 가장 최근 센서 표본. 소수 2 자리. 없으면 null | 숫자 셋 또는 null |
+| `rejected_sets` | 정수 | 시작 이후 인코딩하지 않은 묶음 수. 2 ms 초과와 불완전한 묶음을 합침 | 음이 아닌 정수 |
+| `dropped_frames` | 정수 | 시작 이후 프레임 큐가 가득 차 버린 프레임 수 | 음이 아닌 정수 |
+| `dropped_packets` | 정수 | 시작 이후 패킷 큐가 가득 차 버린 패킷 수 | 음이 아닌 정수 |
+
+소수는 그 자리에서 반올림한 수다. JSON 의 숫자이므로 끝의 0 은 쓰지 않는다. 24.50 은 `24.5` 로 나간다.
+
+서버의 응답은 다음과 같다 (사용자 결정 2026-11-29).
+
+| 요청 | 응답 |
+| --- | --- |
+| `POST /status` | 200 `{"result":"ok"}`. 형식 오류는 400 `{"error":"..."}` |
+| `GET /status` | 200 과 마지막으로 받은 상태에 `received_at` 을 더한 것. 받은 적이 없으면 404 |
+| `POST /control` | 200 `{"result":"published"}`. 형식 오류는 400. 브로커에 발행하지 못하면 503 |
 
 ## 7. Failure Detection and Recovery
 
 | Peer | Detection | Recovery | 상태 |
 | --- | --- | --- | --- |
 | 네트워크 스트림 | 열기 5 초, 읽기 3 초, 프레임 정지 3 초 (사용자 결정 2026-11-11) | 2 초 뒤 재접속. 그동안 그 채널이 빠진 묶음은 `incomplete_set` 으로 기록 | 예정 |
-| 상태 서버 | 미결 | 다음 주기에 새 상태 전송 | 예정 |
+| 상태 서버 | 연결 3 초, 응답 3 초 안에 200 이 오지 않음 (사용자 결정 2026-11-28) | 10 초 뒤에 최신 상태로 한 번 재시도. 그 뒤에는 정상 주기. 전송마다 새 연결을 열므로 서버가 돌아오면 다음 전송부터 닿음 | 구현됨 |
+| 수집기 (서버 쪽에서) | 읽을 수 없는 상태나 명령 | 400 으로 거절하고 이유를 기록. 가지고 있던 상태는 유지 | 구현됨 |
 | MQTT 브로커 | 미결 | 미결 | 예정 |
 | 센서 CSV | 행 해석 실패 | 그 행을 건너뛰고 누적 수를 기록 | 구현됨 |
 
@@ -281,6 +334,11 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | `queue.frame_sets` | 8 (임시값) | 1~1024 |
 | `queue.packets` | 64 (임시값) | 1~65536 |
 | `shutdown.drain_limit_ms` | 30000 | 0~600000. 0 은 제한 없음 |
+| `status.server_url` | 비어 있음. 상태를 보내지 않음 | `http://host[:port]`. 경로와 다른 스킴은 거절 |
+| `status.period_s` | 20 | 20~30 (과제 3.4) |
+| `status.connect_timeout_ms` | 3000 | 1~60000 |
+| `status.read_timeout_ms` | 3000 | 1~60000 |
+| `status.retry_delay_s` | 10 | 1 이상, `status.period_s` 미만 |
  벤치마크 뒤에 다시 정한다 (사용자 결정 2026-11-29). 허용 범위의 상한은 오타가 수천 개의 스레드나 큐가 되는 것을 막으려고 구현이 정한 값이다. `--duration <초>` 는 그 시간이 지나면 정지를 요청한다. 측정과 시연에 쓴다.
  출처는 다음과 같다.
 
@@ -302,6 +360,12 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | 채널 수 변경 명령 | `{"command":"set_channels","count":3}` | 사용자 결정 2026-11-28 |
 | 저장 폴더와 파일 이름 | `{collector_id}_{YYYYMMDD_HHMMSS}/ch{N}_{YYYYMMDD_HHMMSS}.h264`, `sensor_{YYYYMMDD_HHMMSS}.csv`, `index.csv`. 현지 시각, 채널별 폴더 없음 | 사용자 결정 2026-11-28 |
 | TLS 인증서 | 시험용 자체 서명 인증서 | 사용자 결정 2026-11-28 |
+| 상태 전송의 설정 키 (`status.*`) | 위의 표 | 사용자 결정 2026-11-29 |
+| 상태 JSON 의 필드와 기준 | 6 절의 표 | 사용자 결정 2026-11-29 |
+| 묶음이 없던 주기의 `sync_status` | 0.00 과 false | 사용자 결정 2026-11-29 |
+| 시각 문자열 (`timestamp`, `received_at`, 센서 CSV 의 시각) | 현지 시각 `YYYY-MM-DD HH:MM:SS.mmm` | 사용자 결정 2026-11-29 |
+| 상태 서버의 포트와 실행 인자 | 8080, `status_server --port <port>` | 사용자 결정 2026-11-29 |
+| 서버의 응답 코드와 본문 | 6 절의 표 | 사용자 결정 2026-11-29 |
 
 ## 10. Build
 
@@ -314,17 +378,27 @@ build_project_window.bat rebuild    REM wipe build\ first
 | --- | --- | --- | --- |
 | libuv | 1.51.0 | 이벤트 루프. 프로젝트와 함께 소스에서 빌드 | 사용 중 |
 | spdlog | 1.16.0 | 로그 (헤더만) | 사용 중 |
-| nlohmann/json | 3.12.0 | JSON (헤더만) | 포함, 미사용 |
+| nlohmann/json | 3.12.0 | JSON (헤더만) | 사용 중 |
 | Catch2 | 3.11.0 | 단위 시험. 프로젝트와 함께 소스에서 빌드, 배포물에 넣지 않음 | 사용 중 |
 | x264 | 미정 | H.264 인코딩 (과제가 지정) | 추가 예정 |
 | FFmpeg | 8.0.1 | 파일과 네트워크 영상의 디먹싱, 디코딩 | 추가 예정 |
 | OpenCV | 미정 | 웹캠 (과제가 지정) | 추가 예정 |
-| cpp-httplib | 미정 | HTTP 클라이언트와 서버 | 추가 예정 |
+| cpp-httplib | 0.67.0 | HTTP 클라이언트와 서버 (헤더만) | 사용 중 |
 | MQTT 클라이언트 | 미정 | `video/status`, `video/control` | 추가 예정 |
+
+상태 서버는 영상 라이브러리 없이 빌드된다. CMake 옵션 `BUILD_COLLECTOR=OFF` 가 수집기와 시험을 빼고 `status_server` 만 남긴다. Docker 이미지는 둘이다. 빌드 환경을 담은 base 와, 그 위에서 빌드한 서버다.
+
+```bat
+docker build -f docker/base.Dockerfile -t collection-system-base .
+docker build -f docker/server.Dockerfile -t collection-system-server .
+docker run --rm -p 8080:8080 collection-system-server
+```
+
+Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌드되는 것을 이 이미지로 확인했다 (2026-11-29). 컨테이너에는 시간대 설정이 없어서 `received_at` 이 UTC 로 나온다.
 
 ## 11. Test Strategy
 
-단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 83 개 시험, 7,950 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-28).
+단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 121 개 시험, 8,187 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-29).
 
 | 대상 | 확인하는 것 |
 | --- | --- |
@@ -335,6 +409,10 @@ build_project_window.bat rebuild    REM wipe build\ first
 | `SimulatedSensorSource` | 범위 준수, 같은 시드의 재현, 잘못된 범위 거절 |
 | `CsvSensorSource` | 행 해석의 경계와 실패, 없는 파일, 머리 행과 주석과 깨진 행, 반복 재생, 유효한 행이 없는 파일에서 멈춤 |
 | `UvLoop`, `MessageBus`, `StateSlot` | 루프 스레드에서의 실행, 상한 초과 거절, 던지는 작업에서 생존, 여러 스레드의 동시 post, 발행과 구독, 스냅숏 불변 |
+| `StatusJson`, `ControlCommand`, `ServerUrl` | 과제 형식대로의 출력과 반올림, 쓴 것을 다시 읽기, 형이 틀리거나 범위를 벗어난 필드의 거절, 믿을 수 없는 채널 목록, 모르는 명령, 범위 밖의 채널 수와 포트 |
+| `StatusBuilder` | 직전 상태 뒤의 fps, 탈락이 있던 주기와 회복한 주기의 `locked`, 묶음이 없던 주기의 0.00 과 false, 누적값이 다시 시작한 경우 |
+| `StatusReporter` | 주기마다 새 상태 하나, 실패 뒤 재시도 한 번과 그 시각, 재시도도 실패하면 다음 주기까지 보내지 않음, 던지는 전송기에서 생존, 주기를 기다리지 않는 정지 |
+| `HttpStatusSender` + `StatusServer` (통합) | 실제 소켓으로 보낸 상태가 `GET /status` 로 나옴, 받기 전의 404, 읽을 수 없는 상태의 400 과 기존 상태 유지, 크기 초과 본문, 없는 서버, 명령의 200, 400, 503 과 발행된 내용 |
 
 예정: 새니타이저 빌드(`address`, `thread`)는 Linux 에서 실행한다. 가상 통합 시험은 가짜 서버와 브로커가 실제로 받은 것으로 판정한다.
 
@@ -343,13 +421,24 @@ build_project_window.bat rebuild    REM wipe build\ first
 ```text
 collection-system/
 ├── 3rdparty/                     # pinned third-party libraries
+├── config/                       # example configuration
+├── docker/                       # base and server images
 ├── docs/design.md                # this document
+├── docs/openapi.yaml             # API of the status server
 ├── src/
+│   ├── app/                      # collector executable (assembly root)
+│   ├── component/                # StatusBuilder, StatusReporter
+│   ├── config/                   # AppConfig
 │   ├── core/                     # UvLoop, MessageBus, StateSlot, BoundedQueue, IComponent
-│   ├── model/                    # VideoFrame, SensorSample, CaptureLimits
-│   ├── pipeline/                 # StageQueue, FrameClock, SyncVerifier
-│   ├── source/                   # ISensorSource, SimulatedSensorSource, CsvSensorSource
-│   └── util/log/                 # Logger
+│   ├── encoder/                  # IEncoder, X264Encoder
+│   ├── model/                    # VideoFrame, SensorSample, CaptureLimits, CollectorStatus
+│   ├── network/                  # IStatusSender, HttpStatusSender, ServerUrl
+│   ├── pipeline/                 # CapturePipeline, StageQueue, FrameClock, FrameSetAssembler, SyncVerifier
+│   ├── protocol/                 # StatusJson, ControlCommand
+│   ├── server/                   # status_server executable, StatusServer, StatusStore, IControlPublisher
+│   ├── source/                   # IVideoSource, FileVideoSource, ISensorSource and its sources
+│   ├── storage/                  # SegmentWriter, IndexFile
+│   └── util/                     # Logger, TickWaiter, TimeText
 ├── tests/                        # Catch2 unit tests
 ├── tools/check-conventions       # convention checks
 ├── build_project_window.bat
@@ -380,8 +469,10 @@ collection-system/
 | 간격별 영상 파일 분할 (`SegmentWriter`), 인덱스 파일 (`IndexFile`) | 구현됨 |
 | 센서 값의 간격별 파일 저장 | 미구현. CSV 의 시각 형식이 미결 |
 | 실행 파일 `collector` 와 설정 파일 (`AppConfig`) | 구현됨. 파일 입력만 연결됨. 루프 스레드와 컴포넌트는 아직 연결하지 않음 |
-| HTTP 상태 전송, MQTT 제어 | 미구현 |
-| 상태 서버, OpenAPI 스펙, Dockerfile (base, app) | 미구현 |
+| HTTP 상태 전송 (`StatusBuilder`, `StatusReporter`, `HttpStatusSender`) | 구현됨. `sensor_status` 는 센서를 연결하기 전까지 null, `state` 는 항상 `running` |
+| MQTT 상태 발행과 제어 | 미구현 |
+| 상태 서버 (`status_server`), OpenAPI 스펙 (`docs/openapi.yaml`), Dockerfile (base, server) | 구현됨. `POST /control` 은 MQTT 발행기를 붙이기 전까지 503 |
+| 수집기의 Dockerfile, compose | 미구현 |
 | 재시작 없는 채널 수 변경 | 미구현 |
 | 설정 파일, 시간별 로그 파일과 보존 정리 | 미구현 |
 | 가상 통합 시험, Linux 빌드 스크립트 | 미구현 |
@@ -399,6 +490,8 @@ collection-system/
 | # | 항목 | 제안 |
 | --- | --- | --- |
 | 1 | 큐 상한 (묶음 큐, 패킷 큐, 루프의 post 큐, 메시지 버스) | 벤치마크 뒤에 결정 |
-| 2 | 센서 CSV 의 열. 사용자 결정은 번호, 시각, 센서 값 순서 (2026-11-28). 시각의 형식과 입력 파일에서 시각을 쓰는 방식은 미정 | `no,time,temperature,humidity,acceleration`. 시각은 현지 시각 `YYYY-MM-DD HH:MM:SS.mmm` |
-| 3 | 재시도에서 보내는 내용 | 재시도 시점의 최신 상태 |
+| 2 | 센서 CSV 의 열 이름. 순서 (번호, 시각, 센서 값) 와 시각 형식은 정해졌다 (사용자 결정 2026-11-28, 2026-11-29). 입력 파일의 시각은 읽기만 하고 재생 시각에는 쓰지 않는다 | `no,time,temperature,humidity,acceleration` |
+| 3 | 재시도에서 보내는 내용. 제안대로 구현했다 | 재시도 시점의 최신 상태 |
+| 5 | 컨테이너의 `received_at` 이 UTC 로 나온다 | 이미지에 시간대 자료를 넣고 `TZ` 로 지정 |
+| 6 | 서버의 구현 상한. 본문 64 KiB, 작업 스레드 4 개, 대기 요청 64 | 그대로 |
 | 4 | 브로커와 서버의 계정 사용 여부 | 계정 없음 |
