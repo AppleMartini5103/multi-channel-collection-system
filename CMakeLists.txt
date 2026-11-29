@@ -123,6 +123,8 @@ add_library(collector_core STATIC
   src/util/time/TickWaiter.cpp
   # config
   src/config/AppConfig.cpp
+  # component
+  src/component/StatusBuilder.cpp
   # core
   src/core/UvLoop.cpp
   # pipeline
@@ -179,6 +181,7 @@ add_executable(collector_tests
   tests/SegmentWriterTest.cpp
   tests/SimulatedSensorSourceTest.cpp
   tests/StageQueueTest.cpp
+  tests/StatusBuilderTest.cpp
   tests/StatusJsonTest.cpp
   tests/SyncVerifierTest.cpp
   tests/UvLoopTest.cpp
