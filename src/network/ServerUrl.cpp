@@ -3,9 +3,13 @@
 namespace {
 
 constexpr const char* HTTP_SCHEME = "http://";
+constexpr const char* HTTPS_SCHEME = "https://";
 constexpr const char* MQTT_SCHEME = "tcp://";
+constexpr const char* MQTTS_SCHEME = "ssl://";
 constexpr int DEFAULT_HTTP_PORT = 80;
+constexpr int DEFAULT_HTTPS_PORT = 443;
 constexpr int DEFAULT_MQTT_PORT = 1883;
+constexpr int DEFAULT_MQTTS_PORT = 8883;
 constexpr size_t MAX_HOST_LENGTH = 253;  // longest DNS name
 constexpr size_t MAX_PORT_DIGITS = 5;
 constexpr int MAX_PORT = 65535;
@@ -62,14 +66,28 @@ std::optional<server_address> parseAddress(const std::string& url, const std::st
     return address;
 }
 
+// the plain form first, then the encrypted one
+std::optional<server_address> parseEither(const std::string& url, const char* plainScheme, int plainPort,
+                                          const char* tlsScheme, int tlsPort) {
+    std::optional<server_address> address = parseAddress(url, plainScheme, plainPort);
+    if (address.has_value()) {
+        return address;
+    }
+    address = parseAddress(url, tlsScheme, tlsPort);
+    if (address.has_value()) {
+        address->tls = true;
+    }
+    return address;
+}
+
 }  // namespace
 
 std::optional<server_address> parseServerUrl(const std::string& url) {
-    return parseAddress(url, HTTP_SCHEME, DEFAULT_HTTP_PORT);
+    return parseEither(url, HTTP_SCHEME, DEFAULT_HTTP_PORT, HTTPS_SCHEME, DEFAULT_HTTPS_PORT);
 }
 
 std::optional<server_address> parseBrokerUrl(const std::string& url) {
-    return parseAddress(url, MQTT_SCHEME, DEFAULT_MQTT_PORT);
+    return parseEither(url, MQTT_SCHEME, DEFAULT_MQTT_PORT, MQTTS_SCHEME, DEFAULT_MQTTS_PORT);
 }
 
 bool isValidMqttTopic(const std::string& topic) {
@@ -89,7 +107,7 @@ bool isValidStreamUrl(const std::string& url) {
     if (url.size() > MAX_STREAM_URL_LENGTH) {
         return false;
     }
-    for (const std::string scheme : {std::string(RTSP_SCHEME), std::string(HTTP_SCHEME)}) {
+    for (const std::string& scheme : {std::string(RTSP_SCHEME), std::string(HTTP_SCHEME)}) {
         if (url.compare(0, scheme.size(), scheme) != 0) {
             continue;
         }

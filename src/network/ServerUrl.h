@@ -8,19 +8,22 @@
 struct server_address {
     std::string host;
     int port = 80;
+    bool tls = false;  // https:// or ssl://: the connection is encrypted and the peer is verified
 };
 
 /**
- * @brief reads "http://host[:port]" with an optional trailing slash. the port is 80 when absent
- *
- * the text comes from a configuration file, so nothing else is accepted (P3): no other scheme,
- * no path, no user part, a port between 1 and 65535, a host of letters, digits, '.' and '-'
+ * @brief reads "http://host[:port]" or "https://host[:port]" with an optional trailing slash.
+ *        the port is 80
+ * or 443 when absent
+ * the text comes from a configuration file, so nothing else is accepted (P3): no other scheme, no
+ * path, no user part, a port between 1 and 65535, a host of letters, digits, '.' and '-'
  * @return nothing when the text is not such an address
  */
 std::optional<server_address> parseServerUrl(const std::string& url);
 
 /**
- * @brief reads "tcp://host[:port]" the same way. the port is 1883 when absent
+ * @brief reads "tcp://host[:port]" or "ssl://host[:port]" the same way. the port is 1883 or 8883
+ *        when absent
  */
 std::optional<server_address> parseBrokerUrl(const std::string& url);
 

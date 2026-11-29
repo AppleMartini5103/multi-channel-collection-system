@@ -294,3 +294,20 @@ TEST_CASE("AppConfig bounds the time a tick release waits for a late channel") {
     REQUIRE_FALSE(parseAppConfig(withCapture(R"("release_wait_ms": -1)")).config.has_value());
     REQUIRE_FALSE(parseAppConfig(withCapture(R"("release_wait_ms": 17)")).config.has_value());
 }
+
+TEST_CASE("AppConfig asks for the CA file as soon as an address is encrypted") {
+    REQUIRE(parseAppConfig(MINIMAL_CONFIG).config->tlsCaFile.empty());
+
+    REQUIRE_FALSE(
+        parseAppConfig(withSection(R"("status": { "server_url": "https://127.0.0.1:8080" })")).config.has_value());
+    REQUIRE_FALSE(
+        parseAppConfig(withSection(R"("mqtt": { "broker_url": "ssl://127.0.0.1:8883" })")).config.has_value());
+
+    const config_load_result result = parseAppConfig(withSection(
+        R"("status": { "server_url": "https://127.0.0.1:8080" }, "mqtt": { "broker_url": "ssl://127.0.0.1:8883" },
+           "tls": { "ca_file": "certs/ca.crt" })"));
+    REQUIRE(result.config.has_value());
+    REQUIRE(result.config->tlsCaFile == "certs/ca.crt");
+    // a CA file without an encrypted address is allowed: it is simply not used
+    REQUIRE(parseAppConfig(withSection(R"("tls": { "ca_file": "certs/ca.crt" })")).config.has_value());
+}

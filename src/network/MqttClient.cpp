@@ -133,6 +133,14 @@ bool MqttClient::impl::requestConnect() {
     options.onSuccess = &impl::on_connect_success;
     options.onFailure = &impl::on_connect_failure;
     options.context = this;
+    MQTTAsync_SSLOptions tls = MQTTAsync_SSLOptions_initializer;
+    if (config.broker.tls) {
+        // the broker has to show a certificate of the CA, issued for the host of the address
+        tls.trustStore = config.caFile.c_str();
+        tls.enableServerCertAuth = 1;
+        tls.verify = 1;
+        options.ssl = &tls;
+    }
     return MQTTAsync_connect(handle, &options) == MQTTASYNC_SUCCESS;
 }
 
@@ -179,7 +187,8 @@ void MqttClient::impl::runSupervisor() {
 MqttClient::MqttClient(const mqtt_client_config& config)
     : _impl(std::make_unique<impl>()) {
     _impl->config = config;
-    _impl->uri = "tcp://" + config.broker.host + ":" + std::to_string(config.broker.port);
+    _impl->uri = std::string(config.broker.tls ? "ssl://" : "tcp://") + config.broker.host + ":" +
+                 std::to_string(config.broker.port);
 }
 
 MqttClient::~MqttClient() {
@@ -197,7 +206,8 @@ bool MqttClient::start() {
     }
     const mqtt_client_config& config = _impl->config;
     if (config.clientId.empty() || config.minReconnectDelay.count() <= 0 ||
-        config.maxReconnectDelay < config.minReconnectDelay || config.connectTimeout.count() <= 0) {
+        config.maxReconnectDelay < config.minReconnectDelay || config.connectTimeout.count() <= 0 ||
+        (config.broker.tls && config.caFile.empty())) {
         LOG_ERROR(mqtt, cfg, "mqtt client refused reason=bad_configuration");
         return false;
     }

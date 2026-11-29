@@ -48,12 +48,18 @@ std::string resultBody(const char* result) {
 struct StatusServer::impl {
     status_server_config config;
     std::shared_ptr<IControlPublisher> publisher;
-    httplib::Server server;
+    std::unique_ptr<httplib::Server> serverOwner;
+    httplib::Server& server;
     StatusStore store;
     std::thread thread;
     int port = 0;
 
     void addRoutes();
+
+    explicit impl(std::unique_ptr<httplib::Server> made)
+        : serverOwner(std::move(made))
+        , server(*serverOwner) {
+    }
 };
 
 void StatusServer::impl::addRoutes() {
@@ -119,8 +125,20 @@ void StatusServer::impl::addRoutes() {
     });
 }
 
+namespace {
+
+// HTTPS when a certificate and a key are named, HTTP otherwise
+std::unique_ptr<httplib::Server> makeHttpServer(const status_server_config& config) {
+    if (!config.tlsCertFile.empty() || !config.tlsKeyFile.empty()) {
+        return std::make_unique<httplib::SSLServer>(config.tlsCertFile.c_str(), config.tlsKeyFile.c_str());
+    }
+    return std::make_unique<httplib::Server>();
+}
+
+}  // namespace
+
 StatusServer::StatusServer(const status_server_config& config, std::shared_ptr<IControlPublisher> publisher)
-    : _impl(std::make_unique<impl>()) {
+    : _impl(std::make_unique<impl>(makeHttpServer(config))) {
     _impl->config = config;
     _impl->publisher = std::move(publisher);
     _impl->server.set_payload_max_length(MAX_BODY_BYTES);
@@ -147,6 +165,12 @@ bool StatusServer::start() {
     if (_impl->thread.joinable()) {
         return false;
     }
+    // an HTTPS server whose certificate or key could not be loaded is not valid
+    if (!_impl->server.is_valid()) {
+        LOG_ERROR(server, cfg, "start refused reason=bad_certificate_or_key cert={} key={}", _impl->config.tlsCertFile,
+                  _impl->config.tlsKeyFile);
+        return false;
+    }
     if (_impl->config.port == 0) {
         _impl->port = _impl->server.bind_to_any_port(_impl->config.bindAddress);
         if (_impl->port <= 0) {
@@ -167,7 +191,8 @@ bool StatusServer::start() {
         }
     });
     _impl->server.wait_until_ready();
-    LOG_INFO(server, life, "listening address={} port={}", _impl->config.bindAddress, _impl->port);
+    LOG_INFO(server, life, "listening address={} port={} tls={}", _impl->config.bindAddress, _impl->port,
+             !_impl->config.tlsCertFile.empty());
     return true;
 }
 
