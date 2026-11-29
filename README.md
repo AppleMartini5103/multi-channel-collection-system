@@ -90,7 +90,8 @@ collection-system-server:0.1.0    the status server image
 ```
 
 The scripts find Visual Studio with `vswhere` and enter the x64 developer environment themselves, so
-they run from an ordinary prompt. x264 and FFmpeg are built in `C:\cs3p` and then copied into
+they run from an ordinary prompt (cmd or PowerShell; not from inside Git Bash, whose environment
+confuses the MSYS2 shell the script starts). x264 and FFmpeg are built in `C:\cs3p` and then copied into
 `3rdparty/_install/`, because their make files do not survive a path with spaces.
 
 Linux counterparts exist (`3rdparty/build_3rdparty.sh`, `build_docker_linux.sh`). The status server
@@ -187,7 +188,7 @@ curl http://127.0.0.1:8080/status
 ```
 
 `fps`, `max_offset_ms` and `locked` describe the time since the previous status; the three counters
-at the end are totals since the start. The container has no time zone, so `received_at` is UTC.
+at the end are totals since the start.
 
 ```bash
 curl -X POST -d '{"command":"stop"}' http://127.0.0.1:8080/control
@@ -202,7 +203,8 @@ curl -X POST -d '{"command":"start"}' http://127.0.0.1:8080/control
 | `set_channels` | restarts with the first N configured channels. N is 3 or 4 |
 
 The server answers 200 once the broker acknowledged the command, 400 for a body it cannot read, and
-503 when the broker cannot be reached.
+503 when the broker cannot be reached. `received_at` is the server's local time; the time zone of the
+container is set in `compose.yaml` (`TZ: Asia/Seoul`).
 
 ### 3.5 With TLS
 
@@ -349,7 +351,21 @@ Taken in the 300 s run of section 5.3.
 | Dropped by a queue | 0 frames, 0 packets |
 
 The run log is [docs/experiments/run_spin_wait8_300s.txt](docs/experiments/run_spin_wait8_300s.txt).
-Other presets were not measured.
+
+The preset decides most of it. The same condition, 120 s per preset:
+
+| Preset | Rejected sets | Worst offset | CPU | Peak memory | Queue drops | Bitrate per channel |
+|---|---|---|---|---|---|---|
+| `ultrafast` | 0 | 0.518 ms | 1.43 cores | 955 MB | 0 | 13.6 Mbit/s |
+| `superfast` | 0 | 0.210 ms | 1.97 cores | 1,687 MB | 0 | 8.9 Mbit/s |
+| `veryfast` (default) | 0 | 0.160 ms | 2.36 cores | 1,873 MB | 0 | 4.6 Mbit/s |
+| `faster` | 0 | 0.106 ms | 3.28 cores | 2,140 MB | 0 | 5.0 Mbit/s |
+| `medium` | 0 | 0.194 ms | 4.04 cores | 2,782 MB | 0 | 5.1 Mbit/s |
+
+Synchronization does not depend on the encoder's load: no preset lost a set. `veryfast` gives the
+smallest files at a middling cost, which is why it is the default. With `medium` the packet queue
+reached 56 of its 64 places, so a slower preset needs a larger `queue.packets`. The input is a
+synthetic test pattern; bitrates on camera footage will differ.
 
 ---
 
@@ -420,8 +436,9 @@ The tables are in [docs/experiments/README.md](docs/experiments/README.md), and
 build\collector_tests.exe
 ```
 
-180 test cases, 9,118 assertions (Windows x64, `Release`). Two need a real broker and are skipped
-unless `MQTT_TEST_BROKER=tcp://127.0.0.1:1883` is set.
+183 test cases, 9,153 assertions (Windows x64, `Release`). Four need a real broker and are skipped
+unless it is named: `MQTT_TEST_BROKER=tcp://127.0.0.1:1883` for two, and
+`MQTT_TEST_TLS_BROKER=ssl://127.0.0.1:8883` with `MQTT_TEST_CA_FILE=certs/ca.crt` for the two over TLS.
 
 | Kind | Covers |
 |---|---|
@@ -445,7 +462,6 @@ configuration key against its range.
 | The collector on Linux | not built. Only the server, in its container |
 | TLS beyond the test setup | server certificates from a self-signed test CA are verified; there are no client certificates and no accounts |
 | Runs longer than five minutes | the longest sync measurement is 300 s |
-| Presets other than `veryfast` | not measured |
 | Sensor units | the assignment does not state them; °C, %RH and m/s² are assumed |
 
 ---

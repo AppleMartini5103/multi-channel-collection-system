@@ -710,11 +710,11 @@ docker compose --env-file docker/versions.env up -d         REM broker and serve
 docker compose --env-file docker/versions.env down
 ```
 
-Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌드되는 것을 이 이미지로 확인했다 (2026-11-29). 컨테이너에는 시간대 설정이 없어서 `received_at` 이 UTC 로 나온다.
+Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌드되는 것을 이 이미지로 확인했다. 컨테이너의 시간대는 `compose.yaml` 에 `TZ: Asia/Seoul` 로 고정했다 (사용자 결정 2026-11-30). 이미지에는 시간대 자료만 들어 있고, 어느 시간대를 쓸지는 띄울 때 정한다.
 
 ## 11. Test Strategy
 
-단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 180 개 시험, 9,118 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-29). 실제 브로커가 필요한 시험 2 개는 환경 변수 `MQTT_TEST_BROKER` 가 없으면 건너뛴다.
+단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 183 개 시험, 9,153 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-30). 실제 브로커가 필요한 시험 4 개는 환경 변수가 없으면 건너뛴다. 평문 2 개는 `MQTT_TEST_BROKER`, TLS 2 개는 `MQTT_TEST_TLS_BROKER` 와 `MQTT_TEST_CA_FILE` 이다.
 
 | 대상 | 확인하는 것 |
 | --- | --- |
@@ -810,7 +810,7 @@ collection-system/
 | 로그 파일 | 구현됨. 크기로 돌려 쓰는 파일 3 개 (8 절) |
 | 통합 시험 스크립트, README, 클래스와 시퀀스 다이어그램 | 구현됨 |
 | 수집기의 Linux 빌드 | 확인하지 않음. 서드파티와 Docker 의 Linux 스크립트는 있고, 서버는 Linux 컨테이너에서 빌드됨 |
-| TLS (HTTPS, MQTT over TLS) | 구현됨. 서버 쪽 인증. HTTPS 는 단위 시험과 실제 실행, MQTT 는 실제 실행으로 확인 |
+| TLS (HTTPS, MQTT over TLS) | 구현됨. 서버 쪽 인증. HTTPS 와 MQTT 모두 자동 시험과 실제 실행으로 확인. MQTT 의 TLS 시험은 TLS 브로커가 떠 있을 때만 돈다 |
 | clang-tidy | 제품 코드의 지적은 고침. 시험 코드의 지적 (이름 없는 숫자, 확인 뒤의 optional 접근) 은 남김 (사용자 결정 2026-11-30) |
 | `src/core` 의 `UvLoop`, `MessageBus`, `StateSlot` | 시험은 있으나 실행 파일이 쓰지 않는다 (3.3 절) |
 
@@ -826,9 +826,8 @@ collection-system/
 
 | # | 항목 | 제안 |
 | --- | --- | --- |
-| 1 | 묶음 큐와 패킷 큐의 상한, preset. 임시값 8, 64, `veryfast` 로 300 초 동안 버림이 없었다. preset 별 비교는 하지 않았다 | 임시값 유지 |
+| 1 | 묶음 큐와 패킷 큐의 상한, preset | 8, 64, `veryfast` 로 확정. preset 다섯 개를 쟀고 (`docs/experiments` 3.1 절) 모두 버림이 없었다. `medium` 에서 패킷 큐가 64 중 56 까지 찼으므로 더 느린 preset 에는 상한을 올려야 한다 |
 | 3 | 재시도에서 보내는 내용. 제안대로 구현했다 | 재시도 시점의 최신 상태 |
-| 5 | 컨테이너의 `received_at` 이 UTC 로 나온다 | 이미지에 시간대 자료를 넣고 `TZ` 로 지정 |
 | 6 | 서버의 요청 본문 상한 64 KiB | 그대로 |
 | 7 | MQTT 수신 메시지의 상한 1024 바이트 | 그대로 |
 | 8 | 브로커의 발행 확인을 기다리는 시간. HTTP 응답 제한과 같은 3 초로 두었다 | 그대로 |
