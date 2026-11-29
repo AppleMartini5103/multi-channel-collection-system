@@ -20,6 +20,7 @@
 #include "model/VideoFrame.h"
 #include "pipeline/FrameClock.h"
 #include "pipeline/StageQueue.h"
+#include "pipeline/TickTrigger.h"
 #include "source/IVideoSource.h"
 #include "storage/SegmentWriter.h"
 
@@ -43,6 +44,10 @@ struct channel_status {
     double fps = 0.0;  // frames captured per second, measured over the last second
     uint64_t capturedTotal = 0;
     uint64_t queueLength = 0;  // frames of this channel waiting for the encode stage
+    // why a set fails, per channel: a tick without a frame makes the set incomplete, a late stamp widens the offset
+    uint64_t skippedTickTotal = 0;              // ticks passed while the next picture was not ready yet
+    std::chrono::nanoseconds worstRead{0};      // longest time one read of the source took
+    std::chrono::nanoseconds worstLateness{0};  // largest stamp time minus tick time
 };
 
 struct pipeline_status {
@@ -54,7 +59,10 @@ struct pipeline_status {
     uint64_t storedPacketTotal = 0;
     uint64_t writeFailureTotal = 0;
     uint64_t discardedAtStopTotal = 0;  // frames and packets given up when the drain limit ran out
+    uint64_t delayedTickTotal = 0;      // ticks released late for every channel because one was waited for
+    uint64_t unwaitedTickTotal = 0;     // ticks released without every channel: the wait limit ran out
     std::filesystem::path sessionDirectory;
+    std::chrono::system_clock::time_point sessionStart;  // wall clock time of capture tick 0
     // closed segment files as "session folder/file", oldest first, at most MAX_REPORTED_FILES
     std::vector<std::string> closedFiles;
 };
@@ -69,11 +77,12 @@ using encoder_factory_t = std::function<std::unique_ptr<IEncoder>()>;
 /**
  * @brief capture threads -> encode thread -> store thread (assignment 3.3)
  *
- * one capture thread per channel takes a picture on every common tick and stamps it. the encode
- * thread groups the frames by tick, lets only the sets through whose timestamps are within the
- * tolerance, and encodes them. the store thread writes the packets into segment files.
- * the stages are joined by bounded queues that drop the oldest item when full; every drop is
- * counted. each thread reports its end, or the exception that ended it, through a std::future.
+ * one capture thread per channel takes a picture on every common tick and stamps it; one trigger
+ * thread releases
+ * them all at the tick. the encode thread groups the frames by tick, lets only the sets through whose timestamps are
+ * within the tolerance, and encodes them. the store thread writes the packets into segment files. the stages are joined
+ * by bounded queues that drop the oldest item when full; every drop is counted. each thread reports its end, or the
+ * exception that ended it, through a std::future.
  *
  * start(), requestStop(), wait() and get_status() may be called from any one controlling thread;
  * requestStop() and get_status() are also safe from other threads
@@ -118,12 +127,14 @@ private:
 
     // opened once every source is open: the capture threads then share one clock
     struct start_gate {
-        std::mutex mutex;
+        mutable std::mutex mutex;
         std::condition_variable changed;
-        size_t readyCount = 0;                 // guarded by mutex
-        bool failed = false;                   // guarded by mutex
-        bool open = false;                     // guarded by mutex
-        std::optional<FrameClock> clock;       // guarded by mutex until open, read-only afterwards
+        size_t readyCount = 0;            // guarded by mutex
+        bool failed = false;              // guarded by mutex
+        bool open = false;                // guarded by mutex
+        std::optional<FrameClock> clock;  // guarded by mutex until open, read-only afterwards
+        // created with the clock. guarded by mutex until open, the pointer is read-only afterwards
+        std::unique_ptr<TickTrigger> trigger;
         std::vector<video_source_info> infos;  // guarded by mutex until open, read-only afterwards
         std::chrono::system_clock::time_point tickZeroWall;
     };

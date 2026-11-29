@@ -181,6 +181,7 @@ add_library(collector_core STATIC
   src/pipeline/FrameClock.cpp
   src/pipeline/FrameSetAssembler.cpp
   src/pipeline/SyncVerifier.cpp
+  src/pipeline/TickTrigger.cpp
   # source
   src/source/SimulatedSensorSource.cpp
   src/source/CsvSensorSource.cpp
@@ -238,6 +239,7 @@ add_executable(collector_tests
   tests/StatusJsonTest.cpp
   tests/StatusReporterTest.cpp
   tests/SyncVerifierTest.cpp
+  tests/TickTriggerTest.cpp
   tests/UvLoopTest.cpp
   tests/X264EncoderTest.cpp
 )

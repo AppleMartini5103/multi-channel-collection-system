@@ -20,6 +20,11 @@ namespace {
 // first wait before the first tick
 constexpr std::chrono::milliseconds START_LEAD(200);
 
+// a release waits for a channel that is not ready up to a quarter of the capture period: 8.3 ms
+// at 30 fps. long enough for a picture that took a whole period to decode, short enough that
+// the next tick is still armed on time. a value chosen by the implementation
+constexpr int RELEASE_DELAY_DIVISOR = 4;
+
 // sets that may wait for a missing channel before the oldest is given up (P5)
 constexpr size_t MAX_WAITING_SETS = 4;
 
@@ -168,6 +173,9 @@ void CapturePipeline::requestStop() {
     {
         // taken so that a thread between its check and its wait cannot miss the wake-up
         const std::lock_guard<std::mutex> lock(_gate.mutex);
+        if (_gate.trigger != nullptr) {
+            _gate.trigger->requestStop();
+        }
     }
     _gate.changed.notify_all();
     LOG_INFO(app, life, "pipeline stop requested");
@@ -216,6 +224,13 @@ pipeline_status CapturePipeline::get_status() const {
     for (size_t channel = 0; channel < snapshot.channels.size(); ++channel) {
         const int64_t queued = _queuedFrames[channel].load();
         snapshot.channels[channel].queueLength = queued > 0 ? static_cast<uint64_t>(queued) : 0;
+    }
+    {
+        const std::lock_guard<std::mutex> lock(_gate.mutex);
+        if (_gate.trigger != nullptr) {
+            snapshot.delayedTickTotal = _gate.trigger->get_delayedTotal();
+            snapshot.unwaitedTickTotal = _gate.trigger->get_unwaitedTotal();
+        }
     }
     snapshot.frameQueue = _frameQueue.get_stats();
     snapshot.packetQueue = _packetQueue.get_stats();
@@ -288,6 +303,9 @@ void CapturePipeline::runCapture(size_t channel) {
         _gate.readyCount += 1;
         if (_gate.readyCount == _channelCount && !_gate.failed) {
             _gate.clock.emplace(capture_clock_t::now() + START_LEAD, _config.fps);
+            _gate.trigger = std::make_unique<TickTrigger>(*_gate.clock, _channelCount,
+                                                          _gate.clock->get_period() / RELEASE_DELAY_DIVISOR);
+            _gate.trigger->start();
             _gate.tickZeroWall = std::chrono::system_clock::now() + START_LEAD;
             _gate.open = true;
         }
@@ -302,6 +320,7 @@ void CapturePipeline::runCapture(size_t channel) {
         return;
     }
     const FrameClock clock = *_gate.clock;
+    TickTrigger& trigger = *_gate.trigger;
 
     const TimerResolutionGuard timerResolution;
     if (!raiseCurrentThreadPriority()) {
@@ -312,7 +331,9 @@ void CapturePipeline::runCapture(size_t channel) {
     capture_clock_t::time_point windowStart = capture_clock_t::now();
 
     // the picture is decoded before its tick, so that at the tick only the stamp is left to do
+    capture_clock_t::time_point readStart = capture_clock_t::now();
     video_read_result next = source.read();
+    std::chrono::nanoseconds readTime = capture_clock_t::now() - readStart;
     while (!_stopRequested.load()) {
         if (next.status != video_read_status::ok) {
             LOG_INFO(capture, life, "source ended channel={} reason={}", channel,
@@ -321,16 +342,20 @@ void CapturePipeline::runCapture(size_t channel) {
             requestStop();
             break;
         }
-        const uint64_t tick = std::max(clock.get_next_tick(capture_clock_t::now()), nextAllowedTick);
-        waitUntilTick(clock.get_tick_time(tick));
-        if (_stopRequested.load()) {
+        // every channel is released by the one trigger thread, so they wake together
+        const std::optional<uint64_t> released = trigger.waitForTick(nextAllowedTick);
+        if (!released.has_value() || _stopRequested.load()) {
             break;
         }
+        const uint64_t tick = *released;
+        // the first frame has no tick it could have missed
+        const uint64_t skipped = nextAllowedTick != 0 && tick > nextAllowedTick ? tick - nextAllowedTick : 0;
 
         video_frame frame;
         frame.channel = channel;
         frame.tick = tick;
         frame.timestamp = capture_clock_t::now();
+        const std::chrono::nanoseconds lateness = frame.timestamp - clock.get_tick_time(tick);
         frame.width = next.picture.width;
         frame.height = next.picture.height;
         frame.pixels = std::move(next.picture.pixels);
@@ -351,6 +376,10 @@ void CapturePipeline::runCapture(size_t channel) {
         {
             const std::lock_guard<std::mutex> lock(_statusMutex);
             _status.channels[channel].capturedTotal += 1;
+            channel_status& own = _status.channels[channel];
+            own.skippedTickTotal += skipped;
+            own.worstRead = std::max(own.worstRead, readTime);
+            own.worstLateness = std::max(own.worstLateness, lateness);
             if (windowOver) {
                 _status.channels[channel].fps =
                     static_cast<double>(windowCount) / std::chrono::duration<double>(now - windowStart).count();
@@ -361,7 +390,9 @@ void CapturePipeline::runCapture(size_t channel) {
             windowStart = now;
         }
 
+        readStart = capture_clock_t::now();
         next = source.read();
+        readTime = capture_clock_t::now() - readStart;
     }
     source.close();
 }
@@ -519,6 +550,7 @@ void CapturePipeline::runStore() {
     }
     {
         const std::lock_guard<std::mutex> lock(_statusMutex);
+        _status.sessionStart = _gate.tickZeroWall;
         _status.sessionDirectory = directory;
     }
 
