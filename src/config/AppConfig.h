@@ -37,6 +37,12 @@ struct app_config {
     size_t queueFrameSets = 8;  // provisional until the benchmark, user decision 2026-11-29
     size_t queuePackets = 64;   // provisional until the benchmark, user decision 2026-11-29
     std::chrono::milliseconds drainLimit{30000};
+    // status report (assignment 3.4). keys: user decision 2026-11-29
+    std::string statusServerUrl;  // http://host[:port]. empty: the status is not sent
+    std::chrono::seconds statusPeriod{20};
+    std::chrono::milliseconds statusConnectTimeout{3000};
+    std::chrono::milliseconds statusReadTimeout{3000};
+    std::chrono::seconds statusRetryDelay{10};
 };
 
 struct config_load_result {
