@@ -84,8 +84,12 @@ void printUsage() {
 
 void logStatus(const pipeline_status& status) {
     for (const channel_status& channel : status.channels) {
-        LOG_INFO(app, stat, "channel id={} fps={:.2f} captured={} queue_length={}", channel.id, channel.fps,
-                 channel.capturedTotal, channel.queueLength);
+        LOG_INFO(app, stat,
+                 "channel id={} fps={:.2f} captured={} queue_length={} skipped_ticks={} worst_read_us={} "
+                 "worst_lateness_us={}",
+                 channel.id, channel.fps, channel.capturedTotal, channel.queueLength, channel.skippedTickTotal,
+                 std::chrono::duration_cast<std::chrono::microseconds>(channel.worstRead).count(),
+                 std::chrono::duration_cast<std::chrono::microseconds>(channel.worstLateness).count());
     }
     LOG_INFO(app, stat, "sync verified={} locked={} rejected={} last_offset_us={} worst_offset_us={} last_locked={}",
              status.sync.verifiedTotal, status.sync.lockedTotal, status.sync.rejectedTotal,
@@ -96,6 +100,8 @@ void logStatus(const pipeline_status& status) {
              "queues frame_size={} frame_high={} frame_dropped={} packet_size={} packet_high={} packet_dropped={}",
              status.frameQueue.size, status.frameQueue.highWater, status.frameQueue.droppedTotal,
              status.packetQueue.size, status.packetQueue.highWater, status.packetQueue.droppedTotal);
+    LOG_INFO(app, stat, "trigger delayed_ticks={} unwaited_ticks={}", status.delayedTickTotal,
+             status.unwaitedTickTotal);
     LOG_INFO(app, stat, "output encoded_sets={} stored_packets={} write_failures={} discarded_at_stop={} directory={}",
              status.encodedSetTotal, status.storedPacketTotal, status.writeFailureTotal, status.discardedAtStopTotal,
              status.sessionDirectory.string());
