@@ -1,0 +1,2 @@
+release_wait_ms,duration_s,verified,locked,rejected,worst_offset_us,skipped_ticks,delayed_ticks,unwaited_ticks,worst_lateness_us,worst_read_us,avg_cores,peak_mem_mb,frame_dropped,packet_dropped
+8,3600,107995,107993,2,434,2,381,2,16057,43210,2.39,1879,0,0
