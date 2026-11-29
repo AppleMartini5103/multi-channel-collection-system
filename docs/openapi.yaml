@@ -56,7 +56,11 @@ paths:
   /control:
     post:
       summary: Send a command to the collector
-      description: The command is checked and then published to the MQTT topic video/control.
+      description: >
+        The command is checked and then published to the MQTT topic video/control with QoS 1.
+        The server answers 200 once the broker acknowledged it. start begins a new session,
+        stop saves what is queued and leaves the collector waiting, set_channels uses the
+        first N configured channels.
       operationId: postControl
       requestBody:
         required: true

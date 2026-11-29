@@ -69,7 +69,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | Peer | Direction | Address | Protocol | Rate |
 | --- | --- | --- | --- | --- |
 | 상태 서버 | 우리가 접속 | `status.server_url` | HTTP POST `/status`, JSON | 기본 20 초. 설정 범위는 20 초 이상 30 초 이하 (과제 3.4, 3.6) |
-| MQTT 브로커 | 우리가 접속 | 설정 | MQTT. `video/status` 발행, `video/control` 구독 (과제 3.5) | 상태 주기와 같음, 명령은 이벤트 |
+| MQTT 브로커 | 우리가 접속 | `mqtt.broker_url` | MQTT 3.1.1, QoS 1. `video/status` 발행, `video/control` 구독 (과제 3.5). 토픽은 설정으로 바꿀 수 있다 | 상태는 HTTP 와 같은 주기에 같은 내용, 명령은 이벤트 |
 | 영상 파일 | 우리가 읽음 | 파일 경로 | MP4, AVI (과제 3.1) | 공통 fps |
 | 웹캠 | 우리가 읽음 | 장치 번호 | OpenCV VideoCapture (과제 3.1) | 공통 fps |
 | 네트워크 스트림 | 우리가 접속 | URL | RTSP, HLS (과제 3.1) | 공통 fps |
@@ -98,7 +98,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | core | `src/core` | `UvLoop`, `MessageBus`, `StateSlot`, `BoundedQueue`, `IComponent` |
 | pipeline | `src/pipeline` | 단계 스레드 사이의 큐, 캡처 눈금, 동기 판정, 인코더, 분할 저장 |
 | source | `src/source` | `IVideoSource`, `ISensorSource` 와 구현 |
-| network | `src/network` | HTTP 클라이언트, MQTT 클라이언트 (예정) |
+| network | `src/network` | HTTP 클라이언트, MQTT 클라이언트, 상태 전송 스레드 |
 | model | `src/model` | 값 타입. 프레임, 프레임 묶음, 센서 값, 한계 상수 |
 | config | `src/config` | 설정 파서와 타입 있는 설정 구조체 (예정) |
 | util | `src/util` | 로거 |
@@ -136,6 +136,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 - 단계 스레드의 결과가 루프 스레드로 들어오는 길은 `UvLoop::post()` 하나뿐이다.
 - 상태 전송 스레드는 하나다 (`StatusReporter`). 주기를 기다리고, 상태를 만들고, HTTP 로 보내는 일만 한다. 블로킹 호출은 이 스레드 안에만 있다 (P2).
 - 상태 서버는 별도의 실행 파일 `status_server` 다. 요청은 HTTP 라이브러리의 작업 스레드 4 개가 처리하고, 공유하는 것은 뮤텍스로 지키는 `StatusStore` 하나다.
+- MQTT 연결마다 감시 스레드가 하나 있다 (`MqttClient`). 연결하고, 끊기면 다시 연결한다. 받은 명령은 MQTT 라이브러리의 스레드에서 검사해 큐에 넣고, 주 스레드가 꺼내 처리한다.
 
 ### 3.5 메시지 흐름
 
@@ -214,7 +215,7 @@ HTTP 는 구현되었다. `StatusReporter` 는 보낼 것을 쌓아 두지 않�
 | 시작 이후 누적 | `rejected_sets`, `dropped_frames`, `dropped_packets` |
 
 `fps` 와 `locked` 는 누적값 두 개의 차이로 구한다. `StatusBuilder` 가 직전의 누적값을 기억한다. 최악값은 누적값의 차이로 구할 수 없으므로, 파이프라인이 "마지막으로 읽은 뒤의 최악값" 을 따로 들고 있다가 `takePeriodWorstOffset()` 에서 내주고 0 으로 되돌린다.
-이 값을 읽는 쪽은 하나여야 한다. 둘이 읽으면 뒤에 읽는 쪽이 빈 값을 받는다. 그래서 상태는 주기마다 한 번만 만들고 같은 내용을 HTTP 와 MQTT 로 보낸다 (MQTT 는 예정).
+이 값을 읽는 쪽은 하나여야 한다. 둘이 읽으면 뒤에 읽는 쪽이 빈 값을 받는다. 그래서 상태는 주기마다 한 번만 만들고 같은 내용을 HTTP 와 MQTT 로 보낸다. 한쪽만 실패하면 재시도는 실패한 쪽으로만 간다.
 직전 상태 뒤에 검증한 묶음이 하나도 없으면 `max_offset_ms` 는 0.00, `locked` 는 false 다 (사용자 결정 2026-11-29). 검증한 것이 없으면 맞았다고 말하지 않는다.
 재시도로 보내는 상태는 실패한 전송 뒤의 10 초만 담는다. 실패한 상태가 담고 있던 구간의 `max_offset_ms` 는 전달되지 않는다. 누적값인 `rejected_sets` 에는 남는다.
 
@@ -245,6 +246,24 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | 상태 서버의 대기 요청 | 64. 작업 스레드 4 개. 구현이 정한 값 | 넘는 연결은 받지 않음 | HTTP 라이브러리가 연결을 닫음 |
 | 상태에 싣는 파일 목록 | 16 개 (사용자 결정 2026-11-29) | 가장 오래된 이름을 뺌 | 전체 목록은 `index.csv` 에 남음 |
 | 상태 서버의 요청 본문 | 64 KiB. 구현이 정한 값 | 413 으로 거절 | 응답 코드 |
+| 제어 명령 큐 (MQTT 스레드 -> 주 스레드) | 16. 구현이 정한 값 | 가장 오래된 명령을 버림 | 경고 로그 |
+| MQTT 로 받는 메시지 | 1024 바이트. 구현이 정한 값 | 처리하지 않고 버림 | `MqttClient` 의 `refusedTotal` 과 경고 로그 |
+| MQTT 로 보내는 메시지 | 쌓아 두지 않음. 연결이 없으면 발행이 바로 실패 | 호출자가 실패를 받음 | `publishFailureTotal` |
+
+### 4.10 제어 명령은 프로세스를 둔 채 파이프라인만 멈추고 시작한다
+
+수집기는 실행하면 바로 수집을 시작한다. 그 뒤의 명령은 다음과 같이 동작한다 (사용자 결정 2026-11-29).
+
+| 명령 | 동작 |
+| --- | --- |
+| `stop` | 캡처를 멈추고 큐에 남은 것을 저장한 뒤 `state` 를 `stopped` 로 보고하며 기다린다. 프로세스는 끝나지 않는다 |
+| `start` | 새 파이프라인을 만들어 새 세션 폴더에 저장한다. 이미 수집 중이면 무시하고 기록한다 |
+| `set_channels` | 설정 파일의 앞에서부터 N 개 채널을 쓴다. 수집 중이면 멈췄다가 N 개로 다시 시작한다. 3~4 를 벗어나거나 설정한 채널 수보다 크면 거절한다 |
+
+명령은 MQTT 라이브러리의 스레드에서 형식만 검사하고 상한이 있는 큐로 주 스레드에 넘긴다. 파이프라인을 멈추고 시작하는 일은 주 스레드 하나만 한다 (`CollectorController`). `stop` 은 남은 것을 저장하는 동안 주 스레드를 붙잡는다. 그 시간은 정지 허용 시간 (기본 30 초) 을 넘지 않는다.
+파이프라인이 다시 시작하면 누적값 (`rejected_sets`, `dropped_frames`, `dropped_packets`) 과 `stored_files` 는 새 실행의 것으로 바뀐다.
+소스가 끝나거나 단계가 실패해 파이프라인이 스스로 끝나면 프로그램도 그 결과로 끝난다. `--duration` 과 Ctrl+C 도 프로그램을 끝낸다.
+
 ## 5. Safety and Security Design
 
 - 기구를 움직이는 출력이 없으므로 안전 상태 기계는 해당 없음.
@@ -257,7 +276,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | Protocol | Layout | Used by | 상태 |
 | --- | --- | --- | --- |
 | 상태 JSON | 아래 표. 과제 3.4 의 예시에 필드를 더한 것 (사용자 결정 2026-11-29) | HTTP POST `/status`, MQTT `video/status` | HTTP 구현됨 |
-| 제어 JSON | `{"command":"start"}`, `{"command":"stop"}`, `{"command":"set_channels","count":3}` | HTTP POST `/control`, MQTT `video/control` | 검사와 서버 구현됨. MQTT 발행은 예정 |
+| 제어 JSON | `{"command":"start"}`, `{"command":"stop"}`, `{"command":"set_channels","count":3}` | HTTP POST `/control`, MQTT `video/control` | 구현됨 |
 | 서버 API | `docs/openapi.yaml` | `status_server` | 구현됨 |
 | 센서 CSV | 한 행에 `temperature,humidity,acceleration`. `#` 주석과 머리 행은 건너뜀. 행 길이 상한 256 | `CsvSensorSource` | 구현됨. 형식은 제안 |
 
@@ -298,7 +317,8 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | 네트워크 스트림 | 열기 5 초, 읽기 3 초, 프레임 정지 3 초 (사용자 결정 2026-11-11) | 2 초 뒤 재접속. 그동안 그 채널이 빠진 묶음은 `incomplete_set` 으로 기록 | 예정 |
 | 상태 서버 | 연결 3 초, 응답 3 초 안에 200 이 오지 않음 (사용자 결정 2026-11-28) | 10 초 뒤에 최신 상태로 한 번 재시도. 그 뒤에는 정상 주기. 전송마다 새 연결을 열므로 서버가 돌아오면 다음 전송부터 닿음 | 구현됨 |
 | 수집기 (서버 쪽에서) | 읽을 수 없는 상태나 명령 | 400 으로 거절하고 이유를 기록. 가지고 있던 상태는 유지 | 구현됨 |
-| MQTT 브로커 | 미결 | 미결 | 예정 |
+| MQTT 브로커 | 연결 시도가 3 초 안에 끝나지 않음, keepalive 20 초 (사용자 결정 2026-11-29) | 다시 연결한다. 기다림은 2 초에서 시작해 실패할 때마다 두 배, 최대 30 초. 연결되면 2 초로 돌아간다. 연결될 때마다 구독을 다시 건다. 끊긴 동안의 발행은 바로 실패한다 | 구현됨 |
+| 브로커의 응답 | 발행 뒤 3 초 안에 확인이 오지 않음 (구현의 가정. HTTP 응답 제한과 같은 값) | 수집기는 10 초 뒤 재시도 한 번, 서버는 503 응답 | 구현됨 |
 | 센서 CSV | 행 해석 실패 | 그 행을 건너뛰고 누적 수를 기록 | 구현됨 |
 
 ## 8. Logging
@@ -341,6 +361,10 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | `status.connect_timeout_ms` | 3000 | 1~60000 |
 | `status.read_timeout_ms` | 3000 | 1~60000 |
 | `status.retry_delay_s` | 10 | 1 이상, `status.period_s` 미만 |
+| `mqtt.broker_url` | 비어 있음. MQTT 를 쓰지 않음 | `tcp://host[:port]`. 포트를 빼면 1883 |
+| `mqtt.client_id` | `collector_id` 와 같음 | 영문자, 숫자, `_`, `-` 로 1~64 자 |
+| `mqtt.status_topic` | `video/status` (과제 3.5) | 1~128 자. 와일드카드와 공백은 거절 |
+| `mqtt.control_topic` | `video/control` (과제 3.5) | 1~128 자. 와일드카드와 공백은 거절. 상태 토픽과 달라야 함 |
  벤치마크 뒤에 다시 정한다 (사용자 결정 2026-11-29). 허용 범위의 상한은 오타가 수천 개의 스레드나 큐가 되는 것을 막으려고 구현이 정한 값이다. `--duration <초>` 는 그 시간이 지나면 정지를 요청한다. 측정과 시연에 쓴다.
  출처는 다음과 같다.
 
@@ -368,6 +392,12 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | 시각 문자열 (`timestamp`, `received_at`, 센서 CSV 의 시각) | 현지 시각 `YYYY-MM-DD HH:MM:SS.mmm` | 사용자 결정 2026-11-29 |
 | 상태 서버의 포트와 실행 인자 | 8080, `status_server --port <port>` | 사용자 결정 2026-11-29 |
 | 서버의 응답 코드와 본문 | 6 절의 표 | 사용자 결정 2026-11-29 |
+| MQTT 설정 키 (`mqtt.*`). 토픽도 설정으로 | 위의 표 | 사용자 결정 2026-11-29 |
+| MQTT 상태 발행 | HTTP 와 같은 주기에 같은 상태, QoS 1 | 사용자 결정 2026-11-29 |
+| 브로커 연결 | 연결 제한 3 초, 재접속 2~30 초 증가, keepalive 20 초 | 사용자 결정 2026-11-29 |
+| `start`, `stop` 의 동작 | 프로세스는 유지, 파이프라인만 | 사용자 결정 2026-11-29 |
+| 상태에 싣는 저장 파일 목록 | `stored_files`, 최근 16 개 | 사용자 결정 2026-11-29 |
+| MQTT 브로커 | Eclipse Mosquitto 2.0.22 컨테이너 | 사용자 결정 2026-11-29 |
 
 ## 10. Build
 
@@ -386,21 +416,21 @@ build_project_window.bat rebuild    REM wipe build\ first
 | FFmpeg | 8.0.1 | 파일과 네트워크 영상의 디먹싱, 디코딩 | 추가 예정 |
 | OpenCV | 미정 | 웹캠 (과제가 지정) | 추가 예정 |
 | cpp-httplib | 0.67.0 | HTTP 클라이언트와 서버 (헤더만) | 사용 중 |
-| MQTT 클라이언트 | 미정 | `video/status`, `video/control` | 추가 예정 |
+| Eclipse Paho MQTT C | 1.3.16 | MQTT 클라이언트. 압축 파일을 빌드 폴더에 풀어 프로젝트와 함께 빌드 | 사용 중 |
 
-상태 서버는 영상 라이브러리 없이 빌드된다. CMake 옵션 `BUILD_COLLECTOR=OFF` 가 수집기와 시험을 빼고 `status_server` 만 남긴다. Docker 이미지는 둘이다. 빌드 환경을 담은 base 와, 그 위에서 빌드한 서버다.
+상태 서버는 영상 라이브러리 없이 빌드된다. CMake 옵션 `BUILD_COLLECTOR=OFF` 가 수집기와 시험을 빼고 `status_server` 만 남긴다. Docker 이미지는 둘이다. 빌드 환경을 담은 base 와, 그 위에서 빌드한 서버다. 이미지의 버전은 `docker/versions.env` 한 곳에만 적는다. 서버의 Dockerfile 은 `VERSION` 의 기본값을 두지 않아서, 인자를 빠뜨린 빌드는 옛 base 를 집는 대신 멈춘다. 브로커와 서버는 `compose.yaml` 로 함께 띄우고 내린다. Docker 는 전부 명령으로 쓴다.
 
 ```bat
-docker build -f docker/base.Dockerfile -t collection-system-base .
-docker build -f docker/server.Dockerfile -t collection-system-server .
-docker run --rm -p 8080:8080 collection-system-server
+build_docker_window.bat                                      REM base image, then the server image
+docker compose --env-file docker/versions.env up -d         REM broker and server
+docker compose --env-file docker/versions.env down
 ```
 
 Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌드되는 것을 이 이미지로 확인했다 (2026-11-29). 컨테이너에는 시간대 설정이 없어서 `received_at` 이 UTC 로 나온다.
 
 ## 11. Test Strategy
 
-단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 122 개 시험, 8,201 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-29).
+단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 137 개 시험, 8,319 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-29). 실제 브로커가 필요한 시험 2 개는 환경 변수 `MQTT_TEST_BROKER` 가 없으면 건너뛴다.
 
 | 대상 | 확인하는 것 |
 | --- | --- |
@@ -415,6 +445,8 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `StatusBuilder` | 직전 상태 뒤의 fps, 탈락이 있던 주기와 회복한 주기의 `locked`, 묶음이 없던 주기의 0.00 과 false, 누적값이 다시 시작한 경우 |
 | `StatusReporter` | 주기마다 새 상태 하나, 실패 뒤 재시도 한 번과 그 시각, 재시도도 실패하면 다음 주기까지 보내지 않음, 던지는 전송기에서 생존, 주기를 기다리지 않는 정지 |
 | `HttpStatusSender` + `StatusServer` (통합) | 실제 소켓으로 보낸 상태가 `GET /status` 로 나옴, 받기 전의 404, 읽을 수 없는 상태의 400 과 기존 상태 유지, 크기 초과 본문, 없는 서버, 명령의 200, 400, 503 과 발행된 내용 |
+| `MqttClient` | 잘못된 설정의 거절, 브로커가 없을 때의 재시도와 발행 실패, 재접속 대기를 기다리지 않는 정지. 실제 브로커로: 발행한 것이 구독자에게 도착, 크기 초과 메시지는 넘기지 않음 |
+| `CollectorController` (통합) | 시작 전의 정지 상태 보고, 정지 뒤 새 세션 폴더로 재시작, 채널 수 변경과 범위 밖의 거절, 스스로 끝난 파이프라인의 감지, 열 수 없는 소스 |
 
 예정: 새니타이저 빌드(`address`, `thread`)는 Linux 에서 실행한다. 가상 통합 시험은 가짜 서버와 브로커가 실제로 받은 것으로 판정한다.
 
@@ -471,11 +503,11 @@ collection-system/
 | 간격별 영상 파일 분할 (`SegmentWriter`), 인덱스 파일 (`IndexFile`) | 구현됨 |
 | 센서 값의 간격별 파일 저장 | 미구현. CSV 의 시각 형식이 미결 |
 | 실행 파일 `collector` 와 설정 파일 (`AppConfig`) | 구현됨. 파일 입력만 연결됨. 루프 스레드와 컴포넌트는 아직 연결하지 않음 |
-| HTTP 상태 전송 (`StatusBuilder`, `StatusReporter`, `HttpStatusSender`) | 구현됨. `sensor_status` 는 센서를 연결하기 전까지 null, `state` 는 항상 `running` |
-| MQTT 상태 발행과 제어 | 미구현 |
-| 상태 서버 (`status_server`), OpenAPI 스펙 (`docs/openapi.yaml`), Dockerfile (base, server) | 구현됨. `POST /control` 은 MQTT 발행기를 붙이기 전까지 503 |
-| 수집기의 Dockerfile, compose | 미구현 |
-| 재시작 없는 채널 수 변경 | 미구현 |
+| HTTP 상태 전송 (`StatusBuilder`, `StatusReporter`, `HttpStatusSender`) | 구현됨. `sensor_status` 는 센서를 연결하기 전까지 null |
+| MQTT 상태 발행과 제어 (`MqttClient`, `MqttStatusSender`, `MqttControlPublisher`, `CollectorController`) | 구현됨 |
+| 상태 서버 (`status_server`), OpenAPI 스펙 (`docs/openapi.yaml`), Dockerfile (base, server) | 구현됨. `--mqtt-broker` 가 없으면 `POST /control` 은 503 |
+| compose (브로커와 서버), Docker 빌드 스크립트 | 구현됨. 수집기의 Dockerfile 은 없음. 과제 3.6 의 대상은 서버다 |
+| 프로세스를 다시 띄우지 않는 채널 수 변경 | 구현됨. 파이프라인은 다시 시작한다 (4.10 절) |
 | 설정 파일, 시간별 로그 파일과 보존 정리 | 미구현 |
 | 가상 통합 시험, Linux 빌드 스크립트 | 미구현 |
 
@@ -496,4 +528,8 @@ collection-system/
 | 3 | 재시도에서 보내는 내용. 제안대로 구현했다 | 재시도 시점의 최신 상태 |
 | 5 | 컨테이너의 `received_at` 이 UTC 로 나온다 | 이미지에 시간대 자료를 넣고 `TZ` 로 지정 |
 | 6 | 서버의 구현 상한. 본문 64 KiB, 작업 스레드 4 개, 대기 요청 64 | 그대로 |
+| 7 | 제어 명령 큐의 상한 16, MQTT 수신 메시지의 상한 1024 바이트 | 그대로 |
+| 8 | 브로커의 발행 확인을 기다리는 시간. HTTP 응답 제한과 같은 3 초로 두었다 | 그대로 |
+| 9 | 서버의 `--control-topic` 인자. 수집기의 토픽을 설정으로 바꿀 수 있게 하면서 서버에도 넣었다 | 그대로 |
+| 10 | MQTT 재시도. 실패한 수신처에만 10 초 뒤 한 번. HTTP 의 재시도 결정을 MQTT 에도 적용했다 | 그대로 |
 | 4 | 브로커와 서버의 계정 사용 여부 | 계정 없음 |
