@@ -81,6 +81,12 @@ private:
     std::shared_ptr<sender_log> _log;
 };
 
+std::vector<std::unique_ptr<IStatusSender>> oneSender(const std::shared_ptr<sender_log>& log) {
+    std::vector<std::unique_ptr<IStatusSender>> senders;
+    senders.push_back(std::make_unique<FakeSender>(log));
+    return senders;
+}
+
 status_reporter_config makeConfig() {
     status_reporter_config config;
     config.period = TEST_PERIOD;
@@ -103,26 +109,25 @@ TEST_CASE("StatusReporter refuses a configuration it cannot run") {
 
     status_reporter_config noPeriod = makeConfig();
     noPeriod.period = std::chrono::milliseconds(0);
-    StatusReporter withoutPeriod(noPeriod, makeProvider(built), std::make_unique<FakeSender>(log));
+    StatusReporter withoutPeriod(noPeriod, makeProvider(built), oneSender(log));
     REQUIRE_FALSE(withoutPeriod.initialize());
     REQUIRE_FALSE(withoutPeriod.start());
 
     // the retry would not be over before the next period
     status_reporter_config lateRetry = makeConfig();
     lateRetry.retryDelay = TEST_PERIOD;
-    StatusReporter withLateRetry(lateRetry, makeProvider(built), std::make_unique<FakeSender>(log));
+    StatusReporter withLateRetry(lateRetry, makeProvider(built), oneSender(log));
     REQUIRE_FALSE(withLateRetry.initialize());
 
-    StatusReporter withoutSender(makeConfig(), makeProvider(built), nullptr);
+    StatusReporter withoutSender(makeConfig(), makeProvider(built), std::vector<std::unique_ptr<IStatusSender>>());
     REQUIRE_FALSE(withoutSender.initialize());
-    StatusReporter withoutProvider(makeConfig(), status_provider_t(), std::make_unique<FakeSender>(log));
+    StatusReporter withoutProvider(makeConfig(), status_provider_t(), oneSender(log));
     REQUIRE_FALSE(withoutProvider.initialize());
 }
 
 TEST_CASE("StatusReporter sends one new status per period") {
     const std::shared_ptr<sender_log> log = std::make_shared<sender_log>();
-    StatusReporter reporter(makeConfig(), makeProvider(std::make_shared<uint64_t>(0)),
-                            std::make_unique<FakeSender>(log));
+    StatusReporter reporter(makeConfig(), makeProvider(std::make_shared<uint64_t>(0)), oneSender(log));
     REQUIRE(reporter.initialize());
     const test_clock_t::time_point started = test_clock_t::now();
     REQUIRE(reporter.start());
@@ -144,8 +149,7 @@ TEST_CASE("StatusReporter sends one new status per period") {
 TEST_CASE("StatusReporter retries once after the retry delay, with the latest status") {
     const std::shared_ptr<sender_log> log = std::make_shared<sender_log>();
     log->outcomes = {false, true};
-    StatusReporter reporter(makeConfig(), makeProvider(std::make_shared<uint64_t>(0)),
-                            std::make_unique<FakeSender>(log));
+    StatusReporter reporter(makeConfig(), makeProvider(std::make_shared<uint64_t>(0)), oneSender(log));
     REQUIRE(reporter.initialize());
     REQUIRE(reporter.start());
     REQUIRE(log->waitForSends(3));
@@ -166,8 +170,7 @@ TEST_CASE("StatusReporter retries once after the retry delay, with the latest st
 TEST_CASE("StatusReporter does not retry a second time when the retry fails too") {
     const std::shared_ptr<sender_log> log = std::make_shared<sender_log>();
     log->outcomes = {false, false, true};
-    StatusReporter reporter(makeConfig(), makeProvider(std::make_shared<uint64_t>(0)),
-                            std::make_unique<FakeSender>(log));
+    StatusReporter reporter(makeConfig(), makeProvider(std::make_shared<uint64_t>(0)), oneSender(log));
     REQUIRE(reporter.initialize());
     REQUIRE(reporter.start());
     REQUIRE(log->waitForSends(3));
@@ -185,8 +188,7 @@ TEST_CASE("StatusReporter does not retry a second time when the retry fails too"
 TEST_CASE("StatusReporter goes on after the sender throws") {
     const std::shared_ptr<sender_log> log = std::make_shared<sender_log>();
     log->throwOnNextSend = true;
-    StatusReporter reporter(makeConfig(), makeProvider(std::make_shared<uint64_t>(0)),
-                            std::make_unique<FakeSender>(log));
+    StatusReporter reporter(makeConfig(), makeProvider(std::make_shared<uint64_t>(0)), oneSender(log));
     REQUIRE(reporter.initialize());
     REQUIRE(reporter.start());
     REQUIRE(log->waitForSends(2));
@@ -200,7 +202,7 @@ TEST_CASE("StatusReporter stops without waiting for the period to end") {
     status_reporter_config config;
     config.period = std::chrono::seconds(30);
     config.retryDelay = std::chrono::seconds(10);
-    StatusReporter reporter(config, makeProvider(std::make_shared<uint64_t>(0)), std::make_unique<FakeSender>(log));
+    StatusReporter reporter(config, makeProvider(std::make_shared<uint64_t>(0)), oneSender(log));
     REQUIRE(reporter.initialize());
     REQUIRE(reporter.start());
 
@@ -210,4 +212,31 @@ TEST_CASE("StatusReporter stops without waiting for the period to end") {
     REQUIRE(log->get_sent().empty());
     // a second stop has nothing left to do
     reporter.stop();
+}
+
+TEST_CASE("StatusReporter sends the same status to every sender and retries only the one that failed") {
+    const std::shared_ptr<sender_log> good = std::make_shared<sender_log>();
+    const std::shared_ptr<sender_log> bad = std::make_shared<sender_log>();
+    bad->outcomes = {false, true};
+    std::vector<std::unique_ptr<IStatusSender>> senders;
+    senders.push_back(std::make_unique<FakeSender>(good));
+    senders.push_back(std::make_unique<FakeSender>(bad));
+    StatusReporter reporter(makeConfig(), makeProvider(std::make_shared<uint64_t>(0)), std::move(senders));
+    REQUIRE(reporter.initialize());
+    REQUIRE(reporter.start());
+    REQUIRE(bad->waitForSends(3));
+    REQUIRE(good->waitForSends(2));
+    reporter.stop();
+
+    const std::vector<sent_record> toGood = good->get_sent();
+    const std::vector<sent_record> toBad = bad->get_sent();
+    // first period: both get status-1. the retry builds status-2 and goes to the failed sender only
+    REQUIRE(toGood[0].body == "status-1");
+    REQUIRE(toBad[0].body == "status-1");
+    REQUIRE(toBad[1].body == "status-2");
+    // next period: one new status for both
+    REQUIRE(toGood[1].body == "status-3");
+    REQUIRE(toBad[2].body == "status-3");
+    REQUIRE(reporter.get_counters().retryTotal == 1);
+    REQUIRE(reporter.get_counters().failedTotal == 1);
 }
