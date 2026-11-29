@@ -74,7 +74,7 @@ build.
 ### Three commands
 
 ```bat
-build_3rdparty_window.bat         REM x264, FFmpeg, OpenCV. once, about ten minutes
+build_3rdparty_window.bat         REM x264, FFmpeg, OpenCV. once, about five minutes
 build_project_window.bat          REM configure, build, run the unit tests
 build_docker_window.bat           REM base image, then the status server image
 ```
@@ -159,7 +159,10 @@ no,time,temperature,humidity,acceleration
 2,2026-11-29 21:53:46.927,8.49,66.97,17.07
 ```
 
-`no` runs on through the files of a session. `index.csv` records, per file, the interval, the
+`no` runs on through the files of a session. Both programs also write their log next to where they are started, `logs/collector.log` and
+`logs/status_server.log`, rotated at 5 MiB and kept to three files.
+
+`index.csv` records, per file, the interval, the
 channel, the first and last capture tick, the packet count, the size, and whether the file starts
 with a keyframe. Every file does, so each can be played on its own. Interval boundaries are counted
 in capture ticks, not in the time the store thread happens to run, so the video and the sensor files
@@ -379,7 +382,7 @@ The tables are in [docs/experiments/README.md](docs/experiments/README.md), and
 build\collector_tests.exe
 ```
 
-171 test cases, 8,912 assertions (Windows x64, `Release`). Two need a real broker and are skipped
+173 test cases, 8,920 assertions (Windows x64, `Release`). Two need a real broker and are skipped
 unless `MQTT_TEST_BROKER=tcp://127.0.0.1:1883` is set.
 
 | Kind | Covers |
