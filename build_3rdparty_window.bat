@@ -1,7 +1,7 @@
 @echo off
 setlocal enabledelayedexpansion
 
-REM Builds x264 and FFmpeg for Windows x64 with MSVC. Run once before build_project_window.bat.
+REM Builds x264, FFmpeg and OpenCV for Windows x64 with MSVC. Run once before build_project_window.bat.
 REM
 REM Needs: Visual Studio 2022 Build Tools (C++ workload) and MSYS2 with make, nasm and diffutils:
 REM   pacman -S --needed make nasm diffutils pkgconf
@@ -35,6 +35,9 @@ if errorlevel 1 (
     echo [ERROR] vcvars64.bat failed.
     exit /b 1
 )
+
+REM CMake and Ninja that ship with Visual Studio, for the OpenCV build
+set PATH=%VS_ROOT%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;%VS_ROOT%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%
 
 REM inherit: the MSYS2 shell keeps the MSVC environment set above
 set MSYSTEM=MSYS
