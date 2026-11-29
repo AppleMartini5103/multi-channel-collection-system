@@ -191,3 +191,35 @@ TEST_CASE("AppConfig refuses status values outside their range") {
     REQUIRE_FALSE(parseAppConfig(withSection(R"("status": { "retry_delay_s": 20 })")).config.has_value());
     REQUIRE(parseAppConfig(withSection(R"("status": { "retry_delay_s": 19 })")).config.has_value());
 }
+
+TEST_CASE("AppConfig leaves MQTT off unless a broker is named") {
+    const config_load_result result = parseAppConfig(withSection(R"("collector_id": "rig-02")"));
+    REQUIRE(result.config.has_value());
+    REQUIRE(result.config->mqttBrokerUrl.empty());
+    // the client id follows the collector id, the topics are the ones of the assignment
+    REQUIRE(result.config->mqttClientId == "rig-02");
+    REQUIRE(result.config->mqttStatusTopic == "video/status");
+    REQUIRE(result.config->mqttControlTopic == "video/control");
+}
+
+TEST_CASE("AppConfig reads the mqtt section") {
+    const config_load_result result = parseAppConfig(withSection(R"("mqtt": {
+        "broker_url": "tcp://broker.local:2883", "client_id": "rig-7",
+        "status_topic": "lab/video/status", "control_topic": "lab/video/control" })"));
+    REQUIRE(result.config.has_value());
+    REQUIRE(result.config->mqttBrokerUrl == "tcp://broker.local:2883");
+    REQUIRE(result.config->mqttClientId == "rig-7");
+    REQUIRE(result.config->mqttStatusTopic == "lab/video/status");
+    REQUIRE(result.config->mqttControlTopic == "lab/video/control");
+}
+
+TEST_CASE("AppConfig refuses mqtt values it cannot use") {
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("mqtt": { "broker_url": "http://host:1883" })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("mqtt": { "broker_url": "tcp://host:0" })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("mqtt": { "client_id": "two words" })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("mqtt": { "status_topic": "" })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("mqtt": { "control_topic": "video/#" })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("mqtt": { "control_topic": "video/+/control" })")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withSection(R"("mqtt": { "status_topic": "video/x", "control_topic": "video/x" })"))
+                      .config.has_value());
+}

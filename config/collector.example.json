@@ -33,5 +33,11 @@
     "connect_timeout_ms": 3000,
     "read_timeout_ms": 3000,
     "retry_delay_s": 10
+  },
+  "mqtt": {
+    "broker_url": "tcp://127.0.0.1:1883",
+    "client_id": "collector01",
+    "status_topic": "video/status",
+    "control_topic": "video/control"
   }
 }
