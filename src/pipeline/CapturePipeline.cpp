@@ -20,11 +20,6 @@ namespace {
 // first wait before the first tick
 constexpr std::chrono::milliseconds START_LEAD(200);
 
-// a release waits for a channel that is not ready up to a quarter of the capture period: 8.3 ms
-// at 30 fps. long enough for a picture that took a whole period to decode, short enough that
-// the next tick is still armed on time. a value chosen by the implementation
-constexpr int RELEASE_DELAY_DIVISOR = 4;
-
 // sets that may wait for a missing channel before the oldest is given up (P5)
 constexpr size_t MAX_WAITING_SETS = 4;
 
@@ -303,8 +298,7 @@ void CapturePipeline::runCapture(size_t channel) {
         _gate.readyCount += 1;
         if (_gate.readyCount == _channelCount && !_gate.failed) {
             _gate.clock.emplace(capture_clock_t::now() + START_LEAD, _config.fps);
-            _gate.trigger = std::make_unique<TickTrigger>(*_gate.clock, _channelCount,
-                                                          _gate.clock->get_period() / RELEASE_DELAY_DIVISOR);
+            _gate.trigger = std::make_unique<TickTrigger>(*_gate.clock, _channelCount, _config.releaseWaitLimit);
             _gate.trigger->start();
             _gate.tickZeroWall = std::chrono::system_clock::now() + START_LEAD;
             _gate.open = true;

@@ -66,6 +66,7 @@ pipeline_config makePipelineConfig(const app_config& config, size_t channelCount
     pipeline.segmentSeconds = config.segmentSeconds;
     pipeline.cutMode = config.cutMode;
     pipeline.drainLimit = config.drainLimit;
+    pipeline.releaseWaitLimit = config.releaseWaitLimit;
     return pipeline;
 }
 

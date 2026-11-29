@@ -17,6 +17,9 @@ namespace {
 // thousands of threads or gigabytes of queue; they are not tuning advice
 constexpr uintmax_t MAX_CONFIG_FILE_BYTES = 1024 * 1024;
 constexpr int MAX_THREADS = 64;
+// the release of a tick may wait at most half of the shortest capture period (33.3 ms at 30 fps),
+// so that the next tick is still armed on time
+constexpr int64_t MAX_RELEASE_WAIT_MS = 16;
 constexpr uint64_t MAX_SEGMENT_SECONDS = 24 * 60 * 60;
 constexpr size_t MAX_QUEUE_FRAME_SETS = 1024;
 constexpr size_t MAX_QUEUE_PACKETS = 65536;
@@ -122,6 +125,12 @@ config_load_result parseAppConfig(const std::string& text) {
         if (config.decoderThreads < 1 || config.decoderThreads > MAX_THREADS) {
             return refuse("capture.decoder_threads must be between 1 and 64");
         }
+        const int64_t releaseWaitMs =
+            capture.value("release_wait_ms", static_cast<int64_t>(config.releaseWaitLimit.count()));
+        if (releaseWaitMs < 0 || releaseWaitMs > MAX_RELEASE_WAIT_MS) {
+            return refuse("capture.release_wait_ms must be between 0 and 16");
+        }
+        config.releaseWaitLimit = std::chrono::milliseconds(releaseWaitMs);
         if (!capture.contains("channels") || !capture.at("channels").is_array()) {
             return refuse("capture.channels must be an array");
         }
