@@ -16,7 +16,7 @@ struct csv_sensor_config {
 /**
  * @brief sensor readings replayed from a CSV file (assignment 3.1)
  *
- * one reading per row: temperature,humidity,acceleration
+ * one reading per row: no,time,temperature,humidity,acceleration. the time is read but not used
  * a row that does not parse is skipped, counted and logged. an over-long row is not trusted
  */
 class CsvSensorSource : public ISensorSource {
@@ -36,7 +36,7 @@ public:
 
     /**
      * @brief parse one row
-     * @return false when the row is not three numbers. sample is left untouched
+     * @return false when the row is not a number, a time and three numbers. sample is left untouched
      */
     static bool parseRow(const std::string& row, sensor_sample& sample);
 

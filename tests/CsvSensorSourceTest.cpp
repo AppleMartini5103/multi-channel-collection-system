@@ -37,9 +37,9 @@ private:
 
 }  // namespace
 
-TEST_CASE("CsvSensorSource parses a row of three numbers") {
+TEST_CASE("CsvSensorSource parses a row of number, time and three values") {
     sensor_sample sample;
-    REQUIRE(CsvSensorSource::parseRow("24.5, 60.2 ,0.03", sample));
+    REQUIRE(CsvSensorSource::parseRow("1, 2026-11-29 21:00:00.100 ,24.5, 60.2 ,0.03", sample));
     REQUIRE(sample.temperature == 24.5);
     REQUIRE(sample.humidity == 60.2);
     REQUIRE(sample.acceleration == 0.03);
@@ -48,12 +48,20 @@ TEST_CASE("CsvSensorSource parses a row of three numbers") {
 TEST_CASE("CsvSensorSource rejects a bad row and leaves the output alone") {
     sensor_sample sample;
     sample.temperature = 1.0;
-    REQUIRE_FALSE(CsvSensorSource::parseRow("24.5,60.2", sample));
-    REQUIRE_FALSE(CsvSensorSource::parseRow("24.5,60.2,0.03,9", sample));
-    REQUIRE_FALSE(CsvSensorSource::parseRow("24.5,abc,0.03", sample));
-    REQUIRE_FALSE(CsvSensorSource::parseRow("24.5,,0.03", sample));
-    REQUIRE_FALSE(CsvSensorSource::parseRow("24.5x,60.2,0.03", sample));
-    REQUIRE_FALSE(CsvSensorSource::parseRow("1,2," + std::string(300, '3'), sample));
+    // the old three column form, too few and too many columns
+    REQUIRE_FALSE(CsvSensorSource::parseRow("24.5,60.2,0.03", sample));
+    REQUIRE_FALSE(CsvSensorSource::parseRow("1,2026-11-29 21:00:00.100,24.5,60.2", sample));
+    REQUIRE_FALSE(CsvSensorSource::parseRow("1,2026-11-29 21:00:00.100,24.5,60.2,0.03,9", sample));
+    // a row number that is not a number, a missing or an over-long time
+    REQUIRE_FALSE(CsvSensorSource::parseRow("-1,2026-11-29 21:00:00.100,24.5,60.2,0.03", sample));
+    REQUIRE_FALSE(CsvSensorSource::parseRow("1.5,2026-11-29 21:00:00.100,24.5,60.2,0.03", sample));
+    REQUIRE_FALSE(CsvSensorSource::parseRow("1,,24.5,60.2,0.03", sample));
+    REQUIRE_FALSE(CsvSensorSource::parseRow("1," + std::string(33, '2') + ",24.5,60.2,0.03", sample));
+    // values that are not numbers
+    REQUIRE_FALSE(CsvSensorSource::parseRow("1,2026-11-29 21:00:00.100,24.5,abc,0.03", sample));
+    REQUIRE_FALSE(CsvSensorSource::parseRow("1,2026-11-29 21:00:00.100,24.5,,0.03", sample));
+    REQUIRE_FALSE(CsvSensorSource::parseRow("1,2026-11-29 21:00:00.100,24.5x,60.2,0.03", sample));
+    REQUIRE_FALSE(CsvSensorSource::parseRow("1,t,2," + std::string(300, '3') + ",4", sample));
     REQUIRE(sample.temperature == 1.0);
 }
 
@@ -64,13 +72,13 @@ TEST_CASE("CsvSensorSource fails to open a file that does not exist") {
 }
 
 TEST_CASE("CsvSensorSource skips the header, comments and bad rows and counts the bad ones") {
-    const TempCsvFile file("collector_sensor_mixed.csv", "temperature,humidity,acceleration\r\n"
+    const TempCsvFile file("collector_sensor_mixed.csv", "no,time,temperature,humidity,acceleration\r\n"
                                                          "# comment\n"
-                                                         "20.0,50.0,0.01\n"
+                                                         "1,2026-11-29 21:00:00.000,20.0,50.0,0.01\n"
                                                          "broken row\n"
                                                          "\n"
-                                                         "21.5,51.0,0.02\n"
-                                                         "22.0,52.0\n");
+                                                         "2,2026-11-29 21:00:00.100,21.5,51.0,0.02\n"
+                                                         "3,2026-11-29 21:00:00.200,22.0,52.0\n");
     CsvSensorSource source({file.get_path(), false});
     REQUIRE(source.open());
 
@@ -88,7 +96,7 @@ TEST_CASE("CsvSensorSource skips the header, comments and bad rows and counts th
 }
 
 TEST_CASE("CsvSensorSource starts again from the first row in loop mode") {
-    const TempCsvFile file("collector_sensor_loop.csv", "1,2,3\n4,5,6\n");
+    const TempCsvFile file("collector_sensor_loop.csv", "1,t0,1,2,3\n2,t1,4,5,6\n");
     CsvSensorSource source({file.get_path(), true});
     REQUIRE(source.open());
 
@@ -98,7 +106,7 @@ TEST_CASE("CsvSensorSource starts again from the first row in loop mode") {
 }
 
 TEST_CASE("CsvSensorSource ends instead of spinning when a looped file has no valid row") {
-    const TempCsvFile file("collector_sensor_empty.csv", "temperature,humidity,acceleration\n");
+    const TempCsvFile file("collector_sensor_empty.csv", "no,time,temperature,humidity,acceleration\n");
     CsvSensorSource source({file.get_path(), true});
     REQUIRE(source.open());
     REQUIRE_FALSE(source.read().has_value());
