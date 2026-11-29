@@ -1,6 +1,7 @@
 #pragma once
 
 #include <exception>
+#include <filesystem>
 #include <string>
 
 #include <spdlog/fmt/fmt.h>
@@ -45,18 +46,30 @@ enum class log_category {
 /**
  * @brief single log sink shared by every layer
  *
- * line format: [level][time.ms][thread] [tag][CATEGORY] content
- * thread-safe. a call before initialize() falls back to a console logger at info level
+ * line format on the console: [level][time.ms][thread] [tag][CATEGORY] content
+ * the file carries the date too:
+ * [level][date time.ms][thread] [tag][CATEGORY] content
+ * thread-safe. a call before initialize() falls back to a
+ * console logger at info level
  */
 class Logger {
 public:
     Logger() = delete;
 
     /**
-     * @brief create the console logger
-     * @param minimumLevel records below this level are discarded
+     * @brief create the logger: the console, and a file when one is named
+     *
+     * the file is rotated by
+     * size: 5 MiB per file, 3 files (user decision 2026-11-30), so the
+     * log never takes more than 15 MiB of the
+     * disk. when the file cannot be opened the logger
+     * goes on with the console alone and says so
+     * @param
+     * minimumLevel records below this level are discarded
+     * @param logFile file to write to as well. empty:
+     * console only
      */
-    static void initialize(log_level minimumLevel);
+    static void initialize(log_level minimumLevel, const std::filesystem::path& logFile = std::filesystem::path());
 
     static void shutdown();
 
