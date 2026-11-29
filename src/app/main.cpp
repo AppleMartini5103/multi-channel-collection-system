@@ -12,23 +12,31 @@
 #include <utility>
 #include <vector>
 
+#include "app/CollectorController.h"
 #include "component/StatusBuilder.h"
-#include "network/StatusReporter.h"
 #include "config/AppConfig.h"
-#include "encoder/X264Encoder.h"
 #include "network/HttpStatusSender.h"
+#include "network/MqttClient.h"
+#include "network/MqttStatusSender.h"
 #include "network/ServerUrl.h"
-#include "pipeline/CapturePipeline.h"
+#include "network/StatusReporter.h"
+#include "pipeline/StageQueue.h"
+#include "protocol/ControlCommand.h"
 #include "protocol/StatusJson.h"
-#include "source/FileVideoSource.h"
 #include "util/log/Logger.h"
 
 namespace {
 
 constexpr std::chrono::milliseconds WATCH_PERIOD(100);
 constexpr std::chrono::seconds STATUS_LOG_PERIOD(20);  // user decision 2026-11-28
+// how long a publish waits for the acknowledgement of the broker. same as the HTTP response
+// limit (user decision 2026-11-28); applying it to MQTT is an assumption of the implementation
+constexpr std::chrono::milliseconds MQTT_PUBLISH_TIMEOUT(3000);
+// commands waiting for the main thread. a bound chosen by the implementation: commands come
+// from a person or a server, a few a minute at most. the oldest is dropped when it is full
+constexpr size_t COMMAND_QUEUE_CAPACITY = 16;
 
-// set by the signal handler, read by the watcher thread
+// set by the signal handler, read by the main thread
 std::atomic<bool> g_stopSignalled{false};
 
 void onStopSignal(int) {
@@ -70,41 +78,8 @@ command_line parseCommandLine(int argc, char** argv) {
 void printUsage() {
     std::cout << "usage: collector --config <file.json> [--duration <seconds>]\n"
                  "  --config    configuration file, see config/collector.example.json\n"
-                 "  --duration  stop after this many seconds. without it the collector runs until\n"
-                 "              Ctrl+C or until a video source ends\n";
-}
-
-std::vector<std::unique_ptr<IVideoSource>> makeSources(const app_config& config, std::string& error) {
-    std::vector<std::unique_ptr<IVideoSource>> sources;
-    for (const channel_config& channel : config.channels) {
-        if (channel.type != channel_source_type::file) {
-            error = "only the file video source is implemented in this build";
-            return {};
-        }
-        file_video_config fileConfig;
-        fileConfig.path = channel.path;
-        fileConfig.loop = channel.loop;
-        fileConfig.decoderThreads = config.decoderThreads;
-        sources.push_back(std::make_unique<FileVideoSource>(fileConfig));
-    }
-    return sources;
-}
-
-pipeline_config makePipelineConfig(const app_config& config) {
-    pipeline_config pipeline;
-    pipeline.collectorId = config.collectorId;
-    pipeline.fps = config.fps;
-    pipeline.encoderPreset = config.encoderPreset;
-    pipeline.encoderZeroLatency = config.encoderZeroLatency;
-    pipeline.encoderThreads = config.encoderThreads;
-    // the frame queue is counted in frames; the configuration counts whole sets
-    pipeline.frameQueueCapacity = config.queueFrameSets * config.channels.size();
-    pipeline.packetQueueCapacity = config.queuePackets;
-    pipeline.outputRoot = config.outputDir;
-    pipeline.segmentSeconds = config.segmentSeconds;
-    pipeline.cutMode = config.cutMode;
-    pipeline.drainLimit = config.drainLimit;
-    return pipeline;
+                 "  --duration  end the program after this many seconds. without it the collector runs\n"
+                 "              until Ctrl+C or until a video source ends\n";
 }
 
 void logStatus(const pipeline_status& status) {
@@ -126,38 +101,97 @@ void logStatus(const pipeline_status& status) {
              status.sessionDirectory.string());
 }
 
-std::unique_ptr<StatusReporter> makeReporter(const app_config& config, CapturePipeline& pipeline,
-                                             StatusBuilder& builder) {
-    const std::optional<server_address> server = parseServerUrl(config.statusServerUrl);
-    if (!server.has_value()) {
-        LOG_INFO(app, cfg, "status report disabled reason=no_server_url");
+// the connection to the broker, when one is configured. commands it receives are checked on
+// the thread of the MQTT library and handed to the main thread through the bounded queue
+std::shared_ptr<MqttClient> makeMqttClient(const app_config& config, StageQueue<control_command>& commands) {
+    const std::optional<server_address> broker = parseBrokerUrl(config.mqttBrokerUrl);
+    if (!broker.has_value()) {
+        LOG_INFO(app, cfg, "mqtt disabled reason=no_broker_url");
         return nullptr;
     }
-    http_status_sender_config senderConfig;
-    senderConfig.server = *server;
-    senderConfig.connectTimeout = config.statusConnectTimeout;
-    senderConfig.readTimeout = config.statusReadTimeout;
+    mqtt_client_config clientConfig;
+    clientConfig.broker = *broker;
+    clientConfig.clientId = config.mqttClientId;
+    std::shared_ptr<MqttClient> client = std::make_shared<MqttClient>(clientConfig);
+    client->subscribe(config.mqttControlTopic, [&commands](const std::string& payload) {
+        const control_parse_result parsed = parseControlCommand(payload);
+        if (!parsed.command.has_value()) {
+            LOG_WARN(mqtt, cmd, "command refused reason={} bytes={}", parsed.error, payload.size());
+            return;
+        }
+        const stage_push_outcome<control_command> outcome = commands.push(*parsed.command);
+        if (outcome.result != push_result::accepted) {
+            LOG_WARN(mqtt, cmd, "command queue full policy=drop_oldest capacity={}", COMMAND_QUEUE_CAPACITY);
+        }
+    });
+    if (!client->start()) {
+        LOG_WARN(app, life, "mqtt disabled reason=client_not_started");
+        return nullptr;
+    }
+    return client;
+}
+
+std::unique_ptr<StatusReporter> makeReporter(const app_config& config, CollectorController& controller,
+                                             StatusBuilder& builder, const std::shared_ptr<MqttClient>& mqtt) {
+    std::vector<std::unique_ptr<IStatusSender>> senders;
+    const std::optional<server_address> server = parseServerUrl(config.statusServerUrl);
+    if (server.has_value()) {
+        http_status_sender_config senderConfig;
+        senderConfig.server = *server;
+        senderConfig.connectTimeout = config.statusConnectTimeout;
+        senderConfig.readTimeout = config.statusReadTimeout;
+        senders.push_back(std::make_unique<HttpStatusSender>(senderConfig));
+    }
+    if (mqtt != nullptr) {
+        senders.push_back(std::make_unique<MqttStatusSender>(mqtt, config.mqttStatusTopic, MQTT_PUBLISH_TIMEOUT));
+    }
+    if (senders.empty()) {
+        LOG_INFO(app, cfg, "status report disabled reason=no_server_url_and_no_broker_url");
+        return nullptr;
+    }
     status_reporter_config reporterConfig;
     reporterConfig.period = config.statusPeriod;
     reporterConfig.retryDelay = config.statusRetryDelay;
 
     // runs on the reporter thread, the only reader of the period worst offset
-    status_provider_t provider = [&pipeline, &builder]() {
-        status_input input;
-        input.pipeline = pipeline.get_status();
-        input.periodWorstOffset = pipeline.takePeriodWorstOffset();
-        input.state = collector_state::running;
-        input.now = capture_clock_t::now();
-        input.wallNow = std::chrono::system_clock::now();
-        return toStatusJson(builder.build(input));
+    status_provider_t provider = [&controller, &builder]() {
+        return toStatusJson(builder.build(controller.makeStatusInput()));
     };
-    std::unique_ptr<StatusReporter> reporter = std::make_unique<StatusReporter>(
-        reporterConfig, std::move(provider), std::make_unique<HttpStatusSender>(senderConfig));
+    std::unique_ptr<StatusReporter> reporter =
+        std::make_unique<StatusReporter>(reporterConfig, std::move(provider), std::move(senders));
     if (!reporter->initialize() || !reporter->start()) {
         LOG_WARN(app, life, "status report disabled reason=reporter_not_started");
         return nullptr;
     }
     return reporter;
+}
+
+// carries out one command on the main thread. stop() blocks until the queued data is saved
+void handleCommand(const control_command& command, CollectorController& controller) {
+    switch (command.type) {
+        case control_command_type::start:
+            LOG_INFO(app, cmd, "command start");
+            controller.start();
+            break;
+        case control_command_type::stop:
+            LOG_INFO(app, cmd, "command stop running={}", controller.isRunning());
+            controller.stop();
+            break;
+        case control_command_type::set_channels: {
+            const size_t before = controller.get_channelCount();
+            if (!controller.set_channelCount(command.channelCount)) {
+                LOG_WARN(app, cmd, "command set_channels refused reason=more_than_configured count={}",
+                         command.channelCount);
+                break;
+            }
+            LOG_INFO(app, cmd, "command set_channels count={} before={}", command.channelCount, before);
+            if (before != command.channelCount && controller.isRunning()) {
+                controller.stop();
+                controller.start();
+            }
+            break;
+        }
+    }
 }
 
 }  // namespace
@@ -187,58 +221,58 @@ int main(int argc, char** argv) {
              config.collectorId, config.channels.size(), config.fps, config.encoderPreset, config.encoderZeroLatency,
              config.segmentSeconds, toText(config.cutMode), config.queueFrameSets, config.queuePackets);
 
-    std::string sourceError;
-    std::vector<std::unique_ptr<IVideoSource>> sources = makeSources(config, sourceError);
-    if (sources.empty()) {
-        LOG_ERROR(app, cfg, "sources refused reason={}", sourceError);
-        Logger::shutdown();
-        return EXIT_FAILURE;
-    }
-
-    CapturePipeline pipeline(makePipelineConfig(config), std::move(sources), []() {
-        return std::unique_ptr<IEncoder>(std::make_unique<X264Encoder>());
-    });
-
     std::signal(SIGINT, onStopSignal);
     std::signal(SIGTERM, onStopSignal);
-    if (!pipeline.start()) {
+
+    // the collector starts collecting at once; start and stop commands act from then on
+    // (user decision 2026-11-29)
+    CollectorController controller(config);
+    if (!controller.start()) {
         Logger::shutdown();
         return EXIT_FAILURE;
     }
 
+    StageQueue<control_command> commands(COMMAND_QUEUE_CAPACITY, overflow_policy::drop_oldest);
+    const std::shared_ptr<MqttClient> mqtt = makeMqttClient(config, commands);
     // one status per period, built and sent on the thread of the reporter
     StatusBuilder statusBuilder(config.collectorId, config.fps, capture_clock_t::now());
-    const std::unique_ptr<StatusReporter> reporter = makeReporter(config, pipeline, statusBuilder);
+    const std::unique_ptr<StatusReporter> reporter = makeReporter(config, controller, statusBuilder, mqtt);
 
-    // wait() blocks this thread until the stages have ended. the watcher turns a stop signal or
-    // the end of the requested duration into a stop request, and logs the status meanwhile
-    std::atomic<bool> finished{false};
-    std::thread watcher([&pipeline, &finished, &arguments]() {
-        const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
-        std::chrono::steady_clock::time_point lastStatus = started;
-        while (!finished.load()) {
-            std::this_thread::sleep_for(WATCH_PERIOD);
-            const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-            const bool durationOver =
-                arguments.durationSeconds > 0 && now - started >= std::chrono::seconds(arguments.durationSeconds);
-            if (g_stopSignalled.load() || durationOver) {
-                pipeline.requestStop();
-            }
-            if (now - lastStatus >= STATUS_LOG_PERIOD) {
-                lastStatus = now;
-                logStatus(pipeline.get_status());
-            }
+    const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+    std::chrono::steady_clock::time_point lastStatus = started;
+    pipeline_result result;
+    result.ok = true;
+    for (;;) {
+        std::this_thread::sleep_for(WATCH_PERIOD);
+        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+        const bool durationOver =
+            arguments.durationSeconds > 0 && now - started >= std::chrono::seconds(arguments.durationSeconds);
+        if (g_stopSignalled.load() || durationOver) {
+            result = controller.stop();
+            break;
         }
-    });
+        // a source ended or a stage failed: nothing asked for it, so the program ends with the result
+        if (controller.hasEnded()) {
+            result = controller.stop();
+            break;
+        }
+        for (std::optional<control_command> command = commands.tryPop(); command.has_value();
+             command = commands.tryPop()) {
+            handleCommand(*command, controller);
+        }
+        if (now - lastStatus >= STATUS_LOG_PERIOD) {
+            lastStatus = now;
+            logStatus(controller.get_pipeline_status());
+        }
+    }
 
-    const pipeline_result result = pipeline.wait();
-    finished.store(true);
-    watcher.join();
     if (reporter != nullptr) {
         reporter->stop();
     }
-
-    logStatus(pipeline.get_status());
+    if (mqtt != nullptr) {
+        mqtt->stop();
+    }
+    logStatus(controller.get_pipeline_status());
     Logger::shutdown();
     return result.ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

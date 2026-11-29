@@ -43,6 +43,11 @@ struct app_config {
     std::chrono::milliseconds statusConnectTimeout{3000};
     std::chrono::milliseconds statusReadTimeout{3000};
     std::chrono::seconds statusRetryDelay{10};
+    // MQTT (assignment 3.5). keys: user decision 2026-11-29
+    std::string mqttBrokerUrl;  // tcp://host[:port]. empty: MQTT is not used
+    std::string mqttClientId;   // the collector id unless the file names one
+    std::string mqttStatusTopic = "video/status";
+    std::string mqttControlTopic = "video/control";
 };
 
 struct config_load_result {

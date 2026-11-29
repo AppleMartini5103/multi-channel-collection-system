@@ -175,6 +175,24 @@ config_load_result parseAppConfig(const std::string& text) {
             return refuse("status.retry_delay_s must be at least 1 and less than status.period_s");
         }
         config.statusRetryDelay = std::chrono::seconds(retryS);
+
+        const json mqtt = section(document, "mqtt");
+        config.mqttBrokerUrl = mqtt.value("broker_url", config.mqttBrokerUrl);
+        if (!config.mqttBrokerUrl.empty() && !parseBrokerUrl(config.mqttBrokerUrl).has_value()) {
+            return refuse("mqtt.broker_url must be empty or tcp://host[:port]");
+        }
+        config.mqttClientId = mqtt.value("client_id", config.collectorId);
+        if (!isValidCollectorId(config.mqttClientId)) {
+            return refuse("mqtt.client_id must be 1 to 64 characters of letters, digits, '_' or '-'");
+        }
+        config.mqttStatusTopic = mqtt.value("status_topic", config.mqttStatusTopic);
+        config.mqttControlTopic = mqtt.value("control_topic", config.mqttControlTopic);
+        if (!isValidMqttTopic(config.mqttStatusTopic) || !isValidMqttTopic(config.mqttControlTopic)) {
+            return refuse("mqtt.status_topic and mqtt.control_topic must be 1 to 128 characters without wildcards");
+        }
+        if (config.mqttStatusTopic == config.mqttControlTopic) {
+            return refuse("mqtt.status_topic and mqtt.control_topic must differ");
+        }
     } catch (const json::exception& error) {
         // a syntax error, a value of the wrong type, or a number outside its type
         return refuse(std::string("invalid configuration: ") + error.what());

@@ -1,0 +1,76 @@
+#pragma once
+
+#include <cstddef>
+
+#include <atomic>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+
+#include "component/StatusBuilder.h"
+#include "config/AppConfig.h"
+#include "pipeline/CapturePipeline.h"
+
+/**
+ * @brief starts and stops the capture pipeline while the process stays alive
+ *
+ * a stop command ends the pipeline after it saved what was queued; a start command builds a
+ * new pipeline, which writes into a new session folder (user decision 2026-11-29). a change of
+ * the channel count is a stop followed by a start with the first N configured channels.
+ *
+ * start(), stop() and set_channelCount() belong to the controlling thread. hasEnded(),
+ * isRunning(), makeStatusInput() and get_pipeline_status() are safe from any thread
+ */
+class CollectorController {
+public:
+    explicit CollectorController(const app_config& config);
+    ~CollectorController();
+
+    CollectorController(const CollectorController&) = delete;
+    CollectorController& operator=(const CollectorController&) = delete;
+
+    /**
+     * @return false when the pipeline is already running or could not be started. the reason is logged
+     */
+    bool start();
+
+    /**
+     * @brief asks the pipeline to stop and blocks until it has saved what was queued
+     * @return how the run ended. ok when nothing was running
+     */
+    pipeline_result stop();
+
+    /**
+     * @brief the number of channels the next start uses
+     * @return false when the count is outside 3 to 4 or above the configured channels
+     */
+    bool set_channelCount(size_t count);
+
+    size_t get_channelCount() const;
+    bool isRunning() const;
+
+    /**
+     * @return true when the pipeline ended without a stop request: a source ended or a stage failed
+     */
+    bool hasEnded() const;
+
+    /**
+     * @brief what one status is built from. one caller only: it takes the period worst offset
+     */
+    status_input makeStatusInput();
+
+    pipeline_status get_pipeline_status() const;
+
+private:
+    app_config _config;
+
+    mutable std::mutex _mutex;
+    std::unique_ptr<CapturePipeline> _pipeline;  // guarded by _mutex. null while stopped
+    pipeline_status _lastStatus;                 // guarded by _mutex. of the run that ended last
+    size_t _channelCount;                        // guarded by _mutex
+    pipeline_result _result;                     // written by the waiter, read after it was joined
+
+    std::thread _waiter;       // blocks in CapturePipeline::wait()
+    std::atomic<bool> _ended;  // set by the waiter when the stages have ended
+};
