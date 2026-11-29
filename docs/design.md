@@ -525,7 +525,10 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 - 기구를 움직이는 출력이 없으므로 안전 상태 기계는 해당 없음.
 - 제어 명령은 `video/control` 로만 받는다. 모르는 명령과 범위를 벗어난 값은 거절하고 이유를 기록한다 (예정).
 - 비밀 값(브로커 계정 등)은 커밋된 설정에 두지 않는다 (예정).
-- 서버와 브로커의 연결에는 TLS 를 쓴다 (사용자 결정 2026-11-28). 평문으로 전 경로를 먼저 완성한 뒤에 TLS 를 얹는다. 인증서 배치, 검증 방식, 계정 사용 여부는 미결 (예정).
+- 서버와 브로커의 연결에는 TLS 를 쓸 수 있다 (사용자 결정 2026-11-28, 범위는 2026-11-30). 주소가 `https://` 또는 `ssl://` 이면 TLS, `http://` 또는 `tcp://` 이면 평문이다. 평문 경로를 먼저 완성하고 TLS 를 그 위에 얹었다.
+- 검증은 서버 쪽 인증이다. 수집기와 서버는 상대의 인증서를 CA 파일 (`tls.ca_file`, `--tls-ca`) 로 확인하고, 인증서의 이름을 주소의 호스트와 맞춰 본다. 어느 하나라도 틀리면 연결하지 않고 전송 실패로 기록한다. 수집기 쪽 인증서와 계정은 쓰지 않는다.
+- 인증서는 `tools/make_test_certs.sh` 가 만드는 시험용 자체 서명 CA 의 것이다. 개인 키는 저장소에 넣지 않는다 (`certs/` 는 `.gitignore`). 단위 시험은 인증서를 실행 중에 임시 폴더에 만들어 쓴다.
+- 서버가 인증서나 키를 읽지 못하면 시작하지 않는다. 인증서만 있거나 키만 있는 실행 인자는 거절한다.
 
 ## 6. Communication Protocols
 
@@ -589,7 +592,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
  level
 ```
 
-- 장치 태그: `app config bus loop capture sync encode store sensor http mqtt server test`
+- 장치 태그: `app config bus loop capture sync encode store sensor status mqtt server test`. `status` 는 상태 전송 스레드의 줄이고 HTTP 와 MQTT 어느 쪽으로 보내든 같다. 어느 쪽인지는 본문의 `sender=` 가 말한다
 - 분류 태그: `LIFE CFG NET TX RX CMD STAT HW PROT SYS TEST`
 - 콘솔과 파일에 함께 쓴다. 파일은 실행한 곳의 `logs/collector.log`, `logs/status_server.log` 이고 줄마다 날짜가 붙는다.
 - 파일은 크기로 돌려 쓴다. 5 MiB 가 차면 다음 파일로 넘기고 3 개까지 둔다 (사용자 결정 2026-11-30). 로그가 디스크를 15 MiB 넘게 쓰지 않는다. 처음에 정했던 시간별 파일 방식을 이것으로 바꿨다.
@@ -616,15 +619,16 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | `queue.frame_sets` | 8 (임시값) | 1~1024 |
 | `queue.packets` | 64 (임시값) | 1~65536 |
 | `shutdown.drain_limit_ms` | 30000 | 0~600000. 0 은 제한 없음 |
-| `status.server_url` | 비어 있음. 상태를 보내지 않음 | `http://host[:port]`. 경로와 다른 스킴은 거절 |
+| `status.server_url` | 비어 있음. 상태를 보내지 않음 | `http://host[:port]` 또는 `https://host[:port]`. 경로와 다른 스킴은 거절 |
 | `status.period_s` | 20 | 20~30 (과제 3.4) |
 | `status.connect_timeout_ms` | 3000 | 1~60000 |
 | `status.read_timeout_ms` | 3000 | 1~60000 |
 | `status.retry_delay_s` | 10 | 1 이상, `status.period_s` 미만 |
-| `mqtt.broker_url` | 비어 있음. MQTT 를 쓰지 않음 | `tcp://host[:port]`. 포트를 빼면 1883 |
+| `mqtt.broker_url` | 비어 있음. MQTT 를 쓰지 않음 | `tcp://host[:port]` (기본 1883) 또는 `ssl://host[:port]` (기본 8883) |
 | `mqtt.client_id` | `collector_id` 와 같음 | 영문자, 숫자, `_`, `-` 로 1~64 자 |
 | `mqtt.status_topic` | `video/status` (과제 3.5) | 1~128 자. 와일드카드와 공백은 거절 |
 | `mqtt.control_topic` | `video/control` (과제 3.5) | 1~128 자. 와일드카드와 공백은 거절. 상태 토픽과 달라야 함 |
+| `tls.ca_file` | 비어 있음 | `status.server_url` 이 `https` 이거나 `mqtt.broker_url` 이 `ssl` 이면 필수 |
 | `sensor.type` | `simulated` | `simulated`, `csv` |
 | `sensor.path` | 비어 있음 | `csv` 일 때 필수 |
 | `sensor.loop` | true | `csv` 전용. 파일 끝에서 처음으로 |
@@ -674,6 +678,8 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | 설정 키 `capture.release_wait_ms` | 유지 | 사용자 결정 2026-11-30 |
 | 쓰지 않는 `src/core` 의 이벤트 루프 클래스와 libuv | 그대로 두고 문서에 밝힘 | 사용자 결정 2026-11-30 |
 | 로그 파일 | 5 MiB 파일 3 개를 돌려 씀. 설정 키 없음 | 사용자 결정 2026-11-30 |
+| TLS 의 범위와 키 | HTTP 와 MQTT 모두. `tls.ca_file`, 서버의 `--tls-cert`, `--tls-key`, `--tls-ca`, 브로커의 8883 | 사용자 결정 2026-11-30 |
+| clang-tidy 의 범위 | 제품 코드만 | 사용자 결정 2026-11-30 |
 | README 의 저작권 문구 | 넣지 않음 | 사용자 결정 2026-11-30 |
 
 ## 10. Build
@@ -692,6 +698,7 @@ build_project_window.bat rebuild    REM wipe build\ first
 | x264 | stable b35605ac | H.264 인코딩 (과제가 지정). `build_3rdparty` 스크립트로 빌드 | 사용 중 |
 | FFmpeg | 8.0.1 | 파일과 네트워크 영상의 디먹싱, 디코딩. `build_3rdparty` 스크립트로 빌드 | 사용 중 |
 | OpenCV | 4.14.0 | 웹캠 (과제가 지정). `core`, `imgproc`, `videoio` 만. 코덱과 화면 기능은 뺌. `build_3rdparty` 스크립트로 빌드 | 사용 중 |
+| OpenSSL | 3.5.9 | TLS. Windows 에서는 `build_3rdparty_window.bat` 이 압축 파일에서 빌드 (Windows 용 Perl 필요). Linux 에서는 시스템의 것 (`libssl-dev`) | 사용 중 |
 | cpp-httplib | 0.67.0 | HTTP 클라이언트와 서버 (헤더만) | 사용 중 |
 | Eclipse Paho MQTT C | 1.3.16 | MQTT 클라이언트. 압축 파일을 빌드 폴더에 풀어 프로젝트와 함께 빌드 | 사용 중 |
 
@@ -707,7 +714,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 
 ## 11. Test Strategy
 
-단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 173 개 시험, 8,920 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-29). 실제 브로커가 필요한 시험 2 개는 환경 변수 `MQTT_TEST_BROKER` 가 없으면 건너뛴다.
+단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 180 개 시험, 9,118 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-29). 실제 브로커가 필요한 시험 2 개는 환경 변수 `MQTT_TEST_BROKER` 가 없으면 건너뛴다.
 
 | 대상 | 확인하는 것 |
 | --- | --- |
@@ -726,6 +733,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `CollectorController` (통합) | 시작 전의 정지 상태 보고, 정지 뒤 새 세션 폴더로 재시작, 채널 수 변경과 범위 밖의 거절, 스스로 끝난 파이프라인의 감지, 열 수 없는 소스 |
 | `TickTrigger` | 기다리던 스레드 넷이 같은 눈금에 풀림, 눈금보다 먼저 풀리지 않음, 공통 눈금의 9 할 이상이 2 ms 안, 늦게 온 스레드는 지나간 눈금이 아니라 다음 눈금을 받음, 정지가 기다리던 스레드를 깨움 |
 | `StatusServer` 의 부하 (통합) | 명령이 브로커를 기다리는 동안의 상태 수신, 스레드가 모두 바쁠 때 기다렸다 처리됨, 스레드와 대기 자리가 모두 찼을 때 즉시 끊김, 쉬는 keep-alive 클라이언트가 스레드를 쥐는 시간. 값을 정한 실험은 `[experiment]` 태그로 따로 돌린다 |
+| TLS (통합) | 시험 안에서 만든 CA 와 인증서로: HTTPS 로 보낸 상태가 저장됨, 다른 CA 의 인증서를 가진 서버에는 보내지 않음, 다른 호스트 이름의 인증서를 가진 서버에는 보내지 않음, 평문과 TLS 를 섞으면 실패, 읽을 수 없는 인증서나 맞지 않는 키로는 서버가 시작하지 않음 |
 | `CapturePipeline` 의 정지 | 인코더가 밀린 상태에서 정지: 한도가 없으면 밀린 것을 전부 저장, 한도가 지나면 남은 것을 버리고 수를 기록하며 한도 근처에서 끝남 |
 | `SensorFileWriter` | 머리 행과 행의 형식, 소수 둘째 자리, 간격마다 새 파일, 세션 동안 이어지는 번호, 세션 시작 전의 표본, 쓸 수 없는 폴더 |
 | `SensorCollector` | 주기마다 한 번 읽기, 최신 표본 보관, 모든 표본의 기록, 세션 폴더가 생기기 전의 표본, 소스가 끝난 뒤의 마지막 표본, 잘못된 설정과 열 수 없는 소스 |
@@ -802,7 +810,8 @@ collection-system/
 | 로그 파일 | 구현됨. 크기로 돌려 쓰는 파일 3 개 (8 절) |
 | 통합 시험 스크립트, README, 클래스와 시퀀스 다이어그램 | 구현됨 |
 | 수집기의 Linux 빌드 | 확인하지 않음. 서드파티와 Docker 의 Linux 스크립트는 있고, 서버는 Linux 컨테이너에서 빌드됨 |
-| TLS | 미구현. HTTP 와 MQTT 는 평문이고 계정이 없다. `3rdparty/openssl` 의 압축 파일은 빌드하지 않는다 |
+| TLS (HTTPS, MQTT over TLS) | 구현됨. 서버 쪽 인증. HTTPS 는 단위 시험과 실제 실행, MQTT 는 실제 실행으로 확인 |
+| clang-tidy | 제품 코드의 지적은 고침. 시험 코드의 지적 (이름 없는 숫자, 확인 뒤의 optional 접근) 은 남김 (사용자 결정 2026-11-30) |
 | `src/core` 의 `UvLoop`, `MessageBus`, `StateSlot` | 시험은 있으나 실행 파일이 쓰지 않는다 (3.3 절) |
 
 ## Appendix D. 원칙 예외
@@ -825,4 +834,4 @@ collection-system/
 | 8 | 브로커의 발행 확인을 기다리는 시간. HTTP 응답 제한과 같은 3 초로 두었다 | 그대로 |
 | 9 | 서버의 `--control-topic` 인자. 수집기의 토픽을 설정으로 바꿀 수 있게 하면서 서버에도 넣었다 | 그대로 |
 | 10 | MQTT 재시도. 실패한 수신처에만 10 초 뒤 한 번. HTTP 의 재시도 결정을 MQTT 에도 적용했다 | 그대로 |
-| 4 | 브로커와 서버의 계정 사용 여부 | 계정 없음 |
+| 4 | 브로커와 서버의 계정 | 쓰지 않음 (사용자 확인 2026-11-29). 상호 인증도 쓰지 않는다 |
