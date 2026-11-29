@@ -1,4 +1,5 @@
-cmake_minimum_required(VERSION 3.16)
+# 3.18: file(ARCHIVE_EXTRACT), for the MQTT client that is committed as an archive
+cmake_minimum_required(VERSION 3.18)
 project(collection_system VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -35,6 +36,8 @@ set(CATCH2_DIR ${CMAKE_SOURCE_DIR}/3rdparty/Catch2/Catch2-3.11.0)
 set(SPDLOG_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/3rdparty/spdlog/include)
 set(NLOHMANN_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/3rdparty/nlohmann/include)
 set(HTTPLIB_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/3rdparty/cpp-httplib)
+set(PAHO_NAME paho.mqtt.c-1.3.16)
+set(PAHO_ARCHIVE ${CMAKE_SOURCE_DIR}/3rdparty/paho.mqtt.c/${PAHO_NAME}.tar.gz)
 
 # OFF builds the status server alone, which needs none of the video libraries (docker/server.Dockerfile)
 option(BUILD_COLLECTOR "build the collector and the tests" ON)
@@ -42,6 +45,7 @@ option(BUILD_COLLECTOR "build the collector and the tests" ON)
 find_package(Threads REQUIRED)
 
 foreach(required
+    ${PAHO_ARCHIVE}
     ${HTTPLIB_INCLUDE_DIR}/httplib.h
     ${SPDLOG_INCLUDE_DIR}/spdlog/spdlog.h
     ${NLOHMANN_INCLUDE_DIR}/nlohmann/json.hpp)
@@ -50,11 +54,34 @@ foreach(required
   endif()
 endforeach()
 
+# the MQTT client has a CMake build: it is unpacked into the build directory and built with the
+# project. only the library sources are taken; the archive also holds tests with symbolic links
+set(PAHO_UNPACK_DIR ${CMAKE_BINARY_DIR}/3rdparty/paho-src)
+set(PAHO_SOURCE_DIR ${PAHO_UNPACK_DIR}/${PAHO_NAME})
+if(NOT EXISTS ${PAHO_SOURCE_DIR}/src/MQTTAsync.h)
+  file(ARCHIVE_EXTRACT INPUT ${PAHO_ARCHIVE} DESTINATION ${PAHO_UNPACK_DIR}
+    PATTERNS
+      ${PAHO_NAME}/CMakeLists.txt
+      ${PAHO_NAME}/version.*
+      ${PAHO_NAME}/cmake/*
+      ${PAHO_NAME}/src/*
+  )
+endif()
+set(PAHO_BUILD_STATIC ON CACHE BOOL "" FORCE)
+set(PAHO_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(PAHO_WITH_SSL OFF CACHE BOOL "" FORCE)
+set(PAHO_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+set(PAHO_ENABLE_CPACK OFF CACHE BOOL "" FORCE)
+set(PAHO_HIGH_PERFORMANCE ON CACHE BOOL "" FORCE)
+add_subdirectory(${PAHO_SOURCE_DIR} ${CMAKE_BINARY_DIR}/3rdparty/paho EXCLUDE_FROM_ALL)
+
 # ---- shared by the collector and the status server -----------------------------
 add_library(collector_common STATIC
   # util
   src/util/log/Logger.cpp
   src/util/time/TimeText.cpp
+  # network
+  src/network/ServerUrl.cpp
   # protocol
   src/protocol/ControlCommand.cpp
   src/protocol/StatusJson.cpp
@@ -64,9 +91,12 @@ target_include_directories(collector_common SYSTEM PUBLIC
   ${SPDLOG_INCLUDE_DIR}
   ${NLOHMANN_INCLUDE_DIR}
   ${HTTPLIB_INCLUDE_DIR}
+  ${PAHO_SOURCE_DIR}/src
 )
 target_link_libraries(collector_common PUBLIC
   Threads::Threads
+  # LINK_ONLY: take the library and its system libraries, but keep its headers SYSTEM (above)
+  $<LINK_ONLY:paho-mqtt3a-static>
   # sockets, for the HTTP library
   $<$<PLATFORM_ID:Windows>:ws2_32>
 )
@@ -139,7 +169,6 @@ add_library(collector_core STATIC
   src/component/StatusBuilder.cpp
   # network
   src/network/HttpStatusSender.cpp
-  src/network/ServerUrl.cpp
   src/network/StatusReporter.cpp
   # core
   src/core/UvLoop.cpp
