@@ -99,6 +99,40 @@ build\collector_tests.exe "[experiment]"
 
 표 2.3 의 값이다. 과제 조건에서 평균 2.44 코어 (8 코어 중), 최대 메모리 1,873 MB 다. 큐에서 버린 프레임과 패킷은 없었다.
 
+### 3.1 preset 별 비교 (`preset_comparison.csv`)
+
+같은 과제 조건에서 x264 의 preset 만 바꿔 120 초씩 쟀다. 서버와 브로커 없이, 대기 한도 8 ms.
+
+| preset | 묶음 | 탈락 | 최악 차이 | 평균 CPU | 최대 메모리 | 큐 버림 | 패킷 큐 최대 (상한 64) | 채널당 비트레이트 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `ultrafast` | 3,597 | 0 | 0.518 ms | 1.43 코어 | 955 MB | 0 | 13 | 13.6 Mbit/s |
+| `superfast` | 3,596 | 0 | 0.210 ms | 1.97 코어 | 1,687 MB | 0 | 19 | 8.9 Mbit/s |
+| `veryfast` (기본값) | 3,595 | 0 | 0.160 ms | 2.36 코어 | 1,873 MB | 0 | 26 | 4.6 Mbit/s |
+| `faster` | 3,594 | 0 | 0.106 ms | 3.28 코어 | 2,140 MB | 0 | 36 | 5.0 Mbit/s |
+| `medium` | 3,595 | 0 | 0.194 ms | 4.04 코어 | 2,782 MB | 0 | 56 | 5.1 Mbit/s |
+
+- 다섯 preset 모두 탈락과 큐 버림이 없었다. 동기는 인코더의 부하와 무관하게 유지된다.
+- `veryfast` 가 파일이 가장 작고 CPU 는 중간이다. `faster` 와 `medium` 은 CPU 와 메모리를 더 쓰고도 파일이 줄지 않았다. 기본값을 `veryfast` 로 둔다.
+- `medium` 에서 패킷 큐가 상한 64 중 56 까지 찼다. 더 느린 preset 을 쓰려면 `queue.packets` 를 올려야 한다. 프레임 큐는 어느 preset 에서도 묶음 하나 (4) 를 넘지 않았다.
+- 시험 영상은 합성 패턴 (`testsrc2`) 이다. 실제 카메라 영상에서는 비트레이트의 크기와 순서가 다를 수 있다. CPU 와 메모리의 순서는 preset 의 성격이라 같을 것으로 보지만 재지 않았다.
+
 ## 4. README 를 그대로 따라 한 기록
 
-저장소를 새 폴더에 받아 README 2 절과 3 절의 명령을 적힌 순서대로 실행했다 (2026-11-30). 서드파티 빌드 279 초, 프로젝트 빌드와 단위 시험 82 초, 이미지 빌드, 통합 시험 (검사 17 개), 시험 영상 생성, 브로커와 서버 기동, 수집기 200 초 실행, 상태 조회, `stop`, `set_channels` 3, `start`, 종료까지 모두 통과했다. 그 실행에서 묶음 3,970 개가 전부 통과했고 최악 차이는 0.798 ms 였다. 출력은 `readme_walkthrough.txt` 다.
+저장소를 새 폴더에 받아 README 의 명령을 적힌 순서대로 실행했다 (2026-11-30). 두 번 했다.
+
+첫 번째에서는 이미지 빌드 (`build_docker_window.bat`) 가 실패했다. 서버 코드의 반복문 하나가 GCC 의 경고 (`-Werror=range-loop-construct`) 에 걸렸는데, Windows 의 컴파일러는 그 경고를 내지 않아 그때까지 드러나지 않았다. 그 뒤의 실행 단계가 통과한 것은 이전에 만든 이미지가 PC 에 남아 있었기 때문이다. 고친 뒤 다시 했다.
+
+두 번째 (커밋 `bd22d0e`) 의 결과다.
+
+| README 절 | 명령 | 결과 |
+| --- | --- | --- |
+| 2 | `build_3rdparty_window.bat` | 통과. 615 초. x264, FFmpeg, OpenCV, OpenSSL |
+| 2 | `build_project_window.bat` | 통과. 69 초. 단위 시험 통과 |
+| 2 | `build_docker_window.bat` | 통과. 17 초 (base 이미지는 캐시) |
+| 3.1 | `bash tools/run_integration_test.sh` | 통과. 검사 17 개 |
+| 3.2, 3.4 | compose 기동, 수집기 45 초, `GET /status` | 통과. 상태 4 건 전달, 실패 0 |
+| 3.5 | `bash tools/make_test_certs.sh`, TLS compose 기동, 수집기 50 초 | 통과. HTTPS 조회 200, CA 없이는 거절, HTTPS 로 보낸 `stop` 이 TLS MQTT 를 거쳐 수집기를 멈춤 |
+
+출력은 `readme_walkthrough.txt` 다. 첫 번째 때 과제 조건으로 200 초를 돌린 실행에서는 묶음 3,970 개가 전부 통과했고 최악 차이는 0.798 ms 였다.
+
+따라 하면서 알게 된 것이 둘 있다. `.bat` 은 일반 명령 창이나 PowerShell 에서 실행해야 한다. Git Bash 안에서 띄우면 그 환경 변수가 MSYS2 로 넘어가 압축 풀기가 실패한다. Windows 에 들어 있는 curl 은 시험용 CA 에 폐기 목록을 물으므로 `--ssl-no-revoke` 가 필요하다. 둘 다 README 에 적었다.
