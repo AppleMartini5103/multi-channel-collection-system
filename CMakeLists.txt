@@ -125,6 +125,10 @@ add_library(collector_core STATIC
   src/config/AppConfig.cpp
   # component
   src/component/StatusBuilder.cpp
+  # network
+  src/network/HttpStatusSender.cpp
+  src/network/ServerUrl.cpp
+  src/network/StatusReporter.cpp
   # core
   src/core/UvLoop.cpp
   # pipeline
@@ -179,10 +183,12 @@ add_executable(collector_tests
   tests/FrameSetAssemblerTest.cpp
   tests/IndexFileTest.cpp
   tests/SegmentWriterTest.cpp
+  tests/ServerUrlTest.cpp
   tests/SimulatedSensorSourceTest.cpp
   tests/StageQueueTest.cpp
   tests/StatusBuilderTest.cpp
   tests/StatusJsonTest.cpp
+  tests/StatusReporterTest.cpp
   tests/SyncVerifierTest.cpp
   tests/UvLoopTest.cpp
   tests/X264EncoderTest.cpp
