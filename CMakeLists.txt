@@ -192,6 +192,7 @@ add_library(collector_core STATIC
   # storage
   src/storage/IndexFile.cpp
   src/storage/SegmentWriter.cpp
+  src/storage/SensorFileWriter.cpp
 )
 target_include_directories(collector_core SYSTEM PUBLIC
   ${LIBUV_DIR}/include
@@ -232,6 +233,7 @@ add_executable(collector_tests
   tests/IndexFileTest.cpp
   tests/MqttClientTest.cpp
   tests/SegmentWriterTest.cpp
+  tests/SensorFileWriterTest.cpp
   tests/ServerUrlTest.cpp
   tests/SimulatedSensorSourceTest.cpp
   tests/StageQueueTest.cpp
