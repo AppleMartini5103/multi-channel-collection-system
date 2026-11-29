@@ -1,0 +1,85 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+#include <memory>
+#include <optional>
+#include <vector>
+
+#include "source/IVideoSource.h"
+
+struct camera_request {
+    int deviceIndex = 0;
+    int width = 0;   // asked of the device; it may deliver another size
+    int height = 0;  // asked of the device; it may deliver another size
+    int fps = 0;     // asked of the device; it may deliver another rate
+};
+
+/**
+ * @brief the camera behind WebcamVideoSource
+ *
+ * keeps the device library out of the source, so the source can be tested without a camera.
+ * read() blocks until the device has the next picture
+ */
+class ICameraDevice {
+public:
+    virtual ~ICameraDevice() = default;
+
+    /**
+     * @return false when the device cannot be opened
+     */
+    virtual bool open(const camera_request& request) = 0;
+
+    /**
+     * @return the size and rate the device reports after open()
+     */
+    virtual video_source_info get_info() const = 0;
+
+    /**
+     * @param picture filled with one picture in I420 on success
+     * @return false when the device delivered nothing
+     */
+    virtual bool read(decoded_picture& picture) = 0;
+
+    virtual void close() = 0;
+};
+
+/**
+ * @brief a camera through OpenCV VideoCapture (assignment 3.1)
+ */
+std::unique_ptr<ICameraDevice> makeOpenCvCameraDevice();
+
+/**
+ * @brief packed BGR, 3 bytes per pixel and no padding, to planar I420 through OpenCV
+ * @return nothing when the size is not positive and even or the data is too short
+ */
+std::shared_ptr<const std::vector<uint8_t>> convertBgrToI420(const uint8_t* bgr, size_t byteCount, int width,
+                                                             int height);
+
+/**
+ * @brief pictures from a camera of this computer (assignment overview: "notebook camera")
+ *
+ * what the device reports is not trusted (P3): the size has to be even and within the limit,
+ * and every picture has to have the size the device announced. a picture that does not is a
+ * failure of the source, which ends the run like any other source failure
+ */
+class WebcamVideoSource final : public IVideoSource {
+public:
+    WebcamVideoSource(const camera_request& request, std::unique_ptr<ICameraDevice> device);
+    ~WebcamVideoSource() override;
+
+    WebcamVideoSource(const WebcamVideoSource&) = delete;
+    WebcamVideoSource& operator=(const WebcamVideoSource&) = delete;
+
+    const char* get_name() const override;
+    bool open() override;
+    std::optional<video_source_info> get_info() const override;
+    video_read_result read() override;
+    void close() override;
+
+private:
+    camera_request _request;
+    std::unique_ptr<ICameraDevice> _device;
+    std::optional<video_source_info> _info;
+};

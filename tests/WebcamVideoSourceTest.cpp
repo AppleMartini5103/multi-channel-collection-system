@@ -1,0 +1,206 @@
+#include <cstddef>
+#include <cstdint>
+
+#include <memory>
+#include <vector>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "source/WebcamVideoSource.h"
+
+namespace {
+
+constexpr int TEST_WIDTH = 64;
+constexpr int TEST_HEIGHT = 48;
+
+// what the test wants the fake camera to do, and what the source did to it
+struct fake_camera_state {
+    bool openable = true;
+    int width = TEST_WIDTH;
+    int height = TEST_HEIGHT;
+    int deliveredWidth = TEST_WIDTH;  // the size of the pictures; differs from width to fake a broken device
+    int deliveredHeight = TEST_HEIGHT;
+    uint64_t pictureLimit = 0;  // 0: endless
+    uint64_t readTotal = 0;
+    int openTotal = 0;
+    int closeTotal = 0;
+    camera_request lastRequest;
+};
+
+class FakeCameraDevice : public ICameraDevice {
+public:
+    explicit FakeCameraDevice(std::shared_ptr<fake_camera_state> state)
+        : _state(std::move(state)) {
+    }
+
+    bool open(const camera_request& request) override {
+        _state->openTotal += 1;
+        _state->lastRequest = request;
+        return _state->openable;
+    }
+
+    video_source_info get_info() const override {
+        video_source_info info;
+        info.width = _state->width;
+        info.height = _state->height;
+        info.nominalFps = 30.0;
+        return info;
+    }
+
+    bool read(decoded_picture& picture) override {
+        if (_state->pictureLimit != 0 && _state->readTotal >= _state->pictureLimit) {
+            return false;
+        }
+        _state->readTotal += 1;
+        const size_t byteCount =
+            static_cast<size_t>(_state->deliveredWidth) * static_cast<size_t>(_state->deliveredHeight) * 3 / 2;
+        picture.width = _state->deliveredWidth;
+        picture.height = _state->deliveredHeight;
+        picture.pixels =
+            std::make_shared<const std::vector<uint8_t>>(byteCount, static_cast<uint8_t>(_state->readTotal));
+        return true;
+    }
+
+    void close() override {
+        _state->closeTotal += 1;
+    }
+
+private:
+    std::shared_ptr<fake_camera_state> _state;
+};
+
+camera_request makeRequest() {
+    camera_request request;
+    request.deviceIndex = 0;
+    request.width = 1920;
+    request.height = 1080;
+    request.fps = 30;
+    return request;
+}
+
+}  // namespace
+
+TEST_CASE("WebcamVideoSource delivers the pictures of the device in the size the device reports") {
+    const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
+    WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
+    REQUIRE_FALSE(source.get_info().has_value());
+    REQUIRE(source.read().status == video_read_status::failed);
+
+    REQUIRE(source.open());
+    // what was asked for went to the device; what the device reports is what the source announces
+    REQUIRE(state->lastRequest.width == 1920);
+    REQUIRE(state->lastRequest.fps == 30);
+    REQUIRE(source.get_info().has_value());
+    REQUIRE(source.get_info()->width == TEST_WIDTH);
+    REQUIRE(source.get_info()->height == TEST_HEIGHT);
+
+    const video_read_result first = source.read();
+    REQUIRE(first.status == video_read_status::ok);
+    REQUIRE(first.picture.width == TEST_WIDTH);
+    REQUIRE(first.picture.height == TEST_HEIGHT);
+    REQUIRE(first.picture.pixels->size() == static_cast<size_t>(TEST_WIDTH) * TEST_HEIGHT * 3 / 2);
+    REQUIRE(first.picture.pixels->front() == 1);
+    REQUIRE(source.read().picture.pixels->front() == 2);
+
+    source.close();
+    REQUIRE(state->closeTotal == 1);
+    REQUIRE_FALSE(source.get_info().has_value());
+    REQUIRE(source.read().status == video_read_status::failed);
+}
+
+TEST_CASE("WebcamVideoSource fails to open a device that is not there or not allowed") {
+    const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
+    state->openable = false;
+    WebcamVideoSource missing(makeRequest(), std::make_unique<FakeCameraDevice>(state));
+    REQUIRE_FALSE(missing.open());
+    REQUIRE_FALSE(missing.get_info().has_value());
+
+    WebcamVideoSource withoutDevice(makeRequest(), nullptr);
+    REQUIRE_FALSE(withoutDevice.open());
+
+    // an index outside the accepted range never reaches the device
+    const std::shared_ptr<fake_camera_state> untouched = std::make_shared<fake_camera_state>();
+    camera_request negative = makeRequest();
+    negative.deviceIndex = -1;
+    WebcamVideoSource withNegativeIndex(negative, std::make_unique<FakeCameraDevice>(untouched));
+    REQUIRE_FALSE(withNegativeIndex.open());
+    camera_request huge = makeRequest();
+    huge.deviceIndex = 64;
+    WebcamVideoSource withHugeIndex(huge, std::make_unique<FakeCameraDevice>(untouched));
+    REQUIRE_FALSE(withHugeIndex.open());
+    REQUIRE(untouched->openTotal == 0);
+}
+
+TEST_CASE("WebcamVideoSource refuses a device that reports a size it cannot use") {
+    const std::shared_ptr<fake_camera_state> odd = std::make_shared<fake_camera_state>();
+    odd->width = 641;
+    WebcamVideoSource withOddWidth(makeRequest(), std::make_unique<FakeCameraDevice>(odd));
+    REQUIRE_FALSE(withOddWidth.open());
+    // the device was opened to ask it, and closed again
+    REQUIRE(odd->closeTotal == 1);
+
+    const std::shared_ptr<fake_camera_state> zero = std::make_shared<fake_camera_state>();
+    zero->height = 0;
+    WebcamVideoSource withZeroHeight(makeRequest(), std::make_unique<FakeCameraDevice>(zero));
+    REQUIRE_FALSE(withZeroHeight.open());
+
+    const std::shared_ptr<fake_camera_state> huge = std::make_shared<fake_camera_state>();
+    huge->width = 100000;
+    WebcamVideoSource withHugeWidth(makeRequest(), std::make_unique<FakeCameraDevice>(huge));
+    REQUIRE_FALSE(withHugeWidth.open());
+}
+
+TEST_CASE("WebcamVideoSource fails a read when the device stops or changes the picture size") {
+    const std::shared_ptr<fake_camera_state> stops = std::make_shared<fake_camera_state>();
+    stops->pictureLimit = 2;
+    WebcamVideoSource stopping(makeRequest(), std::make_unique<FakeCameraDevice>(stops));
+    REQUIRE(stopping.open());
+    REQUIRE(stopping.read().status == video_read_status::ok);
+    REQUIRE(stopping.read().status == video_read_status::ok);
+    REQUIRE(stopping.read().status == video_read_status::failed);
+
+    const std::shared_ptr<fake_camera_state> changes = std::make_shared<fake_camera_state>();
+    WebcamVideoSource changing(makeRequest(), std::make_unique<FakeCameraDevice>(changes));
+    REQUIRE(changing.open());
+    REQUIRE(changing.read().status == video_read_status::ok);
+    changes->deliveredWidth = 32;
+    changes->deliveredHeight = 24;
+    // the encoder was opened for 64x48: a 32x24 picture must not reach it
+    REQUIRE(changing.read().status == video_read_status::failed);
+}
+
+TEST_CASE("WebcamVideoSource converts BGR to I420 through OpenCV") {
+    constexpr int WIDTH = 4;
+    constexpr int HEIGHT = 2;
+    // pure white: Y is at the top of the video range, both chroma planes are neutral
+    const std::vector<uint8_t> white(static_cast<size_t>(WIDTH) * HEIGHT * 3, 255);
+    const std::shared_ptr<const std::vector<uint8_t>> converted =
+        convertBgrToI420(white.data(), white.size(), WIDTH, HEIGHT);
+    REQUIRE(converted != nullptr);
+    REQUIRE(converted->size() == static_cast<size_t>(WIDTH) * HEIGHT * 3 / 2);
+    REQUIRE((*converted)[0] == 235);
+    REQUIRE((*converted)[7] == 235);
+    REQUIRE((*converted)[8] == 128);   // U
+    REQUIRE((*converted)[10] == 128);  // V
+
+    // pure black: Y at the bottom of the video range
+    const std::vector<uint8_t> black(static_cast<size_t>(WIDTH) * HEIGHT * 3, 0);
+    const std::shared_ptr<const std::vector<uint8_t>> dark =
+        convertBgrToI420(black.data(), black.size(), WIDTH, HEIGHT);
+    REQUIRE(dark != nullptr);
+    REQUIRE((*dark)[0] == 16);
+
+    // sizes and buffers that cannot be converted
+    REQUIRE(convertBgrToI420(white.data(), white.size(), 3, 2) == nullptr);
+    REQUIRE(convertBgrToI420(white.data(), white.size(), 4, 0) == nullptr);
+    REQUIRE(convertBgrToI420(white.data(), white.size() - 1, WIDTH, HEIGHT) == nullptr);
+    REQUIRE(convertBgrToI420(nullptr, white.size(), WIDTH, HEIGHT) == nullptr);
+}
+
+TEST_CASE("WebcamVideoSource reports a camera that does not exist through the real device") {
+    camera_request request = makeRequest();
+    request.deviceIndex = 63;  // no computer this runs on has 64 cameras
+    WebcamVideoSource source(request, makeOpenCvCameraDevice());
+    REQUIRE_FALSE(source.open());
+    REQUIRE(source.read().status == video_read_status::failed);
+}
