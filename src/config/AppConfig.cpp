@@ -147,6 +147,9 @@ config_load_result parseAppConfig(const std::string& text) {
             if (channel.path.empty()) {
                 return refuse("capture.channels[].path must not be empty");
             }
+            if (channel.type == channel_source_type::network && !isValidStreamUrl(channel.path)) {
+                return refuse("capture.channels[].path of a network stream must be rtsp://... or http://...");
+            }
             if (channel.type == channel_source_type::webcam && !parseWebcamIndex(channel.path).has_value()) {
                 return refuse("capture.channels[].path of a webcam must be a device index between 0 and 63");
             }

@@ -9,6 +9,7 @@
 #include "model/CollectorStatus.h"
 #include "source/CsvSensorSource.h"
 #include "source/FileVideoSource.h"
+#include "source/NetworkStreamVideoSource.h"
 #include "source/SimulatedSensorSource.h"
 #include "source/WebcamVideoSource.h"
 #include "util/log/Logger.h"
@@ -39,9 +40,12 @@ std::vector<std::unique_ptr<IVideoSource>> makeSources(const app_config& config,
             sources.push_back(std::make_unique<WebcamVideoSource>(request, makeOpenCvCameraDevice()));
             continue;
         }
-        if (channel.type != channel_source_type::file) {
-            error = "the network video source is not implemented in this build";
-            return {};
+        if (channel.type == channel_source_type::network) {
+            network_stream_config streamConfig;
+            streamConfig.url = channel.path;
+            streamConfig.decoderThreads = config.decoderThreads;
+            sources.push_back(std::make_unique<NetworkStreamVideoSource>(streamConfig));
+            continue;
         }
         file_video_config fileConfig;
         fileConfig.path = channel.path;
