@@ -522,7 +522,7 @@ void CapturePipeline::runEncode() {
             pushPackets(channel);
         }
     }
-    for (std::unique_ptr<IEncoder>& encoder : encoders) {
+    for (const std::unique_ptr<IEncoder>& encoder : encoders) {
         encoder->close();
     }
 
@@ -619,7 +619,7 @@ void CapturePipeline::runStore() {
         }
     }
 
-    for (std::unique_ptr<SegmentWriter>& writer : writers) {
+    for (const std::unique_ptr<SegmentWriter>& writer : writers) {
         writer->close(closed);
     }
     recordClosed();

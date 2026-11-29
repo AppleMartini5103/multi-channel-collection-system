@@ -120,7 +120,11 @@ CollectorController::CollectorController(const app_config& config)
 }
 
 CollectorController::~CollectorController() {
-    stop();
+    try {
+        stop();
+    } catch (...) {
+        reportDestructorFailure("CollectorController");
+    }
 }
 
 bool CollectorController::start() {

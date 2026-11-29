@@ -76,7 +76,13 @@ CsvSensorSource::CsvSensorSource(csv_sensor_config config)
 }
 
 CsvSensorSource::~CsvSensorSource() {
-    close();
+    try {
+        if (_file.is_open()) {
+            _file.close();
+        }
+    } catch (...) {
+        reportDestructorFailure("CsvSensorSource");
+    }
 }
 
 const char* CsvSensorSource::get_name() const {

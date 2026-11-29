@@ -23,7 +23,7 @@ enum class log_tag {
     encode,
     store,
     sensor,
-    http,
+    status,
     mqtt,
     server,
     test
@@ -95,3 +95,11 @@ void logWrite(log_level level, log_tag tag, log_category category, const char* f
 #define LOG_INFO(tag, category, ...) logWrite(log_level::info, log_tag::tag, log_category::category, __VA_ARGS__)
 #define LOG_WARN(tag, category, ...) logWrite(log_level::warn, log_tag::tag, log_category::category, __VA_ARGS__)
 #define LOG_ERROR(tag, category, ...) logWrite(log_level::error, log_tag::tag, log_category::category, __VA_ARGS__)
+
+/**
+ * @brief says on stderr that releasing a resource failed in a destructor
+ *
+ * a destructor must not let an exception out, and the logger itself may throw while it formats.
+ * this writes a fixed text with the C library and cannot fail the caller
+ */
+void reportDestructorFailure(const char* owner) noexcept;

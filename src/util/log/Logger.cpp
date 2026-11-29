@@ -1,6 +1,7 @@
 #include "util/log/Logger.h"
 
 #include <cstddef>
+#include <cstdio>
 
 #include <exception>
 #include <memory>
@@ -68,8 +69,8 @@ const char* toTagName(log_tag tag) {
             return "store";
         case log_tag::sensor:
             return "sensor";
-        case log_tag::http:
-            return "http";
+        case log_tag::status:
+            return "status";
         case log_tag::mqtt:
             return "mqtt";
         case log_tag::server:
@@ -180,4 +181,10 @@ bool Logger::isEnabled(log_level level) {
 
 void Logger::write(log_level level, log_tag tag, log_category category, const std::string& message) {
     acquireLogger()->log(toSpdlogLevel(level), "[{:<7}][{:<4}] {}", toTagName(tag), toCategoryName(category), message);
+}
+
+void reportDestructorFailure(const char* owner) noexcept {
+    std::fputs("[E] release failed in the destructor of ", stderr);
+    std::fputs(owner != nullptr ? owner : "unknown", stderr);
+    std::fputs("\n", stderr);
 }

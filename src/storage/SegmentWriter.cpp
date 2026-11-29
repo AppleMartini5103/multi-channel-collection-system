@@ -29,8 +29,12 @@ SegmentWriter::SegmentWriter(const segment_writer_config& config)
 }
 
 SegmentWriter::~SegmentWriter() {
-    if (_isOpen) {
-        _file.close();
+    try {
+        if (_isOpen) {
+            _file.close();
+        }
+    } catch (...) {
+        reportDestructorFailure("SegmentWriter");
     }
 }
 
