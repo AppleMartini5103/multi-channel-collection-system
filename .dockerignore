@@ -1,0 +1,9 @@
+.git
+build
+build-*
+output
+3rdparty/_install
+3rdparty/**/*.tar.gz
+3rdparty/**/*.tar.bz2
+3rdparty/**/*.tar.xz
+3rdparty/**/*.zip
