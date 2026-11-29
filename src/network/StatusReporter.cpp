@@ -30,12 +30,12 @@ bool StatusReporter::initialize() {
             return sender == nullptr;
         });
     if (!_provider || _senders.empty() || senderMissing) {
-        LOG_ERROR(http, cfg, "status reporter refused reason=no_provider_or_sender");
+        LOG_ERROR(status, cfg, "status reporter refused reason=no_provider_or_sender");
         return false;
     }
     // the retry has to be over before the next period begins
     if (_config.period.count() <= 0 || _config.retryDelay.count() <= 0 || _config.retryDelay >= _config.period) {
-        LOG_ERROR(http, cfg, "status reporter refused reason=bad_period period_ms={} retry_delay_ms={}",
+        LOG_ERROR(status, cfg, "status reporter refused reason=bad_period period_ms={} retry_delay_ms={}",
                   _config.period.count(), _config.retryDelay.count());
         return false;
     }
@@ -54,7 +54,7 @@ bool StatusReporter::start() {
     _thread = std::thread([this]() {
         run();
     });
-    LOG_INFO(http, life, "status reporter started senders={} period_ms={} retry_delay_ms={}", _senders.size(),
+    LOG_INFO(status, life, "status reporter started senders={} period_ms={} retry_delay_ms={}", _senders.size(),
              _config.period.count(), _config.retryDelay.count());
     return true;
 }
@@ -70,7 +70,7 @@ void StatusReporter::stop() {
     _wake.notify_all();
     _thread.join();
     const status_reporter_counters counters = get_counters();
-    LOG_INFO(http, life, "status reporter stopped sent_total={} failed_total={} retry_total={}", counters.sentTotal,
+    LOG_INFO(status, life, "status reporter stopped sent_total={} failed_total={} retry_total={}", counters.sentTotal,
              counters.failedTotal, counters.retryTotal);
 }
 
@@ -123,7 +123,7 @@ std::vector<size_t> StatusReporter::sendTo(const std::vector<size_t>& targets) {
         // no status could be built: nothing goes out in this round
         const std::lock_guard<std::mutex> lock(_mutex);
         _counters.failedTotal += targets.size();
-        LOG_WARN(http, tx, "status not built reason={} failed_total={}", error.what(), _counters.failedTotal);
+        LOG_WARN(status, tx, "status not built reason={} failed_total={}", error.what(), _counters.failedTotal);
         return targets;
     }
 
@@ -150,10 +150,10 @@ std::vector<size_t> StatusReporter::sendTo(const std::vector<size_t>& targets) {
         }
         if (!result.ok) {
             failed.push_back(index);
-            LOG_WARN(http, tx, "status not delivered sender={} reason={} failed_total={}", sender.get_name(),
+            LOG_WARN(status, tx, "status not delivered sender={} reason={} failed_total={}", sender.get_name(),
                      result.error, failedTotal);
         } else if (!_lastSendOk[index]) {
-            LOG_INFO(http, tx, "status delivered again sender={}", sender.get_name());
+            LOG_INFO(status, tx, "status delivered again sender={}", sender.get_name());
         }
         _lastSendOk[index] = result.ok;
     }

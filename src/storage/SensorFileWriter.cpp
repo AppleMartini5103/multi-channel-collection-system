@@ -23,8 +23,12 @@ SensorFileWriter::SensorFileWriter(const sensor_file_config& config)
 }
 
 SensorFileWriter::~SensorFileWriter() {
-    if (_isOpen) {
-        _file.close();
+    try {
+        if (_isOpen) {
+            _file.close();
+        }
+    } catch (...) {
+        reportDestructorFailure("SensorFileWriter");
     }
 }
 
