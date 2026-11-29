@@ -1,6 +1,6 @@
 # 다채널 비디오·센서 데이터 수집 시스템 설계 문서
 
-> 상태: 작성 중 (2026-11-28). 구현이 끝난 부분과 예정인 부분을 절마다 구분해 적는다.
+> 상태: 구현을 마친 시점의 문서 (2026-11-30). 확인하지 못한 것은 Appendix B, 구현 여부는 Appendix C 에 적는다.
 > 이 문서 끝의 "미결 항목" 은 사용자 확인을 기다리는 결정이다.
 
 ## 1. Introduction
@@ -16,11 +16,11 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | 디렉터리 | 내용 |
 | --- | --- |
 | `src/` | 수집 시스템 (이 문서의 주제) |
-| `server/` | 상태 집계와 제어 명령을 맡는 REST 서버 (예정) |
+| `src/server/` | 상태 집계와 제어 명령을 맡는 REST 서버 |
 | `tests/` | 단위 시험 |
-| `tools/` | 통합 시험 스크립트 `run_integration_test.sh` 와 시험용 영상 생성 스크립트 `make_test_video.sh` |
+| `tools/` | 통합 시험 스크립트 `run_integration_test.sh`, 시험용 영상 생성 스크립트 `make_test_video.sh`, 시험용 인증서 생성 스크립트 `make_test_certs.sh` |
 | `3rdparty/` | 버전을 고정해 커밋한 외부 라이브러리 |
-| `docs/` | 설계 문서 |
+| `docs/` | 설계 문서, OpenAPI 스펙, 실험 기록 |
 
 ### 1.3 용어
 
@@ -41,7 +41,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | 빌드 | CMake 3.16 이상 + Ninja, `Release` |
 | 경고 정책 | MSVC `/W4 /WX /utf-8`, GCC 와 Clang `-Wall -Wextra -Wpedantic -Werror` |
 | 확인된 환경 | Windows 11 x64, Visual Studio 2022 Build Tools (MSVC 14.44) |
-| 확인 예정 환경 | Ubuntu 24.04 x64 |
+| 일부만 확인된 환경 | Ubuntu 24.04 x64 (Docker). 서버만 빌드했다. 수집기는 확인하지 않았다 (B.4) |
 
 ## 2. System Context
 
@@ -73,7 +73,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | 영상 파일 | 우리가 읽음 | 파일 경로 | MP4, AVI (과제 3.1) | 공통 fps |
 | 웹캠 | 우리가 읽음 | 장치 번호 | OpenCV VideoCapture (과제 3.1) | 공통 fps |
 | 네트워크 스트림 | 우리가 접속 | URL | RTSP, HLS (과제 3.1) | 공통 fps |
-| 센서 | 우리가 읽음 | 파일 경로 또는 없음 | CSV 또는 `std::mt19937` 난수 (과제 3.1) | 미결 |
+| 센서 | 우리가 읽음 | 파일 경로 또는 없음 | CSV 또는 `std::mt19937` 난수 (과제 3.1) | `sensor.period_ms`. 기본 100 ms |
 
 ## 3. Architecture
 
@@ -468,8 +468,8 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 
 | 큐 | 상한 | 넘칠 때 | 기록 |
 | --- | --- | --- | --- |
-| 프레임 큐 (캡처 -> 인코딩) | `queue.frame_sets` * 채널 수. 임시값 8 묶음 | 가장 오래된 프레임을 버림. 그 눈금의 묶음은 불완전으로 탈락 | 큐의 `droppedTotal`, 검증의 `rejectedTotal` |
-| 패킷 큐 (인코딩 -> 저장) | `queue.packets`. 임시값 64 | 가장 오래된 패킷을 버림 | 큐의 `droppedTotal` |
+| 프레임 큐 (캡처 -> 인코딩) | `queue.frame_sets` * 채널 수. 기본 8 묶음 | 가장 오래된 프레임을 버림. 그 눈금의 묶음은 불완전으로 탈락 | 큐의 `droppedTotal`, 검증의 `rejectedTotal` |
+| 패킷 큐 (인코딩 -> 저장) | `queue.packets`. 기본 64 | 가장 오래된 패킷을 버림 | 큐의 `droppedTotal` |
 | 기다리는 묶음 (인코딩 스레드 안) | 4 | 가장 오래된 묶음을 불완전으로 넘김 | 조립기의 `incompleteTotal` |
 | 상태 전송 | 큐 없음. 전송 중인 상태는 많아야 하나 | 전달하지 못한 상태는 새 상태로 대신함 | `StatusReporter` 의 `failedTotal` 과 로그 |
 | 상태 서버의 대기 연결 | 10. 작업 스레드 4 개, keep-alive 2 초. 실험으로 정한 값 (`docs/experiments`) | 넘는 연결은 즉시 닫음 | 수집기 쪽에서 전송 실패로 기록되고 10 초 뒤 재시도 |
@@ -523,8 +523,8 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 ## 5. Safety and Security Design
 
 - 기구를 움직이는 출력이 없으므로 안전 상태 기계는 해당 없음.
-- 제어 명령은 `video/control` 로만 받는다. 모르는 명령과 범위를 벗어난 값은 거절하고 이유를 기록한다 (예정).
-- 비밀 값(브로커 계정 등)은 커밋된 설정에 두지 않는다 (예정).
+- 제어 명령은 `video/control` 로만 받는다. 모르는 명령과 범위를 벗어난 값은 거절하고 이유를 기록한다.
+- 브로커와 서버에 계정을 쓰지 않으므로 설정 파일에 비밀 값이 없다 (사용자 확인 2026-11-29).
 - 서버와 브로커의 연결에는 TLS 를 쓸 수 있다 (사용자 결정 2026-11-28, 범위는 2026-11-30). 주소가 `https://` 또는 `ssl://` 이면 TLS, `http://` 또는 `tcp://` 이면 평문이다. 평문 경로를 먼저 완성하고 TLS 를 그 위에 얹었다.
 - 검증은 서버 쪽 인증이다. 수집기와 서버는 상대의 인증서를 CA 파일 (`tls.ca_file`, `--tls-ca`) 로 확인하고, 인증서의 이름을 주소의 호스트와 맞춰 본다. 어느 하나라도 틀리면 연결하지 않고 전송 실패로 기록한다. 수집기 쪽 인증서와 계정은 쓰지 않는다.
 - 인증서는 `tools/make_test_certs.sh` 가 만드는 시험용 자체 서명 CA 의 것이다. 개인 키는 저장소에 넣지 않는다 (`certs/` 는 `.gitignore`). 단위 시험은 인증서를 실행 중에 임시 폴더에 만들어 쓴다.
@@ -610,14 +610,14 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | `capture.decoder_threads` | 8 | 1~64 |
 | `capture.release_wait_ms` | 8 | 0~16. 눈금 시각에 준비되지 않은 채널을 기다리는 한도. 0 은 기다리지 않음 |
 | `capture.channels[]` | 없음. 필수 | 3~4 개 (과제 개요). `type` 은 `file`, `webcam`, `network`. `path` 필수. 웹캠의 `path` 는 장치 번호 0~63. 네트워크의 `path` 는 `rtsp://` 또는 `http://` 주소, 1024 자 이하. `loop` 는 파일 전용 |
-| `encoder.preset` | `veryfast` (임시값) | x264 의 preset 이름 |
+| `encoder.preset` | `veryfast` | x264 의 preset 이름 |
 | `encoder.zerolatency` | false | |
 | `encoder.threads` | 0 (인코더가 정함) | 0~64 |
 | `storage.output_dir` | `output` | |
 | `storage.segment_seconds` | 180 | 1~86400 |
 | `storage.cut_mode` | `force_keyframe` | `force_keyframe`, `plain_cut` |
-| `queue.frame_sets` | 8 (임시값) | 1~1024 |
-| `queue.packets` | 64 (임시값) | 1~65536 |
+| `queue.frame_sets` | 8 | 1~1024 |
+| `queue.packets` | 64 | 1~65536 |
 | `shutdown.drain_limit_ms` | 30000 | 0~600000. 0 은 제한 없음 |
 | `status.server_url` | 비어 있음. 상태를 보내지 않음 | `http://host[:port]` 또는 `https://host[:port]`. 경로와 다른 스킴은 거절 |
 | `status.period_s` | 20 | 20~30 (과제 3.4) |
@@ -801,8 +801,8 @@ collection-system/
 | 캡처, 인코딩, 저장 단계 스레드와 `std::future` 종료 전파 (`CapturePipeline`) | 구현됨 |
 | 간격별 영상 파일 분할 (`SegmentWriter`), 인덱스 파일 (`IndexFile`) | 구현됨 |
 | 센서 읽기와 간격별 파일 저장 (`SensorCollector`, `SensorFileWriter`) | 구현됨 |
-| 실행 파일 `collector` 와 설정 파일 (`AppConfig`) | 구현됨. 파일 입력만 연결됨. 루프 스레드와 컴포넌트는 아직 연결하지 않음 |
-| HTTP 상태 전송 (`StatusBuilder`, `StatusReporter`, `HttpStatusSender`) | 구현됨. `sensor_status` 는 센서를 연결하기 전까지 null |
+| 실행 파일 `collector` 와 설정 파일 (`AppConfig`) | 구현됨. 입력은 설정의 `type` 으로 파일, 웹캠, 네트워크 중에서 고른다 |
+| HTTP 상태 전송 (`StatusBuilder`, `StatusReporter`, `HttpStatusSender`) | 구현됨. `sensor_status` 는 센서 값이 없으면 null |
 | MQTT 상태 발행과 제어 (`MqttClient`, `MqttStatusSender`, `MqttControlPublisher`, `CollectorController`) | 구현됨 |
 | 상태 서버 (`status_server`), OpenAPI 스펙 (`docs/openapi.yaml`), Dockerfile (base, server) | 구현됨. `--mqtt-broker` 가 없으면 `POST /control` 은 503 |
 | compose (브로커와 서버), Docker 빌드 스크립트 | 구현됨. 수집기의 Dockerfile 은 없음. 과제 3.6 의 대상은 서버다 |
@@ -822,7 +822,7 @@ collection-system/
 
 ## 미결 항목
 
-사용자 확인을 기다리는 결정이다. 확인 전에는 해당 부분을 구현하지 않는다.
+사용자 확인을 기다리는 결정이다. 값은 제안대로 구현되어 있고, 확인에서 달라지면 고친다.
 
 | # | 항목 | 제안 |
 | --- | --- | --- |
