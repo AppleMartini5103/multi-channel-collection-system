@@ -110,6 +110,7 @@ components:
         - channel_status
         - sync_status
         - sensor_status
+        - stored_files
         - rejected_sets
         - dropped_frames
         - dropped_packets
@@ -142,6 +143,16 @@ components:
             - $ref: '#/components/schemas/SensorStatus'
           nullable: true
           description: The latest sensor reading, null when there is none
+        stored_files:
+          type: array
+          maxItems: 16
+          description: The latest closed files as "session folder/file" under the output directory, oldest first
+          items:
+            type: string
+            minLength: 1
+            maxLength: 255
+          example:
+            - collector01_20261129_021005/ch0_20261129_021005.h264
         rejected_sets:
           type: integer
           format: int64
