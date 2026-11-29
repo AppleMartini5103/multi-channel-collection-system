@@ -1,33 +1,34 @@
 #include "network/ServerUrl.h"
 
-#include <cstddef>
-
 namespace {
 
-constexpr const char* SCHEME = "http://";
-constexpr size_t SCHEME_LENGTH = 7;
+constexpr const char* HTTP_SCHEME = "http://";
+constexpr const char* MQTT_SCHEME = "tcp://";
+constexpr int DEFAULT_HTTP_PORT = 80;
+constexpr int DEFAULT_MQTT_PORT = 1883;
 constexpr size_t MAX_HOST_LENGTH = 253;  // longest DNS name
 constexpr size_t MAX_PORT_DIGITS = 5;
 constexpr int MAX_PORT = 65535;
 constexpr int DECIMAL_BASE = 10;
+constexpr char FIRST_VISIBLE_CHARACTER = '!';
+constexpr char LAST_VISIBLE_CHARACTER = '~';
 
 bool isHostCharacter(char character) {
     return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
            (character >= '0' && character <= '9') || character == '.' || character == '-';
 }
 
-}  // namespace
-
-std::optional<server_address> parseServerUrl(const std::string& url) {
-    if (url.compare(0, SCHEME_LENGTH, SCHEME) != 0) {
+std::optional<server_address> parseAddress(const std::string& url, const std::string& scheme, int defaultPort) {
+    if (url.compare(0, scheme.size(), scheme) != 0) {
         return std::nullopt;
     }
-    std::string rest = url.substr(SCHEME_LENGTH);
+    std::string rest = url.substr(scheme.size());
     if (!rest.empty() && rest.back() == '/') {
         rest.pop_back();
     }
 
     server_address address;
+    address.port = defaultPort;
     const size_t colon = rest.find(':');
     address.host = rest.substr(0, colon);
     if (address.host.empty() || address.host.size() > MAX_HOST_LENGTH) {
@@ -58,4 +59,27 @@ std::optional<server_address> parseServerUrl(const std::string& url) {
     }
     address.port = port;
     return address;
+}
+
+}  // namespace
+
+std::optional<server_address> parseServerUrl(const std::string& url) {
+    return parseAddress(url, HTTP_SCHEME, DEFAULT_HTTP_PORT);
+}
+
+std::optional<server_address> parseBrokerUrl(const std::string& url) {
+    return parseAddress(url, MQTT_SCHEME, DEFAULT_MQTT_PORT);
+}
+
+bool isValidMqttTopic(const std::string& topic) {
+    if (topic.empty() || topic.size() > MAX_MQTT_TOPIC_LENGTH) {
+        return false;
+    }
+    for (const char character : topic) {
+        if (character < FIRST_VISIBLE_CHARACTER || character > LAST_VISIBLE_CHARACTER || character == '#' ||
+            character == '+') {
+            return false;
+        }
+    }
+    return true;
 }

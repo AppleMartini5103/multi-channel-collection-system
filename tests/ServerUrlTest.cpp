@@ -37,3 +37,27 @@ TEST_CASE("ServerUrl refuses a port outside 1 to 65535") {
     REQUIRE_FALSE(parseServerUrl("http://host:-1").has_value());
     REQUIRE(parseServerUrl("http://host:65535").has_value());
 }
+
+TEST_CASE("ServerUrl reads a broker address with the MQTT default port") {
+    const std::optional<server_address> withPort = parseBrokerUrl("tcp://127.0.0.1:2883");
+    REQUIRE(withPort.has_value());
+    REQUIRE(withPort->port == 2883);
+    const std::optional<server_address> withoutPort = parseBrokerUrl("tcp://broker.local");
+    REQUIRE(withoutPort.has_value());
+    REQUIRE(withoutPort->host == "broker.local");
+    REQUIRE(withoutPort->port == 1883);
+    REQUIRE_FALSE(parseBrokerUrl("http://127.0.0.1:1883").has_value());
+    REQUIRE_FALSE(parseBrokerUrl("mqtt://127.0.0.1:1883").has_value());
+    REQUIRE_FALSE(parseBrokerUrl("tcp://").has_value());
+}
+
+TEST_CASE("ServerUrl accepts only literal MQTT topics") {
+    REQUIRE(isValidMqttTopic("video/status"));
+    REQUIRE(isValidMqttTopic(std::string(128, 'a')));
+    REQUIRE_FALSE(isValidMqttTopic(""));
+    REQUIRE_FALSE(isValidMqttTopic(std::string(129, 'a')));
+    REQUIRE_FALSE(isValidMqttTopic("video/#"));
+    REQUIRE_FALSE(isValidMqttTopic("video/+/status"));
+    REQUIRE_FALSE(isValidMqttTopic("video status"));
+    REQUIRE_FALSE(isValidMqttTopic("video\nstatus"));
+}
