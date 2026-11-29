@@ -32,9 +32,9 @@ constexpr std::chrono::seconds STATUS_LOG_PERIOD(20);  // user decision 2026-11-
 // how long a publish waits for the acknowledgement of the broker. same as the HTTP response
 // limit (user decision 2026-11-28); applying it to MQTT is an assumption of the implementation
 constexpr std::chrono::milliseconds MQTT_PUBLISH_TIMEOUT(3000);
-// commands waiting for the main thread. a bound chosen by the implementation: commands come
+// commands waiting for the main thread: 10 (user decision 2026-11-29). commands come
 // from a person or a server, a few a minute at most. the oldest is dropped when it is full
-constexpr size_t COMMAND_QUEUE_CAPACITY = 16;
+constexpr size_t COMMAND_QUEUE_CAPACITY = 10;
 
 // set by the signal handler, read by the main thread
 std::atomic<bool> g_stopSignalled{false};
