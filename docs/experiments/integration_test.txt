@@ -1,0 +1,21 @@
+running build/collector.exe for 15 s (4 channels, segment 5 s) ...
+checks
+  [PASS] collector exit code is 0 (was 0)
+  [PASS] frame sets were verified: 447 (at least 405 expected)
+  [PASS] every set is synchronized: locked=447 verified=447 rejected=0
+  [PASS] worst offset between channels is 139 us (limit 2000 us)
+  [PASS] session folder exists: output/integration_test/integration_20261130_000207
+  [PASS] channel 0 has 3 video files (at least 3 expected)
+  [PASS] channel 1 has 3 video files (at least 3 expected)
+  [PASS] channel 2 has 3 video files (at least 3 expected)
+  [PASS] channel 3 has 3 video files (at least 3 expected)
+  [PASS] index.csv lists every video file: rows=12 files=12
+  [PASS] every video file starts with a keyframe: 12 of 12
+  [PASS] sensor readings are split into 3 files (at least 3 expected)
+  [PASS] sensor rows: 150 (at least 135 expected at 100 ms)
+  [PASS] sensor row numbers run on through the files: last=150 rows=150
+  [PASS] every sensor file has the header row: 3 of 3
+  [PASS] no queue dropped anything: frames=0 packets=0
+  [PASS] ffprobe decodes 150 pictures from ch0_20261130_000207.h264, the index says 150
+
+RESULT: PASS. log: output/integration_test/collector.log, data: output/integration_test/integration_20261130_000207
