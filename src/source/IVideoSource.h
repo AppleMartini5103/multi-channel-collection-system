@@ -23,7 +23,10 @@ struct decoded_picture {
 enum class video_read_status {
     ok,
     end_of_stream,
-    failed
+    failed,
+    // no picture now, but the source is working on it: call read() again. a network stream
+    // answers this while its connection is down. the channel has no frame for the tick
+    retry
 };
 
 struct video_read_result {
@@ -55,7 +58,9 @@ public:
     virtual std::optional<video_source_info> get_info() const = 0;
 
     /**
-     * @return the next picture, the end of the stream, or a failure. the reason of a failure is logged
+     * @return the next picture, the end of the stream, a failure, or the request to call again.
+     *         the
+     * reason of a failure is logged
      */
     virtual video_read_result read() = 0;
 

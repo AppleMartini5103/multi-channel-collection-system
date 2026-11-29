@@ -329,6 +329,13 @@ void CapturePipeline::runCapture(size_t channel) {
     video_read_result next = source.read();
     std::chrono::nanoseconds readTime = capture_clock_t::now() - readStart;
     while (!_stopRequested.load()) {
+        if (next.status == video_read_status::retry) {
+            // the source has no picture now and asks to be called again: its ticks pass without a frame
+            readStart = capture_clock_t::now();
+            next = source.read();
+            readTime = capture_clock_t::now() - readStart;
+            continue;
+        }
         if (next.status != video_read_status::ok) {
             LOG_INFO(capture, life, "source ended channel={} reason={}", channel,
                      next.status == video_read_status::end_of_stream ? "end_of_stream" : "read_failed");
