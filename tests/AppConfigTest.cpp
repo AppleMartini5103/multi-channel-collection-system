@@ -295,6 +295,14 @@ TEST_CASE("AppConfig bounds the time a tick release waits for a late channel") {
     REQUIRE_FALSE(parseAppConfig(withCapture(R"("release_wait_ms": 17)")).config.has_value());
 }
 
+TEST_CASE("the read ahead of a file channel is a setting between 0 and 16", "[config]") {
+    REQUIRE(parseAppConfig(MINIMAL_CONFIG).config->readAheadFrames == 4);
+    REQUIRE(parseAppConfig(withCapture(R"("read_ahead_frames": 0)")).config->readAheadFrames == 0);
+    REQUIRE(parseAppConfig(withCapture(R"("read_ahead_frames": 16)")).config->readAheadFrames == 16);
+    REQUIRE_FALSE(parseAppConfig(withCapture(R"("read_ahead_frames": -1)")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withCapture(R"("read_ahead_frames": 17)")).config.has_value());
+}
+
 TEST_CASE("AppConfig asks for the CA file as soon as an address is encrypted") {
     REQUIRE(parseAppConfig(MINIMAL_CONFIG).config->tlsCaFile.empty());
 

@@ -20,6 +20,8 @@ constexpr int MAX_THREADS = 64;
 // the release of a tick may wait at most half of the shortest capture period (33.3 ms at 30 fps),
 // so that the next tick is still armed on time
 constexpr int64_t MAX_RELEASE_WAIT_MS = 16;
+// sixteen 1080p pictures are about 50 MB a channel. the ceiling of the setting, not a measured value
+constexpr int64_t MAX_READ_AHEAD_FRAMES = 16;
 constexpr uint64_t MAX_SEGMENT_SECONDS = 86400;  // one day
 constexpr size_t MAX_QUEUE_FRAME_SETS = 1024;
 constexpr size_t MAX_QUEUE_PACKETS = 65536;
@@ -131,6 +133,12 @@ config_load_result parseAppConfig(const std::string& text) {
             return refuse("capture.release_wait_ms must be between 0 and 16");
         }
         config.releaseWaitLimit = std::chrono::milliseconds(releaseWaitMs);
+        const int64_t readAheadFrames =
+            capture.value("read_ahead_frames", static_cast<int64_t>(config.readAheadFrames));
+        if (readAheadFrames < 0 || readAheadFrames > MAX_READ_AHEAD_FRAMES) {
+            return refuse("capture.read_ahead_frames must be between 0 and 16");
+        }
+        config.readAheadFrames = static_cast<size_t>(readAheadFrames);
         if (!capture.contains("channels") || !capture.at("channels").is_array()) {
             return refuse("capture.channels must be an array");
         }
