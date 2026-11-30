@@ -788,7 +788,7 @@ collection-system/
 | --- | --- | --- |
 | B.1 | 센서 값의 단위. 과제의 예시(24.5, 60.2, 0.03)는 단위를 밝히지 않는다. 9 절의 단위는 가정이다 | 출제자 확인 또는 실제 센서 명세 |
 | B.2 | 스레드 4 개가 같은 눈금에서 2 ms 안에 깨어나는가 | 대상 장비에서 `Release` 빌드로 측정해 3.7 절 표에 기록 |
-| B.3 | 실제 웹캠과 RTSP 스트림에서의 동작 | 장치를 연결해 수동 확인 |
+| B.3 | 웹캠 여러 대를 함께 쓸 때와 RTSP 스트림에서의 동작. 웹캠 한 대는 확인했다 (`docs/experiments` 5 절) | 장치를 연결해 수동 확인 |
 | B.4 | Ubuntu 24.04 에서의 빌드와 시험 | 대상 장비에서 실행 |
 
 ## Appendix C. 미구현 항목
@@ -796,7 +796,7 @@ collection-system/
 | Item | Status |
 | --- | --- |
 | 영상 입력 `IVideoSource` 와 파일 구현 `FileVideoSource` (FFmpeg 8.0.1) | 구현됨 |
-| 영상 입력의 웹캠 구현 (`WebcamVideoSource`, OpenCV VideoCapture) | 구현됨. 실제 카메라로는 시험하지 않음 (B.3) |
+| 영상 입력의 웹캠 구현 (`WebcamVideoSource`, OpenCV VideoCapture) | 구현됨. USB 카메라 한 대를 네 채널 중 하나로 두고 확인함 (2026-12-01). 카메라가 25 fps 만 내서 `capture.fps` 를 25 로 맞춰야 탈락이 없다. 여러 대는 시험하지 않음 (B.3) |
 | 영상 입력의 네트워크 구현 (`NetworkStreamVideoSource`, RTSP 와 HTTP 위의 HLS) | 구현됨. HLS 는 시험함. RTSP 는 스트림 서버가 없어 시험하지 않음 (B.3). https 는 받지 않음. FFmpeg 를 TLS 없이 빌드했다 |
 | libx264 인코더 `X264Encoder` (`IEncoder`) | 구현됨 |
 | 캡처, 인코딩, 저장 단계 스레드와 `std::future` 종료 전파 (`CapturePipeline`) | 구현됨 |
