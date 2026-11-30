@@ -234,6 +234,7 @@ add_library(collector_core STATIC
   src/source/FileVideoSource.cpp
   src/source/NetworkStreamVideoSource.cpp
   src/source/OpenCvCameraDevice.cpp
+  src/source/ReadAheadVideoSource.cpp
   src/source/WebcamVideoSource.cpp
   # encoder
   src/encoder/X264Encoder.cpp
@@ -284,6 +285,7 @@ add_executable(collector_tests
   tests/LoggerTest.cpp
   tests/MqttClientTest.cpp
   tests/NetworkStreamVideoSourceTest.cpp
+  tests/ReadAheadVideoSourceTest.cpp
   tests/SegmentWriterTest.cpp
   tests/SensorCollectorTest.cpp
   tests/SensorFileWriterTest.cpp
