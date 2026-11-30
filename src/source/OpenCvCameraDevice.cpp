@@ -18,6 +18,12 @@ public:
         if (!_capture.open(request.deviceIndex)) {
             return false;
         }
+#ifdef __linux__
+        // V4L2 hands out uncompressed YUYV unless told otherwise, and a USB camera carries that only
+        // at a small size or a low rate (seen: 1280x720 at 10 fps, 640x480). Motion-JPEG is the format
+        // in which such a camera offers its full size and rate, so it is asked for first
+        _capture.set(cv::CAP_PROP_FOURCC, cv::VideoWriter::fourcc('M', 'J', 'P', 'G'));
+#endif
         // a device is free to ignore what is asked of it: what it reports afterwards is what counts
         if (request.width > 0 && request.height > 0) {
             _capture.set(cv::CAP_PROP_FRAME_WIDTH, request.width);

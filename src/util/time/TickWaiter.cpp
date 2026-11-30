@@ -10,6 +10,9 @@
 #include <windows.h>
 
 #include <timeapi.h>
+#else
+#include <pthread.h>
+#include <sched.h>
 #endif
 
 namespace {
@@ -43,7 +46,13 @@ bool raiseCurrentThreadPriority() {
 #ifdef _WIN32
     return SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) != 0;
 #else
-    return true;
+    // real-time scheduling at its lowest priority: that is already ahead of every ordinary thread,
+    // which is all the capture threads need against the decoders and the encoders. threads started
+    // from here on fall back to the ordinary policy, so a decoder opened later does not inherit it.
+    // refused without the rtprio limit or CAP_SYS_NICE; the thread then stays as it is
+    sched_param param{};
+    param.sched_priority = sched_get_priority_min(SCHED_FIFO);
+    return pthread_setschedparam(pthread_self(), SCHED_FIFO | SCHED_RESET_ON_FORK, &param) == 0;
 #endif
 }
 

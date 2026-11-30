@@ -184,6 +184,8 @@ else()
     ${THIRD_PARTY_INSTALL_DIR}/lib/libopencv_imgcodecs.a
     ${THIRD_PARTY_INSTALL_DIR}/lib/libopencv_imgproc.a
     ${THIRD_PARTY_INSTALL_DIR}/lib/libopencv_core.a
+    # Motion-JPEG from a V4L2 camera
+    ${THIRD_PARTY_INSTALL_DIR}/lib/liblibjpeg-turbo.a
     ${THIRD_PARTY_INSTALL_DIR}/lib/libzlib.a
   )
   set(OPENCV_SYSTEM_LIBRARIES pthread dl)
