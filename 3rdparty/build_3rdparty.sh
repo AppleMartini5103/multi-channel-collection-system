@@ -45,6 +45,7 @@ JOBS="$(nproc 2>/dev/null || echo 4)"
 X264_FLAGS=()
 FFMPEG_FLAGS=()
 OPENCV_FLAGS=()
+OPENCV_JPEG=OFF
 if [ "$PLATFORM" = windows-x64 ]; then
     if ! command -v cl >/dev/null 2>&1; then
         echo "[ERROR] cl was not found. Run build_3rdparty_window.bat instead of this script." >&2
@@ -67,6 +68,9 @@ else
     PREFIX_ARG="$PREFIX"
     WORK_ARG="$WORK_DIR"
     OPENCV_FLAGS+=(-DCMAKE_POSITION_INDEPENDENT_CODE=ON -DWITH_V4L=ON)
+    # a V4L2 camera delivers its full size and rate only as Motion-JPEG, which OpenCV decodes with
+    # the JPEG library it brings along. Media Foundation on Windows decodes it by itself
+    OPENCV_JPEG=ON
 fi
 
 for required in "$X264_ARCHIVE" "$FFMPEG_ARCHIVE" "$OPENCV_ARCHIVE"; do
@@ -132,7 +136,7 @@ cmake -S "$WORK_ARG/src/$OPENCV_NAME" -B "$WORK_ARG/opencv-build" "${OPENCV_FLAG
     -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_opencv_apps=OFF \
     -DBUILD_JAVA=OFF -DBUILD_opencv_python3=OFF -DBUILD_opencv_python2=OFF -DBUILD_DOCS=OFF \
     -DWITH_FFMPEG=OFF -DWITH_GSTREAMER=OFF -DWITH_IPP=OFF -DWITH_ITT=OFF -DWITH_OPENCL=OFF \
-    -DWITH_EIGEN=OFF -DWITH_PROTOBUF=OFF -DWITH_JPEG=OFF -DWITH_PNG=OFF -DWITH_TIFF=OFF \
+    -DWITH_EIGEN=OFF -DWITH_PROTOBUF=OFF -DWITH_JPEG="$OPENCV_JPEG" -DBUILD_JPEG="$OPENCV_JPEG" -DWITH_PNG=OFF -DWITH_TIFF=OFF \
     -DWITH_WEBP=OFF -DWITH_OPENEXR=OFF -DWITH_OPENJPEG=OFF -DWITH_JASPER=OFF -DWITH_ADE=OFF \
     -DWITH_QUIRC=OFF -DWITH_LAPACK=OFF -DWITH_1394=OFF -DWITH_VTK=OFF -DWITH_WIN32UI=OFF \
     -DWITH_GTK=OFF -DWITH_QT=OFF -DWITH_OBSENSOR=OFF -DWITH_FLATBUFFERS=OFF -DWITH_IMGCODEC_HDR=OFF \
