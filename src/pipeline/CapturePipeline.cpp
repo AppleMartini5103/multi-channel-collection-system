@@ -328,6 +328,7 @@ void CapturePipeline::runCapture(size_t channel) {
     capture_clock_t::time_point readStart = capture_clock_t::now();
     video_read_result next = source.read();
     std::chrono::nanoseconds readTime = capture_clock_t::now() - readStart;
+    capture_clock_t::time_point previousStamp = readStart;
     while (!_stopRequested.load()) {
         if (next.status == video_read_status::retry) {
             // the source has no picture now and asks to be called again: its ticks pass without a frame
@@ -344,6 +345,7 @@ void CapturePipeline::runCapture(size_t channel) {
             break;
         }
         // every channel is released by the one trigger thread, so they wake together
+        const capture_clock_t::time_point waitStart = capture_clock_t::now();
         const std::optional<uint64_t> released = trigger.waitForTick(nextAllowedTick);
         if (!released.has_value() || _stopRequested.load()) {
             break;
@@ -357,6 +359,21 @@ void CapturePipeline::runCapture(size_t channel) {
         frame.tick = tick;
         frame.timestamp = capture_clock_t::now();
         const std::chrono::nanoseconds lateness = frame.timestamp - clock.get_tick_time(tick);
+        if (skipped > 0) {
+            // a missed tick is a dropped frame: record which stretch since the last frame took the time.
+            // ready_after_tick_us below zero means the thread was already waiting and was not woken in time
+            const auto toMicros = [](std::chrono::nanoseconds span) {
+                return std::chrono::duration_cast<std::chrono::microseconds>(span).count();
+            };
+            LOG_WARN(capture, stat,
+                     "tick missed channel={} tick={} skipped={} previous_late_us={} before_read_us={} read_us={} "
+                     "ready_after_tick_us={}",
+                     channel, nextAllowedTick, skipped,
+                     toMicros(previousStamp - clock.get_tick_time(nextAllowedTick - 1)),
+                     toMicros(readStart - previousStamp), toMicros(readTime),
+                     toMicros(waitStart - clock.get_tick_time(nextAllowedTick)));
+        }
+        previousStamp = frame.timestamp;
         frame.width = next.picture.width;
         frame.height = next.picture.height;
         frame.pixels = std::move(next.picture.pixels);
