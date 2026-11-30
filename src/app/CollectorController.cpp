@@ -10,6 +10,7 @@
 #include "source/CsvSensorSource.h"
 #include "source/FileVideoSource.h"
 #include "source/NetworkStreamVideoSource.h"
+#include "source/ReadAheadVideoSource.h"
 #include "source/SimulatedSensorSource.h"
 #include "source/WebcamVideoSource.h"
 #include "util/log/Logger.h"
@@ -51,7 +52,12 @@ std::vector<std::unique_ptr<IVideoSource>> makeSources(const app_config& config,
         fileConfig.path = channel.path;
         fileConfig.loop = channel.loop;
         fileConfig.decoderThreads = config.decoderThreads;
-        sources.push_back(std::make_unique<FileVideoSource>(fileConfig));
+        std::unique_ptr<IVideoSource> file = std::make_unique<FileVideoSource>(fileConfig);
+        if (config.readAheadFrames > 0) {
+            // a file can be read ahead of its ticks; a camera and a stream deliver at their own pace
+            file = std::make_unique<ReadAheadVideoSource>(std::move(file), config.readAheadFrames);
+        }
+        sources.push_back(std::move(file));
     }
     return sources;
 }
