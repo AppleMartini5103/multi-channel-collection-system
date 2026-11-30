@@ -87,6 +87,11 @@ mkdir -p "$WORK_DIR/src" "$PREFIX"
 
 echo "[1/4] x264 ($X264_NAME)"
 tar -xf "$X264_ARCHIVE" -C "$WORK_DIR/src"
+# the committed x264 archive holds its text files with CRLF line ends. MSYS2 runs them as they
+# are; a Linux shell does not find "/bin/bash\r", and make trips over the same in the make files
+if [ "$PLATFORM" = linux-x64 ]; then
+    grep -rlI $'\r' "$WORK_DIR/src/$X264_NAME" | xargs -r sed -i 's/\r$//'
+fi
 (
     cd "$WORK_DIR/src/$X264_NAME"
     ./configure --prefix="$PREFIX_ARG" --enable-static --disable-cli --disable-opencl \
