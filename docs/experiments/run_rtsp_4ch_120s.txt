@@ -1,0 +1,78 @@
+[I][06:41:15.347][18116] [config ][CFG ] loaded collector_id=collector01 channels=4 fps=30 preset=veryfast zerolatency=false segment_s=180 cut_mode=force_keyframe queue_frame_sets=8 queue_packets=64
+[I][06:41:15.347][18116] [app    ][LIFE] pipeline started channels=4 fps=30 segment_s=180 cut_mode=force_keyframe
+[I][06:41:15.347][18116] [sensor ][LIFE] opened source=simulated_sensor seed=1
+[I][06:41:15.347][18116] [sensor ][LIFE] sensor collector started source=simulated_sensor period_ms=100
+[I][06:41:15.347][18116] [app    ][LIFE] collection started channels=4
+[I][06:41:15.347][18116] [app    ][CFG ] mqtt disabled reason=no_broker_url
+[I][06:41:15.347][18116] [app    ][CFG ] status report disabled reason=no_server_url_and_no_broker_url
+[I][06:41:17.052][13448] [capture][LIFE] opened url=rtsp://210.99.70.120:1935/live/cctv003.stream codec=h264 width=640 height=480 fps=0.000 threads=8
+[I][06:41:17.346][12184] [capture][LIFE] opened url=rtsp://210.99.70.120:1935/live/cctv004.stream codec=h264 width=720 height=480 fps=0.000 threads=8
+[I][06:41:17.664][14816] [capture][LIFE] opened url=rtsp://210.99.70.120:1935/live/cctv002.stream codec=h264 width=720 height=480 fps=0.000 threads=8
+[I][06:41:17.687][2568] [capture][LIFE] opened url=rtsp://210.99.70.120:1935/live/cctv001.stream codec=h264 width=640 height=480 fps=0.000 threads=8
+[I][06:41:17.691][21116] [encode ][LIFE] opened encoder=x264 width=640 height=480 fps=30 preset=veryfast zerolatency=false threads=0
+[I][06:41:17.692][21116] [encode ][LIFE] opened encoder=x264 width=720 height=480 fps=30 preset=veryfast zerolatency=false threads=0
+[I][06:41:17.694][21116] [encode ][LIFE] opened encoder=x264 width=640 height=480 fps=30 preset=veryfast zerolatency=false threads=0
+[I][06:41:17.695][21116] [encode ][LIFE] opened encoder=x264 width=720 height=480 fps=30 preset=veryfast zerolatency=false threads=0
+[I][06:41:18.755][21044] [store  ][LIFE] segment opened channel=0 segment=0 file=ch0_20261201_064117.h264 keyframe=true
+[I][06:41:18.755][21044] [store  ][LIFE] segment opened channel=1 segment=0 file=ch1_20261201_064117.h264 keyframe=true
+[I][06:41:18.756][21044] [store  ][LIFE] segment opened channel=2 segment=0 file=ch2_20261201_064117.h264 keyframe=true
+[I][06:41:18.756][21044] [store  ][LIFE] segment opened channel=3 segment=0 file=ch3_20261201_064117.h264 keyframe=true
+[I][06:41:35.357][18116] [app    ][STAT] channel id=0 fps=30.00 captured=525 queue_length=0 skipped_ticks=0 worst_read_us=5430 worst_lateness_us=1663
+[I][06:41:35.357][18116] [app    ][STAT] channel id=1 fps=30.00 captured=525 queue_length=0 skipped_ticks=0 worst_read_us=5164 worst_lateness_us=1664
+[I][06:41:35.357][18116] [app    ][STAT] channel id=2 fps=30.00 captured=525 queue_length=0 skipped_ticks=0 worst_read_us=4847 worst_lateness_us=1663
+[I][06:41:35.357][18116] [app    ][STAT] channel id=3 fps=30.00 captured=525 queue_length=0 skipped_ticks=0 worst_read_us=4442 worst_lateness_us=1763
+[I][06:41:35.357][18116] [app    ][STAT] sync verified=525 locked=525 rejected=0 last_offset_us=0 worst_offset_us=99 last_locked=true
+[I][06:41:35.357][18116] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][06:41:35.357][18116] [app    ][STAT] trigger delayed_ticks=0 unwaited_ticks=0
+[I][06:41:35.357][18116] [app    ][STAT] output encoded_sets=525 stored_packets=1996 write_failures=0 discarded_at_stop=0 directory=output/rtsp\collector01_20261201_064117
+[I][06:41:55.436][18116] [app    ][STAT] channel id=0 fps=30.00 captured=1127 queue_length=0 skipped_ticks=0 worst_read_us=5430 worst_lateness_us=1663
+[I][06:41:55.436][18116] [app    ][STAT] channel id=1 fps=30.00 captured=1127 queue_length=0 skipped_ticks=0 worst_read_us=5164 worst_lateness_us=1664
+[I][06:41:55.436][18116] [app    ][STAT] channel id=2 fps=30.00 captured=1127 queue_length=0 skipped_ticks=0 worst_read_us=4847 worst_lateness_us=1663
+[I][06:41:55.436][18116] [app    ][STAT] channel id=3 fps=30.00 captured=1127 queue_length=0 skipped_ticks=0 worst_read_us=4442 worst_lateness_us=1763
+[I][06:41:55.436][18116] [app    ][STAT] sync verified=1127 locked=1127 rejected=0 last_offset_us=0 worst_offset_us=99 last_locked=true
+[I][06:41:55.436][18116] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][06:41:55.436][18116] [app    ][STAT] trigger delayed_ticks=3 unwaited_ticks=0
+[I][06:41:55.436][18116] [app    ][STAT] output encoded_sets=1127 stored_packets=4404 write_failures=0 discarded_at_stop=0 directory=output/rtsp\collector01_20261201_064117
+[I][06:42:15.528][18116] [app    ][STAT] channel id=0 fps=30.00 captured=1730 queue_length=0 skipped_ticks=0 worst_read_us=5430 worst_lateness_us=1663
+[I][06:42:15.528][18116] [app    ][STAT] channel id=1 fps=30.00 captured=1730 queue_length=0 skipped_ticks=0 worst_read_us=5164 worst_lateness_us=1664
+[I][06:42:15.528][18116] [app    ][STAT] channel id=2 fps=30.00 captured=1730 queue_length=0 skipped_ticks=0 worst_read_us=4847 worst_lateness_us=1663
+[I][06:42:15.528][18116] [app    ][STAT] channel id=3 fps=30.00 captured=1730 queue_length=0 skipped_ticks=0 worst_read_us=4442 worst_lateness_us=1763
+[I][06:42:15.528][18116] [app    ][STAT] sync verified=1730 locked=1730 rejected=0 last_offset_us=0 worst_offset_us=99 last_locked=true
+[I][06:42:15.528][18116] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][06:42:15.528][18116] [app    ][STAT] trigger delayed_ticks=4 unwaited_ticks=0
+[I][06:42:15.528][18116] [app    ][STAT] output encoded_sets=1730 stored_packets=6816 write_failures=0 discarded_at_stop=0 directory=output/rtsp\collector01_20261201_064117
+[I][06:42:35.603][18116] [app    ][STAT] channel id=0 fps=30.00 captured=2332 queue_length=0 skipped_ticks=0 worst_read_us=5430 worst_lateness_us=1663
+[I][06:42:35.603][18116] [app    ][STAT] channel id=1 fps=30.00 captured=2332 queue_length=0 skipped_ticks=0 worst_read_us=5164 worst_lateness_us=1664
+[I][06:42:35.603][18116] [app    ][STAT] channel id=2 fps=30.00 captured=2332 queue_length=0 skipped_ticks=0 worst_read_us=4847 worst_lateness_us=1663
+[I][06:42:35.603][18116] [app    ][STAT] channel id=3 fps=30.00 captured=2332 queue_length=0 skipped_ticks=0 worst_read_us=4442 worst_lateness_us=1763
+[I][06:42:35.603][18116] [app    ][STAT] sync verified=2332 locked=2332 rejected=0 last_offset_us=0 worst_offset_us=99 last_locked=true
+[I][06:42:35.603][18116] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][06:42:35.603][18116] [app    ][STAT] trigger delayed_ticks=5 unwaited_ticks=0
+[I][06:42:35.603][18116] [app    ][STAT] output encoded_sets=2332 stored_packets=9224 write_failures=0 discarded_at_stop=0 directory=output/rtsp\collector01_20261201_064117
+[I][06:42:55.683][18116] [app    ][STAT] channel id=0 fps=30.00 captured=2934 queue_length=0 skipped_ticks=0 worst_read_us=5430 worst_lateness_us=1663
+[I][06:42:55.683][18116] [app    ][STAT] channel id=1 fps=30.00 captured=2934 queue_length=0 skipped_ticks=0 worst_read_us=5164 worst_lateness_us=1664
+[I][06:42:55.683][18116] [app    ][STAT] channel id=2 fps=30.00 captured=2934 queue_length=0 skipped_ticks=0 worst_read_us=4847 worst_lateness_us=1663
+[I][06:42:55.683][18116] [app    ][STAT] channel id=3 fps=30.00 captured=2934 queue_length=0 skipped_ticks=0 worst_read_us=4442 worst_lateness_us=1763
+[I][06:42:55.683][18116] [app    ][STAT] sync verified=2934 locked=2934 rejected=0 last_offset_us=0 worst_offset_us=99 last_locked=true
+[I][06:42:55.683][18116] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][06:42:55.683][18116] [app    ][STAT] trigger delayed_ticks=7 unwaited_ticks=0
+[I][06:42:55.683][18116] [app    ][STAT] output encoded_sets=2934 stored_packets=11632 write_failures=0 discarded_at_stop=0 directory=output/rtsp\collector01_20261201_064117
+[I][06:43:15.361][18116] [app    ][LIFE] pipeline stop requested
+[I][06:43:15.370][21044] [app    ][LIFE] drain started stage=store queued=26
+[I][06:43:15.397][21116] [encode ][STAT] encode stage ended complete_sets=3525 incomplete_sets=0 late_frames=0 discarded=0
+[I][06:43:15.397][21044] [store  ][LIFE] segment closed channel=0 segment=0 file=ch0_20261201_064117.h264 packets=3525 bytes=4492299
+[I][06:43:15.397][21044] [store  ][LIFE] segment closed channel=1 segment=0 file=ch1_20261201_064117.h264 packets=3525 bytes=4636997
+[I][06:43:15.397][21044] [store  ][LIFE] segment closed channel=2 segment=0 file=ch2_20261201_064117.h264 packets=3525 bytes=4214340
+[I][06:43:15.397][21044] [store  ][LIFE] segment closed channel=3 segment=0 file=ch3_20261201_064117.h264 packets=3525 bytes=9623563
+[I][06:43:15.397][21044] [store  ][STAT] store stage ended segments=4 discarded=0 index_failures=0 directory=output/rtsp\collector01_20261201_064117
+[I][06:43:15.397][9396] [app    ][LIFE] pipeline ended ok=true error=none
+[I][06:43:15.398][18116] [sensor ][LIFE] sensor collector stopped read_total=1201 written_total=1177 write_failures=0 unsaved_total=24
+[I][06:43:15.398][18116] [app    ][LIFE] collection stopped ok=true reason=none
+[I][06:43:15.398][18116] [app    ][STAT] channel id=0 fps=30.00 captured=3525 queue_length=0 skipped_ticks=0 worst_read_us=5430 worst_lateness_us=1663
+[I][06:43:15.398][18116] [app    ][STAT] channel id=1 fps=30.00 captured=3525 queue_length=0 skipped_ticks=0 worst_read_us=5164 worst_lateness_us=1664
+[I][06:43:15.398][18116] [app    ][STAT] channel id=2 fps=30.00 captured=3525 queue_length=0 skipped_ticks=0 worst_read_us=4847 worst_lateness_us=1663
+[I][06:43:15.398][18116] [app    ][STAT] channel id=3 fps=30.00 captured=3525 queue_length=0 skipped_ticks=0 worst_read_us=4442 worst_lateness_us=1763
+[I][06:43:15.398][18116] [app    ][STAT] sync verified=3525 locked=3525 rejected=0 last_offset_us=0 worst_offset_us=99 last_locked=true
+[I][06:43:15.398][18116] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=26 packet_dropped=0
+[I][06:43:15.398][18116] [app    ][STAT] trigger delayed_ticks=9 unwaited_ticks=0
+[I][06:43:15.398][18116] [app    ][STAT] output encoded_sets=3525 stored_packets=14100 write_failures=0 discarded_at_stop=0 directory=output/rtsp\collector01_20261201_064117
