@@ -235,6 +235,8 @@ classDiagram
     IVideoSource <|.. FileVideoSource
     IVideoSource <|.. WebcamVideoSource
     IVideoSource <|.. NetworkStreamVideoSource
+    IVideoSource <|.. ReadAheadVideoSource
+    ReadAheadVideoSource o-- IVideoSource
     FileVideoSource *-- FfmpegReader
     NetworkStreamVideoSource *-- FfmpegReader
     WebcamVideoSource o-- ICameraDevice
@@ -470,6 +472,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | --- | --- | --- | --- |
 | 프레임 큐 (캡처 -> 인코딩) | `queue.frame_sets` * 채널 수. 기본 8 묶음 | 가장 오래된 프레임을 버림. 그 눈금의 묶음은 불완전으로 탈락 | 큐의 `droppedTotal`, 검증의 `rejectedTotal` |
 | 패킷 큐 (인코딩 -> 저장) | `queue.packets`. 기본 64 | 가장 오래된 패킷을 버림 | 큐의 `droppedTotal` |
+| 미리 읽은 프레임 (파일 채널마다, `ReadAheadVideoSource`) | `capture.read_ahead_frames`. 기본 4 장 | 읽는 스레드가 자리가 날 때까지 기다림. 버리지 않음 | `get_high_water` |
 | 기다리는 묶음 (인코딩 스레드 안) | 4 | 가장 오래된 묶음을 불완전으로 넘김 | 조립기의 `incompleteTotal` |
 | 상태 전송 | 큐 없음. 전송 중인 상태는 많아야 하나 | 전달하지 못한 상태는 새 상태로 대신함 | `StatusReporter` 의 `failedTotal` 과 로그 |
 | 상태 서버의 대기 연결 | 10. 작업 스레드 4 개, keep-alive 2 초. 실험으로 정한 값 (`docs/experiments`) | 넘는 연결은 즉시 닫음 | 수집기 쪽에서 전송 실패로 기록되고 10 초 뒤 재시도 |
@@ -610,6 +613,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | `capture.fps` | 30 | 20~30 (과제 개요) |
 | `capture.decoder_threads` | 8 | 1~64 |
 | `capture.release_wait_ms` | 8 | 0~16. 눈금 시각에 준비되지 않은 채널을 기다리는 한도. 0 은 기다리지 않음 |
+| `capture.read_ahead_frames` | 4 | 0~16. 파일 채널이 눈금보다 앞서 해독해 두는 프레임 수. 0 은 미리 읽지 않음. 기본값은 사용자 결정 2026-12-01, 상한 16 은 구현이 둔 값 (1080p 16 장이 채널당 약 50 MB) |
 | `capture.channels[]` | 없음. 필수 | 3~4 개 (과제 개요). `type` 은 `file`, `webcam`, `network`. `path` 필수. 웹캠의 `path` 는 장치 번호 0~63. 네트워크의 `path` 는 `rtsp://` 또는 `http://` 주소, 1024 자 이하. `loop` 는 파일 전용 |
 | `encoder.preset` | `veryfast` | x264 의 preset 이름 |
 | `encoder.zerolatency` | false | |
@@ -715,7 +719,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 
 ## 11. Test Strategy
 
-단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 183 개 시험, 9,153 개 단언이 통과한다 (Windows x64, `Release`, 2026-11-30). 실제 브로커가 필요한 시험 4 개는 환경 변수가 없으면 건너뛴다. 평문 2 개는 `MQTT_TEST_BROKER`, TLS 2 개는 `MQTT_TEST_TLS_BROKER` 와 `MQTT_TEST_CA_FILE` 이다.
+단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 191 개 시험, 9,223 개 단언이 통과한다 (Windows x64, `Release`, 2026-12-01). 같은 시험이 Ubuntu 24.04 의 GCC 13.3 에서도 통과한다. 실제 브로커가 필요한 시험 4 개는 환경 변수가 없으면 건너뛴다. 평문 2 개는 `MQTT_TEST_BROKER`, TLS 2 개는 `MQTT_TEST_TLS_BROKER` 와 `MQTT_TEST_CA_FILE` 이다.
 
 | 대상 | 확인하는 것 |
 | --- | --- |
@@ -788,8 +792,8 @@ collection-system/
 | --- | --- | --- |
 | B.1 | 센서 값의 단위. 과제의 예시(24.5, 60.2, 0.03)는 단위를 밝히지 않는다. 9 절의 단위는 가정이다 | 출제자 확인 또는 실제 센서 명세 |
 | B.2 | 스레드 4 개가 같은 눈금에서 2 ms 안에 깨어나는가 | 대상 장비에서 `Release` 빌드로 측정해 3.7 절 표에 기록 |
-| B.3 | 웹캠 여러 대를 함께 쓸 때와 RTSP 스트림에서의 동작. 웹캠 한 대는 확인했다 (`docs/experiments` 5 절) | 장치를 연결해 수동 확인 |
-| B.4 | Ubuntu 24.04 에서의 빌드와 시험 | 대상 장비에서 실행 |
+| B.3 | 웹캠 여러 대를 함께 쓸 때의 동작. Windows 에서 한 대, Linux 에서 두 대를 함께 여는 것까지 확인했다 (`docs/experiments` 5, 8 절). RTSP 는 공개 스트림 네 개로 확인했다 (7 절) | 장치를 연결해 수동 확인 |
+| B.4 | Linux 에서 과제 조건 (4 채널, 1920x1080, 30 fps) 의 긴 실행. 빌드, 단위 시험, 통합 시험은 Ubuntu 24.04 에서 통과했다. 확인한 장비 (4 코어 노트북) 는 동기는 지키지만 인코딩이 따라가지 못했다 (`docs/experiments` 8 절) | 코어가 더 많은 장비에서 실행 |
 
 ## Appendix C. 미구현 항목
 
@@ -797,7 +801,7 @@ collection-system/
 | --- | --- |
 | 영상 입력 `IVideoSource` 와 파일 구현 `FileVideoSource` (FFmpeg 8.0.1) | 구현됨 |
 | 영상 입력의 웹캠 구현 (`WebcamVideoSource`, OpenCV VideoCapture) | 구현됨. USB 카메라 한 대를 네 채널 중 하나로 두고 확인함 (2026-12-01). 카메라가 25 fps 만 내서 `capture.fps` 를 25 로 맞춰야 탈락이 없다. 여러 대는 시험하지 않음 (B.3) |
-| 영상 입력의 네트워크 구현 (`NetworkStreamVideoSource`, RTSP 와 HTTP 위의 HLS) | 구현됨. HLS 는 시험함. RTSP 는 스트림 서버가 없어 시험하지 않음 (B.3). https 는 받지 않음. FFmpeg 를 TLS 없이 빌드했다 |
+| 영상 입력의 네트워크 구현 (`NetworkStreamVideoSource`, RTSP 와 HTTP 위의 HLS) | 구현됨. HLS 는 자동 시험, RTSP 는 공개 스트림 네 개를 네 채널로 받아 확인함 (`docs/experiments` 7 절). https 는 받지 않음. FFmpeg 를 TLS 없이 빌드했다 |
 | libx264 인코더 `X264Encoder` (`IEncoder`) | 구현됨 |
 | 캡처, 인코딩, 저장 단계 스레드와 `std::future` 종료 전파 (`CapturePipeline`) | 구현됨 |
 | 간격별 영상 파일 분할 (`SegmentWriter`), 인덱스 파일 (`IndexFile`) | 구현됨 |
@@ -810,7 +814,9 @@ collection-system/
 | 프로세스를 다시 띄우지 않는 채널 수 변경 | 구현됨. 파이프라인은 다시 시작한다 (4.10 절) |
 | 로그 파일 | 구현됨. 크기로 돌려 쓰는 파일 3 개 (8 절) |
 | 통합 시험 스크립트, README, 클래스와 시퀀스 다이어그램 | 구현됨 |
-| 수집기의 Linux 빌드 | 확인하지 않음. 서드파티와 Docker 의 Linux 스크립트는 있고, 서버는 Linux 컨테이너에서 빌드됨 |
+| 수집기의 Linux 빌드 | 구현됨. `build_project_linux.sh`. Ubuntu 24.04, GCC 13.3 에서 빌드, 단위 시험, 통합 시험, Docker 이미지 빌드가 통과함. 캡처 스레드는 실시간 스케줄링 (`SCHED_FIFO` 의 가장 낮은 우선순위) 을 요청하고, 권한이 없으면 경고를 남기고 그대로 돈다. V4L2 카메라는 Motion-JPEG 로 읽는다 |
+| 파일 채널의 미리 읽기 (`ReadAheadVideoSource`) | 구현됨. 해독을 전용 스레드로 옮기고 상한 있는 큐로 넘긴다. 파일 채널의 읽기 최악값이 약 30 ms 에서 0.02 ms 로 내려감 |
+| 놓친 눈금의 기록 (`tick missed`) | 구현됨. 직전 프레임 이후의 시간을 구간별로 남긴다. 긴 읽기와 늦은 깨우기를 구분한다 (4.11 절과 `docs/experiments` 6 절) |
 | TLS (HTTPS, MQTT over TLS) | 구현됨. 서버 쪽 인증. HTTPS 와 MQTT 모두 자동 시험과 실제 실행으로 확인. MQTT 의 TLS 시험은 TLS 브로커가 떠 있을 때만 돈다 |
 | clang-tidy | 제품 코드의 지적은 고침. 시험 코드의 지적 (이름 없는 숫자, 확인 뒤의 optional 접근) 은 남김 (사용자 결정 2026-11-30) |
 | `src/core` 의 `UvLoop`, `MessageBus`, `StateSlot` | 시험은 있으나 실행 파일이 쓰지 않는다 (3.3 절) |
