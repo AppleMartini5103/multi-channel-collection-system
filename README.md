@@ -20,6 +20,11 @@ Measured at the assignment's condition (4 channels, 1920x1080, 30 fps, preset `v
 One hour at the same condition: 107,995 frame sets, 107,993 within 2 ms, worst offset 0.434 ms,
 2 sets rejected because one channel's read outlasted the wait limit (section 5.3).
 
+A one-hour soak of the whole system (collector, status server and broker; the input made from a
+camera recording): 107,995 frame sets, 107,990 within 2 ms, worst offset 0.443 ms, no queue drop, no
+write failure, 360 status messages sent and none failed, memory level after the first quarter of an
+hour (section 9). Built and tested on Windows 11 and on Ubuntu 24.04.
+
 The first design let every channel wake on its own timer and lost 4 frame sets in 215 s with a worst
 offset of 5.198 ms. Section 5 describes how the cause was found and what replaced it.
 
@@ -97,9 +102,26 @@ they run from an ordinary prompt (cmd or PowerShell; not from inside Git Bash, w
 confuses the MSYS2 shell the script starts). x264 and FFmpeg are built in `C:\cs3p` and then copied into
 `3rdparty/_install/`, because their make files do not survive a path with spaces.
 
-Linux counterparts exist (`3rdparty/build_3rdparty.sh`, `build_docker_linux.sh`). The status server
-was built with GCC on Ubuntu 24.04 inside its image, with `-Wall -Wextra -Wpedantic -Werror`. The
-collector has not been built on Linux yet.
+### Linux (Ubuntu 24.04 x64)
+
+```bash
+sudo apt-get install -y build-essential cmake ninja-build nasm pkg-config libssl-dev
+3rdparty/build_3rdparty.sh     # x264, FFmpeg, OpenCV into 3rdparty/_install/linux-x64
+./build_project_linux.sh        # configure, build, run the tests
+./build_docker_linux.sh         # the images of the status server
+```
+
+Built with GCC 13.3 and `-Wall -Wextra -Wpedantic -Werror`; the unit tests and
+`tools/run_integration_test.sh` pass there. Two things differ from Windows:
+
+- The capture threads ask for real-time scheduling. Without the right to it the collector logs
+  `thread priority not raised` and runs on, but under load the threads are woken late and sets are
+  lost. One line gives the right, effective at the next login:
+  `echo '<user> - rtprio 20' | sudo tee /etc/security/limits.d/99-collector-rtprio.conf`
+- A V4L2 camera is read as Motion-JPEG, the format in which a USB camera offers its full size and
+  rate. A user in the `video` group may open it.
+
+Section 10 says what the Linux machine at hand could and could not carry.
 
 ---
 
@@ -254,7 +276,7 @@ Each channel names its input in `capture.channels[]`.
 |---|---|---|---|
 | `file` | a file path | `FileVideoSource`, FFmpeg | unit tests and every measurement in this document |
 | `webcam` | a device index, 0 to 63 | `WebcamVideoSource`, OpenCV `VideoCapture` | unit tests against a fake device and the colour conversion; one real USB camera as one of four channels (section 10) |
-| `network` | `rtsp://...` or `http://...` | `NetworkStreamVideoSource`, FFmpeg | HLS over HTTP, including a lost and restored server. **RTSP not run**: no stream server at hand. `https` is refused |
+| `network` | `rtsp://...` or `http://...` | `NetworkStreamVideoSource`, FFmpeg | HLS over HTTP, including a lost and restored server; RTSP against four public traffic camera streams at once (section 9). `https` is refused |
 
 | `sensor.type` | Implementation | |
 |---|---|---|
@@ -348,9 +370,32 @@ A run of one hour shows how often the limit is reached:
 No complete set was above 0.434 ms. Twice one channel's read took longer than the 8 ms the trigger
 waits (the longest read was 43 ms), the trigger released the other three, and the set of three
 frames was rejected as incomplete. The next tick was whole again both times. One of the two
-followed the replay of the input file; the cause of the other is not known. Memory did not grow
-over the hour. The run log is
+followed the replay of the input file; the cause of the other could not be told from that log.
+Memory did not grow over the hour. The run log is
 [docs/experiments/run_long_wait8_3600s.txt](docs/experiments/run_long_wait8_3600s.txt).
+
+To tell, a missed tick now leaves a record of where the time since the last frame went:
+
+```text
+[W] [capture][STAT] tick missed channel=3 tick=74069 skipped=1 previous_late_us=0 before_read_us=0 read_us=1066 ready_after_tick_us=-32265
+```
+
+It showed two different causes.
+
+- **A long read.** Decoding the next picture sat between two ticks, and at times it took longer than
+  the 33 ms between them (43 ms and 51 ms were seen). File channels are now read ahead on a thread
+  of their own into a bounded queue (`capture.read_ahead_frames`, 4 pictures), and the capture
+  thread only takes a picture that is already there. The longest read of a file channel went from
+  about 30 ms to 0.02 ms.
+- **A late wake-up.** In a run of 54 minutes, four of the five missed ticks had a read of 1 ms and a
+  thread that had been waiting for 32 ms: it was asleep, was signalled 2 ms before the tick, and was
+  not running 10 ms later. This is the scheduler, not the collector's work, and reading ahead does
+  not touch it. Why the scheduler was late is not established. In the soak of section 9 all four
+  such misses fell into the five minutes in which other work was being done on the same machine,
+  and none into the 47 minutes after it; that is a coincidence in time, not a proof.
+
+On Linux the same record explained a much larger loss, and there the cause could be removed: see
+section 10.
 
 ---
 
@@ -393,7 +438,7 @@ outside its range is refused with the reason, and the collector does not start.
 
 | Section | Keys |
 |---|---|
-| `capture` | `fps` (20 to 30), `channels[]` (3 or 4), `decoder_threads`, `release_wait_ms` |
+| `capture` | `fps` (20 to 30), `channels[]` (3 or 4), `decoder_threads`, `release_wait_ms`, `read_ahead_frames` (4; 0 turns it off) |
 | `encoder` | `preset`, `zerolatency`, `threads` |
 | `storage` | `output_dir`, `segment_seconds` (180), `cut_mode` |
 | `queue` | `frame_sets`, `packets` |
@@ -452,7 +497,7 @@ The tables are in [docs/experiments/README.md](docs/experiments/README.md), and
 build\collector_tests.exe
 ```
 
-183 test cases, 9,153 assertions (Windows x64, `Release`). Four need a real broker and are skipped
+191 test cases, 9,223 assertions (Windows x64, `Release`); the same tests pass on Ubuntu 24.04 with GCC. Four need a real broker and are skipped
 unless it is named: `MQTT_TEST_BROKER=tcp://127.0.0.1:1883` for two, and
 `MQTT_TEST_TLS_BROKER=ssl://127.0.0.1:8883` with `MQTT_TEST_CA_FILE=certs/ca.crt` for the two over TLS.
 
@@ -467,15 +512,42 @@ Every value that comes from outside is checked before it is used: lengths and co
 the size of a received MQTT message, the picture size a camera or a file reports, each
 configuration key against its range.
 
+### Smoke and soak
+
+| Test | What ran | Result |
+|---|---|---|
+| Smoke, Windows | `tools/run_integration_test.sh`; then the containers, the collector for 60 s, `GET /status`, `stop` and `start` through `POST /control` | 17 of 17 checks; status 200; the collector stopped and started again on the commands. [smoke_windows.txt](docs/experiments/smoke_windows.txt) |
+| Smoke, Linux | `build_project_linux.sh`, `build_docker_linux.sh`, `tools/run_integration_test.sh` | built, images built, 17 of 17 checks, worst offset 0.019 ms |
+| Soak, Windows, 1 hour | collector, status server and broker; 4 channels 1920x1080 30 fps made from a camera recording; the process sampled every minute | see below |
+| RTSP | four public traffic camera streams (640x480 and 720x480) as the four channels, 120 s | 3,525 sets, all within 2 ms, worst offset 0.099 ms. [run_rtsp_4ch_120s.txt](docs/experiments/run_rtsp_4ch_120s.txt) |
+
+The soak, 3,600 s:
+
+| | |
+|---|---|
+| Frame sets | 107,995 verified, 107,990 within 2 ms, 5 rejected (one channel missing, late wake-up; section 5.3) |
+| Worst offset | 0.443 ms |
+| Queue drops, write failures | 0, 0 |
+| Stored | 80 video files and 20 sensor files, 16 GB |
+| Status | 180 by HTTP and 180 by MQTT sent, 0 failed, 0 retried; 60 of 60 `GET /status` answered 200; the broker connection was never lost |
+| Memory (working set) | 1,971 MB after 1 minute, 2,060 MB after 14, 2,075 MB after 29, 2,076 MB after 59 |
+| Handles, threads | 389 throughout; 119 threads |
+| CPU | 3.34 cores on average |
+
+The samples are in [soak_windows_samples.csv](docs/experiments/soak_windows_samples.csv), the log
+in [run_soak_windows_3600s.txt](docs/experiments/run_soak_windows_3600s.txt). The input is heavier
+than the test pattern of section 6 (a real scene, 8.6 Mbit/s per channel against 4.6), which is why
+the CPU is higher here. A soak on Linux was not run.
+
 ---
 
 ## 10. Not verified
 
 | | |
 |---|---|
-| Several webcams at once | one USB camera was at hand. As channel 0 next to three files it opened at 1920x1080 and delivered 25 fps although 30 was asked. At `capture.fps` 25: 60 s, 1,448 sets, 1 rejected, worst offset 0.265 ms. At 30 the camera has no frame for one tick in six and those sets are rejected (145 of 833 in 30 s). Logs: `docs/experiments/run_webcam_*.txt` |
-| RTSP | no stream server at hand; HLS only |
-| The collector on Linux | not built. Only the server, in its container |
+| Several webcams at once | on Windows one USB camera was at hand. As channel 0 next to three files it opened at 1920x1080 and delivered 25 fps although 30 was asked. At `capture.fps` 25: 60 s, 1,448 sets, 1 rejected, worst offset 0.265 ms. At 30 the camera has no frame for one tick in six and those sets are rejected (145 of 833 in 30 s). Logs: `docs/experiments/run_webcam_*.txt` |
+| Webcams on Linux | a laptop camera and the USB camera were opened together as two of four channels and both were stored (1280x720 and 1920x1080, Motion-JPEG). The laptop camera reported 30 fps and delivered about 10; the cause was not looked into. No measurement beyond one 60 s run |
+| The assignment's condition on Linux | the machine at hand is a laptop with 4 cores (i7-1165G7). Without real-time priority, 120 s lost 668 of 3,597 sets and the worst offset was 12.7 ms; the record of the missed ticks showed threads that were waiting and not woken. With the priority: no missed tick, no rejected set, worst offset 0.004 ms, but the encoder could not keep up and the frame queue dropped 1,160 frames, so 3,305 sets were stored. The synchronization holds there; four 1080p channels at 30 fps are more than that CPU encodes. Lighter conditions and a soak were not measured |
 | TLS beyond the test setup | server certificates from a self-signed test CA are verified; there are no client certificates and no accounts |
 | Runs longer than one hour | the longest sync measurement is 3,600 s |
 | Sensor units | the assignment does not state them; °C, %RH and m/s² are assumed |

@@ -1,0 +1,42 @@
+== smoke, Windows 11 x64, 62c296c + working tree, 2026-12-01 06:44
+== 1. bash tools/run_integration_test.sh
+checks
+  [PASS] collector exit code is 0 (was 0)
+  [PASS] frame sets were verified: 447 (at least 405 expected)
+  [PASS] every set is synchronized: locked=447 verified=447 rejected=0
+  [PASS] worst offset between channels is 164 us (limit 2000 us)
+  [PASS] session folder exists: output/integration_test/integration_20261201_064415
+  [PASS] channel 0 has 3 video files (at least 3 expected)
+  [PASS] channel 1 has 3 video files (at least 3 expected)
+  [PASS] channel 2 has 3 video files (at least 3 expected)
+  [PASS] channel 3 has 3 video files (at least 3 expected)
+  [PASS] index.csv lists every video file: rows=12 files=12
+  [PASS] every video file starts with a keyframe: 12 of 12
+  [PASS] sensor readings are split into 3 files (at least 3 expected)
+  [PASS] sensor rows: 151 (at least 135 expected at 100 ms)
+  [PASS] sensor row numbers run on through the files: last=151 rows=151
+  [PASS] every sensor file has the header row: 3 of 3
+  [PASS] no queue dropped anything: frames=0 packets=0
+  [PASS] ffprobe decodes 150 pictures from ch0_20261201_064415.h264, the index says 150
+
+RESULT: PASS. log: output/integration_test/collector.log, data: output/integration_test/integration_20261201_064415
+exit=0
+
+== 2. docker compose up, collector 60 s on the recording-based input, GET /status, POST /control stop
+ Container collection-system-server-1 Starting 
+ Container collection-system-server-1 Started 
+-- GET /status
+{"collector_id":"collector01","timestamp":"2026-12-01 06:44:57.777","received_at":"2026-12-01 06:44:57.779","state":"running","target_fps":30,"channel_status":[{"id":0,"fps":29.7,"queue_length":0},{"id":1,"fps":29.7,"queue_length":0},{"id":2,"fps":29.7,"queue_length":0},{"id":3,"fps":29.7,"queue_len
+-- POST /control stop
+{"result":"published"} [200]
+-- POST /control start
+{"result":"published"} [200]
+collector exit=0
+[I][06:44:37.764][21772] [app    ][LIFE] collection started channels=4
+[I][06:45:04.914][21772] [app    ][CMD ] command stop running=true
+[I][06:45:05.113][21772] [app    ][LIFE] collection stopped ok=true reason=none
+[I][06:45:11.071][21772] [app    ][CMD ] command start
+[I][06:45:11.072][21772] [app    ][LIFE] collection started channels=4
+[I][06:45:38.049][21772] [app    ][LIFE] collection stopped ok=true reason=none
+[I][06:45:38.164][21772] [app    ][STAT] sync verified=797 locked=797 rejected=0 last_offset_us=0 worst_offset_us=88 last_locked=true
+[I][06:45:38.164][21772] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=26 packet_dropped=0
