@@ -34,6 +34,8 @@ struct app_config {
     int fps = 30;
     int decoderThreads = 8;                         // starting value for 1080p, to be settled by measurement
     std::chrono::milliseconds releaseWaitLimit{8};  // the release of a tick waits this long for a late channel
+    // pictures a file channel decodes ahead of its ticks. 0 reads at the tick as before (user decision 2026-12-01)
+    size_t readAheadFrames = 4;
     std::vector<channel_config> channels;
     std::string encoderPreset = "veryfast";  // provisional until the benchmark, user decision 2026-11-29
     bool encoderZeroLatency = false;
