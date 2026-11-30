@@ -1,0 +1,56 @@
+[I][00:05:43.550][20564] [config ][CFG ] loaded collector_id=collector01 channels=4 fps=25 preset=veryfast zerolatency=false segment_s=180 cut_mode=force_keyframe queue_frame_sets=8 queue_packets=64
+[I][00:05:43.550][20564] [app    ][LIFE] pipeline started channels=4 fps=25 segment_s=180 cut_mode=force_keyframe
+[I][00:05:43.550][20564] [sensor ][LIFE] opened source=simulated_sensor seed=1
+[I][00:05:43.551][20564] [sensor ][LIFE] sensor collector started source=simulated_sensor period_ms=100
+[I][00:05:43.551][20564] [app    ][LIFE] collection started channels=4
+[I][00:05:43.551][20564] [app    ][CFG ] mqtt disabled reason=no_broker_url
+[I][00:05:43.551][20564] [app    ][CFG ] status report disabled reason=no_server_url_and_no_broker_url
+[I][00:05:43.559][8188] [capture][LIFE] opened url=output/testvideo/ch1_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=8
+[I][00:05:43.559][11088] [capture][LIFE] opened url=output/testvideo/ch2_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=8
+[I][00:05:43.559][20904] [capture][LIFE] opened url=output/testvideo/ch3_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=8
+[I][00:05:45.460][10484] [capture][LIFE] opened source=webcam_video device=0 width=1920 height=1080 fps=25.000 asked=1920x1080@25
+[I][00:05:45.463][9072] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=25 preset=veryfast zerolatency=false threads=0
+[I][00:05:45.466][9072] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=25 preset=veryfast zerolatency=false threads=0
+[I][00:05:45.468][9072] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=25 preset=veryfast zerolatency=false threads=0
+[I][00:05:45.470][9072] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=25 preset=veryfast zerolatency=false threads=0
+[I][00:05:46.702][9000] [store  ][LIFE] segment opened channel=0 segment=0 file=ch0_20261201_000545.h264 keyframe=true
+[I][00:05:46.704][9000] [store  ][LIFE] segment opened channel=1 segment=0 file=ch1_20261201_000545.h264 keyframe=true
+[I][00:05:46.706][9000] [store  ][LIFE] segment opened channel=2 segment=0 file=ch2_20261201_000545.h264 keyframe=true
+[I][00:05:46.707][9000] [store  ][LIFE] segment opened channel=3 segment=0 file=ch3_20261201_000545.h264 keyframe=true
+[I][00:06:03.632][20564] [app    ][STAT] channel id=0 fps=25.00 captured=450 queue_length=0 skipped_ticks=0 worst_read_us=203888 worst_lateness_us=6671
+[I][00:06:03.632][20564] [app    ][STAT] channel id=1 fps=25.13 captured=450 queue_length=0 skipped_ticks=0 worst_read_us=18993 worst_lateness_us=6671
+[I][00:06:03.632][20564] [app    ][STAT] channel id=2 fps=25.00 captured=450 queue_length=0 skipped_ticks=0 worst_read_us=16991 worst_lateness_us=6671
+[I][00:06:03.632][20564] [app    ][STAT] channel id=3 fps=25.00 captured=450 queue_length=0 skipped_ticks=0 worst_read_us=18816 worst_lateness_us=6671
+[I][00:06:03.632][20564] [app    ][STAT] sync verified=450 locked=450 rejected=0 last_offset_us=0 worst_offset_us=56 last_locked=true
+[I][00:06:03.632][20564] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][00:06:03.632][20564] [app    ][STAT] trigger delayed_ticks=86 unwaited_ticks=0
+[I][00:06:03.632][20564] [app    ][STAT] output encoded_sets=450 stored_packets=1696 write_failures=0 discarded_at_stop=0 directory=output/webcam25\collector01_20261201_000545
+[W][00:06:20.740][9072] [sync   ][STAT] sync lost tick=876 frames=3 offset_us=0
+[I][00:06:20.740][9072] [sync   ][STAT] sync locked tick=877 offset_us=0
+[I][00:06:23.718][20564] [app    ][STAT] channel id=0 fps=25.00 captured=951 queue_length=0 skipped_ticks=1 worst_read_us=203888 worst_lateness_us=7428
+[I][00:06:23.718][20564] [app    ][STAT] channel id=1 fps=25.00 captured=952 queue_length=0 skipped_ticks=0 worst_read_us=18993 worst_lateness_us=8000
+[I][00:06:23.718][20564] [app    ][STAT] channel id=2 fps=25.00 captured=952 queue_length=0 skipped_ticks=0 worst_read_us=16991 worst_lateness_us=8000
+[I][00:06:23.718][20564] [app    ][STAT] channel id=3 fps=25.00 captured=952 queue_length=0 skipped_ticks=0 worst_read_us=18816 worst_lateness_us=8000
+[I][00:06:23.718][20564] [app    ][STAT] sync verified=952 locked=951 rejected=1 last_offset_us=0 worst_offset_us=66 last_locked=true
+[I][00:06:23.718][20564] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][00:06:23.718][20564] [app    ][STAT] trigger delayed_ticks=174 unwaited_ticks=1
+[I][00:06:23.718][20564] [app    ][STAT] output encoded_sets=951 stored_packets=3700 write_failures=0 discarded_at_stop=0 directory=output/webcam25\collector01_20261201_000545
+[I][00:06:43.576][20564] [app    ][LIFE] pipeline stop requested
+[I][00:06:43.917][9000] [app    ][LIFE] drain started stage=store queued=26
+[I][00:06:44.019][9072] [encode ][STAT] encode stage ended complete_sets=1447 incomplete_sets=1 late_frames=0 discarded=0
+[I][00:06:44.019][9000] [store  ][LIFE] segment closed channel=0 segment=0 file=ch0_20261201_000545.h264 packets=1447 bytes=91644516
+[I][00:06:44.019][9000] [store  ][LIFE] segment closed channel=1 segment=0 file=ch1_20261201_000545.h264 packets=1447 bytes=29224436
+[I][00:06:44.019][9000] [store  ][LIFE] segment closed channel=2 segment=0 file=ch2_20261201_000545.h264 packets=1447 bytes=29224436
+[I][00:06:44.019][9000] [store  ][LIFE] segment closed channel=3 segment=0 file=ch3_20261201_000545.h264 packets=1447 bytes=29224436
+[I][00:06:44.019][9000] [store  ][STAT] store stage ended segments=4 discarded=0 index_failures=0 directory=output/webcam25\collector01_20261201_000545
+[I][00:06:44.020][13340] [app    ][LIFE] pipeline ended ok=true error=none
+[I][00:06:44.020][20564] [sensor ][LIFE] sensor collector stopped read_total=605 written_total=586 write_failures=0 unsaved_total=19
+[I][00:06:44.020][20564] [app    ][LIFE] collection stopped ok=true reason=none
+[I][00:06:44.020][20564] [app    ][STAT] channel id=0 fps=25.00 captured=1447 queue_length=0 skipped_ticks=1 worst_read_us=203888 worst_lateness_us=7428
+[I][00:06:44.020][20564] [app    ][STAT] channel id=1 fps=25.00 captured=1448 queue_length=0 skipped_ticks=0 worst_read_us=18993 worst_lateness_us=8000
+[I][00:06:44.020][20564] [app    ][STAT] channel id=2 fps=25.00 captured=1448 queue_length=0 skipped_ticks=0 worst_read_us=16991 worst_lateness_us=8000
+[I][00:06:44.020][20564] [app    ][STAT] channel id=3 fps=25.00 captured=1448 queue_length=0 skipped_ticks=0 worst_read_us=18816 worst_lateness_us=8000
+[I][00:06:44.020][20564] [app    ][STAT] sync verified=1448 locked=1447 rejected=1 last_offset_us=0 worst_offset_us=265 last_locked=true
+[I][00:06:44.020][20564] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=26 packet_dropped=0
+[I][00:06:44.020][20564] [app    ][STAT] trigger delayed_ticks=176 unwaited_ticks=1
+[I][00:06:44.020][20564] [app    ][STAT] output encoded_sets=1447 stored_packets=5788 write_failures=0 discarded_at_stop=0 directory=output/webcam25\collector01_20261201_000545

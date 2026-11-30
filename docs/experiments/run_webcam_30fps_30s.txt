@@ -1,0 +1,315 @@
+[I][00:05:04.293][10368] [config ][CFG ] loaded collector_id=collector01 channels=4 fps=30 preset=veryfast zerolatency=false segment_s=180 cut_mode=force_keyframe queue_frame_sets=8 queue_packets=64
+[I][00:05:04.303][10368] [app    ][LIFE] pipeline started channels=4 fps=30 segment_s=180 cut_mode=force_keyframe
+[I][00:05:04.303][10368] [sensor ][LIFE] opened source=simulated_sensor seed=1
+[I][00:05:04.303][10368] [sensor ][LIFE] sensor collector started source=simulated_sensor period_ms=100
+[I][00:05:04.303][10368] [app    ][LIFE] collection started channels=4
+[I][00:05:04.303][10368] [app    ][CFG ] mqtt disabled reason=no_broker_url
+[I][00:05:04.303][10368] [app    ][CFG ] status report disabled reason=no_server_url_and_no_broker_url
+[I][00:05:04.316][10892] [capture][LIFE] opened url=output/testvideo/ch1_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=8
+[I][00:05:04.317][13492] [capture][LIFE] opened url=output/testvideo/ch3_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=8
+[I][00:05:04.319][11548] [capture][LIFE] opened url=output/testvideo/ch2_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=8
+[I][00:05:06.338][8016] [capture][LIFE] opened source=webcam_video device=0 width=1920 height=1080 fps=25.000 asked=1920x1080@30
+[I][00:05:06.341][7716] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][00:05:06.349][7716] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][00:05:06.352][7716] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][00:05:06.356][7716] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[W][00:05:06.680][7716] [sync   ][STAT] sync lost tick=0 frames=3 offset_us=0
+[I][00:05:06.839][7716] [sync   ][STAT] sync locked tick=9 offset_us=0
+[W][00:05:07.672][7716] [sync   ][STAT] sync lost tick=33 frames=3 offset_us=0
+[I][00:05:07.672][7716] [sync   ][STAT] sync locked tick=34 offset_us=0
+[I][00:05:07.741][10028] [store  ][LIFE] segment opened channel=0 segment=0 file=ch0_20261201_000506.h264 keyframe=true
+[I][00:05:07.743][10028] [store  ][LIFE] segment opened channel=1 segment=0 file=ch1_20261201_000506.h264 keyframe=true
+[I][00:05:07.745][10028] [store  ][LIFE] segment opened channel=2 segment=0 file=ch2_20261201_000506.h264 keyframe=true
+[I][00:05:07.746][10028] [store  ][LIFE] segment opened channel=3 segment=0 file=ch3_20261201_000506.h264 keyframe=true
+[W][00:05:07.838][7716] [sync   ][STAT] sync lost tick=38 frames=3 offset_us=0
+[I][00:05:07.838][7716] [sync   ][STAT] sync locked tick=39 offset_us=0
+[W][00:05:08.072][7716] [sync   ][STAT] sync lost tick=45 frames=3 offset_us=0
+[I][00:05:08.072][7716] [sync   ][STAT] sync locked tick=46 offset_us=0
+[W][00:05:08.238][7716] [sync   ][STAT] sync lost tick=50 frames=3 offset_us=0
+[I][00:05:08.238][7716] [sync   ][STAT] sync locked tick=51 offset_us=13
+[W][00:05:08.472][7716] [sync   ][STAT] sync lost tick=57 frames=3 offset_us=0
+[I][00:05:08.472][7716] [sync   ][STAT] sync locked tick=58 offset_us=0
+[W][00:05:08.638][7716] [sync   ][STAT] sync lost tick=62 frames=3 offset_us=0
+[I][00:05:08.638][7716] [sync   ][STAT] sync locked tick=63 offset_us=0
+[W][00:05:08.872][7716] [sync   ][STAT] sync lost tick=69 frames=3 offset_us=0
+[I][00:05:08.872][7716] [sync   ][STAT] sync locked tick=70 offset_us=0
+[W][00:05:09.038][7716] [sync   ][STAT] sync lost tick=74 frames=3 offset_us=0
+[I][00:05:09.038][7716] [sync   ][STAT] sync locked tick=75 offset_us=0
+[W][00:05:09.272][7716] [sync   ][STAT] sync lost tick=81 frames=3 offset_us=0
+[I][00:05:09.272][7716] [sync   ][STAT] sync locked tick=82 offset_us=0
+[W][00:05:09.438][7716] [sync   ][STAT] sync lost tick=86 frames=3 offset_us=0
+[I][00:05:09.438][7716] [sync   ][STAT] sync locked tick=87 offset_us=0
+[W][00:05:09.672][7716] [sync   ][STAT] sync lost tick=93 frames=3 offset_us=0
+[I][00:05:09.672][7716] [sync   ][STAT] sync locked tick=94 offset_us=3
+[W][00:05:09.838][7716] [sync   ][STAT] sync lost tick=98 frames=3 offset_us=0
+[I][00:05:09.838][7716] [sync   ][STAT] sync locked tick=99 offset_us=0
+[W][00:05:10.072][7716] [sync   ][STAT] sync lost tick=105 frames=3 offset_us=0
+[I][00:05:10.072][7716] [sync   ][STAT] sync locked tick=106 offset_us=0
+[W][00:05:10.238][7716] [sync   ][STAT] sync lost tick=110 frames=3 offset_us=0
+[I][00:05:10.238][7716] [sync   ][STAT] sync locked tick=111 offset_us=0
+[W][00:05:10.473][7716] [sync   ][STAT] sync lost tick=117 frames=3 offset_us=0
+[I][00:05:10.473][7716] [sync   ][STAT] sync locked tick=118 offset_us=21
+[W][00:05:10.638][7716] [sync   ][STAT] sync lost tick=122 frames=3 offset_us=0
+[I][00:05:10.638][7716] [sync   ][STAT] sync locked tick=123 offset_us=0
+[W][00:05:10.873][7716] [sync   ][STAT] sync lost tick=129 frames=3 offset_us=0
+[I][00:05:10.873][7716] [sync   ][STAT] sync locked tick=130 offset_us=0
+[W][00:05:11.038][7716] [sync   ][STAT] sync lost tick=134 frames=3 offset_us=0
+[I][00:05:11.038][7716] [sync   ][STAT] sync locked tick=135 offset_us=0
+[W][00:05:11.273][7716] [sync   ][STAT] sync lost tick=141 frames=3 offset_us=0
+[I][00:05:11.273][7716] [sync   ][STAT] sync locked tick=142 offset_us=0
+[W][00:05:11.438][7716] [sync   ][STAT] sync lost tick=146 frames=3 offset_us=0
+[I][00:05:11.438][7716] [sync   ][STAT] sync locked tick=147 offset_us=0
+[W][00:05:11.673][7716] [sync   ][STAT] sync lost tick=153 frames=3 offset_us=0
+[I][00:05:11.673][7716] [sync   ][STAT] sync locked tick=154 offset_us=51
+[W][00:05:11.838][7716] [sync   ][STAT] sync lost tick=158 frames=3 offset_us=0
+[I][00:05:11.838][7716] [sync   ][STAT] sync locked tick=159 offset_us=0
+[W][00:05:12.073][7716] [sync   ][STAT] sync lost tick=165 frames=3 offset_us=0
+[I][00:05:12.073][7716] [sync   ][STAT] sync locked tick=166 offset_us=0
+[W][00:05:12.238][7716] [sync   ][STAT] sync lost tick=170 frames=3 offset_us=0
+[I][00:05:12.238][7716] [sync   ][STAT] sync locked tick=171 offset_us=0
+[W][00:05:12.473][7716] [sync   ][STAT] sync lost tick=177 frames=3 offset_us=0
+[I][00:05:12.473][7716] [sync   ][STAT] sync locked tick=178 offset_us=0
+[W][00:05:12.638][7716] [sync   ][STAT] sync lost tick=182 frames=3 offset_us=0
+[I][00:05:12.638][7716] [sync   ][STAT] sync locked tick=183 offset_us=0
+[W][00:05:12.873][7716] [sync   ][STAT] sync lost tick=189 frames=3 offset_us=0
+[I][00:05:12.873][7716] [sync   ][STAT] sync locked tick=190 offset_us=0
+[W][00:05:13.038][7716] [sync   ][STAT] sync lost tick=194 frames=3 offset_us=0
+[I][00:05:13.038][7716] [sync   ][STAT] sync locked tick=195 offset_us=0
+[W][00:05:13.274][7716] [sync   ][STAT] sync lost tick=201 frames=3 offset_us=0
+[I][00:05:13.274][7716] [sync   ][STAT] sync locked tick=202 offset_us=0
+[W][00:05:13.438][7716] [sync   ][STAT] sync lost tick=206 frames=3 offset_us=0
+[I][00:05:13.438][7716] [sync   ][STAT] sync locked tick=207 offset_us=0
+[W][00:05:13.675][7716] [sync   ][STAT] sync lost tick=213 frames=3 offset_us=0
+[I][00:05:13.675][7716] [sync   ][STAT] sync locked tick=214 offset_us=0
+[W][00:05:13.838][7716] [sync   ][STAT] sync lost tick=218 frames=3 offset_us=0
+[I][00:05:13.838][7716] [sync   ][STAT] sync locked tick=219 offset_us=0
+[W][00:05:14.038][7716] [sync   ][STAT] sync lost tick=224 frames=3 offset_us=0
+[I][00:05:14.038][7716] [sync   ][STAT] sync locked tick=225 offset_us=0
+[W][00:05:14.238][7716] [sync   ][STAT] sync lost tick=230 frames=3 offset_us=0
+[I][00:05:14.238][7716] [sync   ][STAT] sync locked tick=231 offset_us=0
+[W][00:05:14.473][7716] [sync   ][STAT] sync lost tick=237 frames=3 offset_us=0
+[I][00:05:14.473][7716] [sync   ][STAT] sync locked tick=238 offset_us=0
+[W][00:05:14.638][7716] [sync   ][STAT] sync lost tick=242 frames=3 offset_us=0
+[I][00:05:14.638][7716] [sync   ][STAT] sync locked tick=243 offset_us=0
+[W][00:05:14.873][7716] [sync   ][STAT] sync lost tick=249 frames=3 offset_us=0
+[I][00:05:14.873][7716] [sync   ][STAT] sync locked tick=250 offset_us=0
+[W][00:05:15.038][7716] [sync   ][STAT] sync lost tick=254 frames=3 offset_us=0
+[I][00:05:15.038][7716] [sync   ][STAT] sync locked tick=255 offset_us=0
+[W][00:05:15.274][7716] [sync   ][STAT] sync lost tick=261 frames=3 offset_us=0
+[I][00:05:15.274][7716] [sync   ][STAT] sync locked tick=262 offset_us=0
+[W][00:05:15.438][7716] [sync   ][STAT] sync lost tick=266 frames=3 offset_us=0
+[I][00:05:15.438][7716] [sync   ][STAT] sync locked tick=267 offset_us=0
+[W][00:05:15.673][7716] [sync   ][STAT] sync lost tick=273 frames=3 offset_us=0
+[I][00:05:15.673][7716] [sync   ][STAT] sync locked tick=274 offset_us=0
+[W][00:05:15.838][7716] [sync   ][STAT] sync lost tick=278 frames=3 offset_us=0
+[I][00:05:15.838][7716] [sync   ][STAT] sync locked tick=279 offset_us=0
+[W][00:05:16.074][7716] [sync   ][STAT] sync lost tick=285 frames=3 offset_us=0
+[I][00:05:16.074][7716] [sync   ][STAT] sync locked tick=286 offset_us=0
+[W][00:05:16.238][7716] [sync   ][STAT] sync lost tick=290 frames=3 offset_us=0
+[I][00:05:16.238][7716] [sync   ][STAT] sync locked tick=291 offset_us=0
+[W][00:05:16.538][7716] [sync   ][STAT] sync lost tick=297 frames=3 offset_us=0
+[I][00:05:16.538][7716] [sync   ][STAT] sync locked tick=300 offset_us=0
+[W][00:05:16.638][7716] [sync   ][STAT] sync lost tick=302 frames=3 offset_us=0
+[I][00:05:16.638][7716] [sync   ][STAT] sync locked tick=303 offset_us=0
+[W][00:05:16.873][7716] [sync   ][STAT] sync lost tick=309 frames=3 offset_us=0
+[I][00:05:16.873][7716] [sync   ][STAT] sync locked tick=310 offset_us=0
+[W][00:05:17.038][7716] [sync   ][STAT] sync lost tick=314 frames=3 offset_us=0
+[I][00:05:17.038][7716] [sync   ][STAT] sync locked tick=315 offset_us=0
+[W][00:05:17.275][7716] [sync   ][STAT] sync lost tick=321 frames=3 offset_us=0
+[I][00:05:17.275][7716] [sync   ][STAT] sync locked tick=322 offset_us=0
+[W][00:05:17.438][7716] [sync   ][STAT] sync lost tick=326 frames=3 offset_us=0
+[I][00:05:17.438][7716] [sync   ][STAT] sync locked tick=327 offset_us=0
+[W][00:05:17.673][7716] [sync   ][STAT] sync lost tick=333 frames=3 offset_us=0
+[I][00:05:17.673][7716] [sync   ][STAT] sync locked tick=334 offset_us=0
+[W][00:05:17.838][7716] [sync   ][STAT] sync lost tick=338 frames=3 offset_us=0
+[I][00:05:17.838][7716] [sync   ][STAT] sync locked tick=339 offset_us=0
+[W][00:05:18.073][7716] [sync   ][STAT] sync lost tick=345 frames=3 offset_us=0
+[I][00:05:18.073][7716] [sync   ][STAT] sync locked tick=346 offset_us=0
+[W][00:05:18.238][7716] [sync   ][STAT] sync lost tick=350 frames=3 offset_us=0
+[I][00:05:18.238][7716] [sync   ][STAT] sync locked tick=351 offset_us=0
+[W][00:05:18.474][7716] [sync   ][STAT] sync lost tick=357 frames=3 offset_us=0
+[I][00:05:18.474][7716] [sync   ][STAT] sync locked tick=358 offset_us=0
+[W][00:05:18.638][7716] [sync   ][STAT] sync lost tick=362 frames=3 offset_us=0
+[I][00:05:18.638][7716] [sync   ][STAT] sync locked tick=363 offset_us=0
+[W][00:05:18.738][7716] [sync   ][STAT] sync lost tick=365 frames=3 offset_us=0
+[I][00:05:18.738][7716] [sync   ][STAT] sync locked tick=366 offset_us=0
+[W][00:05:18.905][7716] [sync   ][STAT] sync lost tick=370 frames=3 offset_us=0
+[I][00:05:18.905][7716] [sync   ][STAT] sync locked tick=371 offset_us=0
+[W][00:05:19.273][7716] [sync   ][STAT] sync lost tick=381 frames=3 offset_us=0
+[I][00:05:19.273][7716] [sync   ][STAT] sync locked tick=382 offset_us=0
+[W][00:05:19.438][7716] [sync   ][STAT] sync lost tick=386 frames=3 offset_us=0
+[I][00:05:19.438][7716] [sync   ][STAT] sync locked tick=387 offset_us=0
+[W][00:05:19.673][7716] [sync   ][STAT] sync lost tick=393 frames=3 offset_us=0
+[I][00:05:19.673][7716] [sync   ][STAT] sync locked tick=394 offset_us=0
+[W][00:05:19.838][7716] [sync   ][STAT] sync lost tick=398 frames=3 offset_us=0
+[I][00:05:19.838][7716] [sync   ][STAT] sync locked tick=399 offset_us=0
+[W][00:05:19.938][7716] [sync   ][STAT] sync lost tick=401 frames=3 offset_us=0
+[I][00:05:19.938][7716] [sync   ][STAT] sync locked tick=402 offset_us=0
+[W][00:05:20.238][7716] [sync   ][STAT] sync lost tick=410 frames=3 offset_us=0
+[I][00:05:20.239][7716] [sync   ][STAT] sync locked tick=411 offset_us=0
+[W][00:05:20.338][7716] [sync   ][STAT] sync lost tick=413 frames=3 offset_us=0
+[I][00:05:20.338][7716] [sync   ][STAT] sync locked tick=414 offset_us=0
+[W][00:05:20.638][7716] [sync   ][STAT] sync lost tick=422 frames=3 offset_us=0
+[I][00:05:20.638][7716] [sync   ][STAT] sync locked tick=423 offset_us=0
+[W][00:05:20.738][7716] [sync   ][STAT] sync lost tick=425 frames=3 offset_us=0
+[I][00:05:20.738][7716] [sync   ][STAT] sync locked tick=426 offset_us=0
+[W][00:05:21.038][7716] [sync   ][STAT] sync lost tick=434 frames=3 offset_us=0
+[I][00:05:21.038][7716] [sync   ][STAT] sync locked tick=435 offset_us=0
+[W][00:05:21.273][7716] [sync   ][STAT] sync lost tick=441 frames=3 offset_us=0
+[I][00:05:21.273][7716] [sync   ][STAT] sync locked tick=442 offset_us=0
+[W][00:05:21.438][7716] [sync   ][STAT] sync lost tick=446 frames=3 offset_us=0
+[I][00:05:21.438][7716] [sync   ][STAT] sync locked tick=447 offset_us=0
+[W][00:05:21.538][7716] [sync   ][STAT] sync lost tick=449 frames=3 offset_us=0
+[I][00:05:21.538][7716] [sync   ][STAT] sync locked tick=450 offset_us=0
+[W][00:05:21.838][7716] [sync   ][STAT] sync lost tick=458 frames=3 offset_us=0
+[I][00:05:21.838][7716] [sync   ][STAT] sync locked tick=459 offset_us=0
+[W][00:05:21.938][7716] [sync   ][STAT] sync lost tick=461 frames=3 offset_us=0
+[I][00:05:21.938][7716] [sync   ][STAT] sync locked tick=462 offset_us=0
+[W][00:05:22.238][7716] [sync   ][STAT] sync lost tick=470 frames=3 offset_us=0
+[I][00:05:22.238][7716] [sync   ][STAT] sync locked tick=471 offset_us=0
+[W][00:05:22.338][7716] [sync   ][STAT] sync lost tick=473 frames=3 offset_us=0
+[I][00:05:22.338][7716] [sync   ][STAT] sync locked tick=474 offset_us=0
+[W][00:05:22.505][7716] [sync   ][STAT] sync lost tick=478 frames=3 offset_us=0
+[I][00:05:22.505][7716] [sync   ][STAT] sync locked tick=479 offset_us=0
+[W][00:05:23.111][7716] [sync   ][STAT] sync lost tick=496 frames=3 offset_us=0
+[I][00:05:23.111][7716] [sync   ][STAT] sync locked tick=497 offset_us=0
+[W][00:05:23.272][7716] [sync   ][STAT] sync lost tick=501 frames=3 offset_us=0
+[I][00:05:23.272][7716] [sync   ][STAT] sync locked tick=502 offset_us=0
+[W][00:05:23.511][7716] [sync   ][STAT] sync lost tick=508 frames=3 offset_us=0
+[I][00:05:23.511][7716] [sync   ][STAT] sync locked tick=509 offset_us=0
+[W][00:05:23.672][7716] [sync   ][STAT] sync lost tick=513 frames=3 offset_us=0
+[I][00:05:23.672][7716] [sync   ][STAT] sync locked tick=514 offset_us=0
+[W][00:05:23.911][7716] [sync   ][STAT] sync lost tick=520 frames=3 offset_us=0
+[I][00:05:23.911][7716] [sync   ][STAT] sync locked tick=521 offset_us=0
+[W][00:05:24.072][7716] [sync   ][STAT] sync lost tick=525 frames=3 offset_us=0
+[I][00:05:24.072][7716] [sync   ][STAT] sync locked tick=526 offset_us=0
+[W][00:05:24.312][7716] [sync   ][STAT] sync lost tick=532 frames=3 offset_us=0
+[I][00:05:24.312][7716] [sync   ][STAT] sync locked tick=533 offset_us=0
+[I][00:05:24.372][10368] [app    ][STAT] channel id=0 fps=26.00 captured=442 queue_length=0 skipped_ticks=84 worst_read_us=496977 worst_lateness_us=8000
+[I][00:05:24.372][10368] [app    ][STAT] channel id=1 fps=30.00 captured=532 queue_length=0 skipped_ticks=3 worst_read_us=78108 worst_lateness_us=8003
+[I][00:05:24.372][10368] [app    ][STAT] channel id=2 fps=30.00 captured=534 queue_length=0 skipped_ticks=1 worst_read_us=28858 worst_lateness_us=8002
+[I][00:05:24.372][10368] [app    ][STAT] channel id=3 fps=30.00 captured=534 queue_length=0 skipped_ticks=1 worst_read_us=17253 worst_lateness_us=8002
+[I][00:05:24.372][10368] [app    ][STAT] sync verified=534 locked=440 rejected=94 last_offset_us=0 worst_offset_us=85 last_locked=true
+[I][00:05:24.372][10368] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][00:05:24.372][10368] [app    ][STAT] trigger delayed_ticks=135 unwaited_ticks=95
+[I][00:05:24.372][10368] [app    ][STAT] output encoded_sets=440 stored_packets=1656 write_failures=0 discarded_at_stop=0 directory=output/webcam\collector01_20261201_000506
+[W][00:05:24.472][7716] [sync   ][STAT] sync lost tick=537 frames=3 offset_us=0
+[I][00:05:24.472][7716] [sync   ][STAT] sync locked tick=538 offset_us=0
+[W][00:05:24.712][7716] [sync   ][STAT] sync lost tick=544 frames=3 offset_us=0
+[I][00:05:24.712][7716] [sync   ][STAT] sync locked tick=545 offset_us=0
+[W][00:05:24.872][7716] [sync   ][STAT] sync lost tick=549 frames=3 offset_us=0
+[I][00:05:24.872][7716] [sync   ][STAT] sync locked tick=550 offset_us=2
+[W][00:05:25.111][7716] [sync   ][STAT] sync lost tick=556 frames=3 offset_us=0
+[I][00:05:25.111][7716] [sync   ][STAT] sync locked tick=557 offset_us=0
+[W][00:05:25.272][7716] [sync   ][STAT] sync lost tick=561 frames=3 offset_us=0
+[I][00:05:25.272][7716] [sync   ][STAT] sync locked tick=562 offset_us=0
+[W][00:05:25.512][7716] [sync   ][STAT] sync lost tick=568 frames=3 offset_us=0
+[I][00:05:25.512][7716] [sync   ][STAT] sync locked tick=569 offset_us=0
+[W][00:05:25.672][7716] [sync   ][STAT] sync lost tick=573 frames=3 offset_us=0
+[I][00:05:25.672][7716] [sync   ][STAT] sync locked tick=574 offset_us=0
+[W][00:05:25.911][7716] [sync   ][STAT] sync lost tick=580 frames=3 offset_us=0
+[I][00:05:25.911][7716] [sync   ][STAT] sync locked tick=581 offset_us=0
+[W][00:05:26.072][7716] [sync   ][STAT] sync lost tick=585 frames=3 offset_us=0
+[I][00:05:26.072][7716] [sync   ][STAT] sync locked tick=586 offset_us=0
+[W][00:05:26.272][7716] [sync   ][STAT] sync lost tick=591 frames=3 offset_us=0
+[I][00:05:26.272][7716] [sync   ][STAT] sync locked tick=592 offset_us=0
+[W][00:05:26.473][7716] [sync   ][STAT] sync lost tick=597 frames=3 offset_us=0
+[I][00:05:26.473][7716] [sync   ][STAT] sync locked tick=598 offset_us=0
+[W][00:05:26.672][7716] [sync   ][STAT] sync lost tick=603 frames=3 offset_us=0
+[I][00:05:26.672][7716] [sync   ][STAT] sync locked tick=604 offset_us=0
+[W][00:05:26.738][7716] [sync   ][STAT] sync lost tick=605 frames=3 offset_us=0
+[I][00:05:26.738][7716] [sync   ][STAT] sync locked tick=606 offset_us=0
+[W][00:05:27.072][7716] [sync   ][STAT] sync lost tick=615 frames=3 offset_us=0
+[I][00:05:27.072][7716] [sync   ][STAT] sync locked tick=616 offset_us=0
+[W][00:05:27.138][7716] [sync   ][STAT] sync lost tick=617 frames=3 offset_us=0
+[I][00:05:27.138][7716] [sync   ][STAT] sync locked tick=618 offset_us=0
+[W][00:05:27.472][7716] [sync   ][STAT] sync lost tick=627 frames=3 offset_us=0
+[I][00:05:27.472][7716] [sync   ][STAT] sync locked tick=628 offset_us=0
+[W][00:05:27.538][7716] [sync   ][STAT] sync lost tick=629 frames=3 offset_us=0
+[I][00:05:27.538][7716] [sync   ][STAT] sync locked tick=630 offset_us=0
+[W][00:05:27.872][7716] [sync   ][STAT] sync lost tick=639 frames=3 offset_us=0
+[I][00:05:27.872][7716] [sync   ][STAT] sync locked tick=640 offset_us=0
+[W][00:05:27.938][7716] [sync   ][STAT] sync lost tick=641 frames=3 offset_us=0
+[I][00:05:27.938][7716] [sync   ][STAT] sync locked tick=642 offset_us=0
+[W][00:05:28.272][7716] [sync   ][STAT] sync lost tick=651 frames=3 offset_us=0
+[I][00:05:28.272][7716] [sync   ][STAT] sync locked tick=652 offset_us=0
+[W][00:05:28.338][7716] [sync   ][STAT] sync lost tick=653 frames=3 offset_us=0
+[I][00:05:28.338][7716] [sync   ][STAT] sync locked tick=654 offset_us=0
+[W][00:05:28.672][7716] [sync   ][STAT] sync lost tick=663 frames=3 offset_us=0
+[I][00:05:28.672][7716] [sync   ][STAT] sync locked tick=664 offset_us=0
+[W][00:05:28.738][7716] [sync   ][STAT] sync lost tick=665 frames=3 offset_us=0
+[I][00:05:28.738][7716] [sync   ][STAT] sync locked tick=666 offset_us=0
+[W][00:05:29.072][7716] [sync   ][STAT] sync lost tick=675 frames=3 offset_us=0
+[I][00:05:29.072][7716] [sync   ][STAT] sync locked tick=676 offset_us=0
+[W][00:05:29.138][7716] [sync   ][STAT] sync lost tick=677 frames=3 offset_us=0
+[I][00:05:29.138][7716] [sync   ][STAT] sync locked tick=678 offset_us=0
+[W][00:05:29.472][7716] [sync   ][STAT] sync lost tick=687 frames=3 offset_us=0
+[I][00:05:29.472][7716] [sync   ][STAT] sync locked tick=688 offset_us=0
+[W][00:05:29.538][7716] [sync   ][STAT] sync lost tick=689 frames=3 offset_us=0
+[I][00:05:29.538][7716] [sync   ][STAT] sync locked tick=690 offset_us=0
+[W][00:05:29.872][7716] [sync   ][STAT] sync lost tick=699 frames=3 offset_us=0
+[I][00:05:29.872][7716] [sync   ][STAT] sync locked tick=700 offset_us=0
+[W][00:05:29.938][7716] [sync   ][STAT] sync lost tick=701 frames=3 offset_us=0
+[I][00:05:29.938][7716] [sync   ][STAT] sync locked tick=702 offset_us=0
+[W][00:05:30.272][7716] [sync   ][STAT] sync lost tick=711 frames=3 offset_us=0
+[I][00:05:30.272][7716] [sync   ][STAT] sync locked tick=712 offset_us=0
+[W][00:05:30.338][7716] [sync   ][STAT] sync lost tick=713 frames=3 offset_us=0
+[I][00:05:30.338][7716] [sync   ][STAT] sync locked tick=714 offset_us=0
+[W][00:05:30.638][7716] [sync   ][STAT] sync lost tick=722 frames=3 offset_us=0
+[I][00:05:30.639][7716] [sync   ][STAT] sync locked tick=723 offset_us=0
+[W][00:05:30.738][7716] [sync   ][STAT] sync lost tick=725 frames=3 offset_us=0
+[I][00:05:30.738][7716] [sync   ][STAT] sync locked tick=726 offset_us=1
+[W][00:05:31.038][7716] [sync   ][STAT] sync lost tick=734 frames=3 offset_us=0
+[I][00:05:31.038][7716] [sync   ][STAT] sync locked tick=735 offset_us=0
+[W][00:05:31.138][7716] [sync   ][STAT] sync lost tick=737 frames=3 offset_us=0
+[I][00:05:31.138][7716] [sync   ][STAT] sync locked tick=738 offset_us=0
+[W][00:05:31.438][7716] [sync   ][STAT] sync lost tick=746 frames=3 offset_us=0
+[I][00:05:31.438][7716] [sync   ][STAT] sync locked tick=747 offset_us=0
+[W][00:05:31.538][7716] [sync   ][STAT] sync lost tick=749 frames=3 offset_us=0
+[I][00:05:31.538][7716] [sync   ][STAT] sync locked tick=750 offset_us=0
+[W][00:05:31.838][7716] [sync   ][STAT] sync lost tick=758 frames=3 offset_us=0
+[I][00:05:31.838][7716] [sync   ][STAT] sync locked tick=759 offset_us=0
+[W][00:05:31.938][7716] [sync   ][STAT] sync lost tick=761 frames=3 offset_us=0
+[I][00:05:31.938][7716] [sync   ][STAT] sync locked tick=762 offset_us=0
+[W][00:05:32.238][7716] [sync   ][STAT] sync lost tick=770 frames=3 offset_us=0
+[I][00:05:32.238][7716] [sync   ][STAT] sync locked tick=771 offset_us=0
+[W][00:05:32.338][7716] [sync   ][STAT] sync lost tick=773 frames=3 offset_us=0
+[I][00:05:32.338][7716] [sync   ][STAT] sync locked tick=774 offset_us=0
+[W][00:05:32.638][7716] [sync   ][STAT] sync lost tick=782 frames=3 offset_us=0
+[I][00:05:32.638][7716] [sync   ][STAT] sync locked tick=783 offset_us=0
+[W][00:05:32.738][7716] [sync   ][STAT] sync lost tick=785 frames=3 offset_us=0
+[I][00:05:32.738][7716] [sync   ][STAT] sync locked tick=786 offset_us=0
+[W][00:05:33.038][7716] [sync   ][STAT] sync lost tick=794 frames=3 offset_us=0
+[I][00:05:33.038][7716] [sync   ][STAT] sync locked tick=795 offset_us=0
+[W][00:05:33.138][7716] [sync   ][STAT] sync lost tick=797 frames=3 offset_us=0
+[I][00:05:33.138][7716] [sync   ][STAT] sync locked tick=798 offset_us=0
+[W][00:05:33.438][7716] [sync   ][STAT] sync lost tick=806 frames=3 offset_us=0
+[I][00:05:33.438][7716] [sync   ][STAT] sync locked tick=807 offset_us=0
+[W][00:05:33.538][7716] [sync   ][STAT] sync lost tick=809 frames=3 offset_us=0
+[I][00:05:33.538][7716] [sync   ][STAT] sync locked tick=810 offset_us=0
+[W][00:05:33.838][7716] [sync   ][STAT] sync lost tick=818 frames=3 offset_us=0
+[I][00:05:33.838][7716] [sync   ][STAT] sync locked tick=819 offset_us=0
+[W][00:05:33.938][7716] [sync   ][STAT] sync lost tick=821 frames=3 offset_us=0
+[I][00:05:33.938][7716] [sync   ][STAT] sync locked tick=822 offset_us=0
+[W][00:05:34.238][7716] [sync   ][STAT] sync lost tick=830 frames=3 offset_us=0
+[I][00:05:34.238][7716] [sync   ][STAT] sync locked tick=831 offset_us=0
+[I][00:05:34.337][10368] [app    ][LIFE] pipeline stop requested
+[W][00:05:34.619][7716] [sync   ][STAT] sync lost tick=833 frames=3 offset_us=0
+[I][00:05:34.680][10028] [app    ][LIFE] drain started stage=store queued=26
+[I][00:05:34.776][7716] [encode ][STAT] encode stage ended complete_sets=688 incomplete_sets=145 late_frames=0 discarded=0
+[I][00:05:34.776][10028] [store  ][LIFE] segment closed channel=0 segment=0 file=ch0_20261201_000506.h264 packets=688 bytes=29450432
+[I][00:05:34.777][10028] [store  ][LIFE] segment closed channel=1 segment=0 file=ch1_20261201_000506.h264 packets=688 bytes=14152391
+[I][00:05:34.777][10028] [store  ][LIFE] segment closed channel=2 segment=0 file=ch2_20261201_000506.h264 packets=688 bytes=14112956
+[I][00:05:34.777][10028] [store  ][LIFE] segment closed channel=3 segment=0 file=ch3_20261201_000506.h264 packets=688 bytes=14112956
+[I][00:05:34.777][10028] [store  ][STAT] store stage ended segments=4 discarded=0 index_failures=0 directory=output/webcam\collector01_20261201_000506
+[I][00:05:34.777][1956] [app    ][LIFE] pipeline ended ok=true error=none
+[I][00:05:34.777][10368] [sensor ][LIFE] sensor collector stopped read_total=305 written_total=284 write_failures=0 unsaved_total=21
+[I][00:05:34.778][10368] [app    ][LIFE] collection stopped ok=true reason=none
+[I][00:05:34.778][10368] [app    ][STAT] channel id=0 fps=24.19 captured=690 queue_length=0 skipped_ticks=134 worst_read_us=496977 worst_lateness_us=8000
+[I][00:05:34.778][10368] [app    ][STAT] channel id=1 fps=30.00 captured=831 queue_length=0 skipped_ticks=3 worst_read_us=78108 worst_lateness_us=8019
+[I][00:05:34.778][10368] [app    ][STAT] channel id=2 fps=30.00 captured=833 queue_length=0 skipped_ticks=1 worst_read_us=28858 worst_lateness_us=8002
+[I][00:05:34.778][10368] [app    ][STAT] channel id=3 fps=30.00 captured=833 queue_length=0 skipped_ticks=1 worst_read_us=17253 worst_lateness_us=8002
+[I][00:05:34.778][10368] [app    ][STAT] sync verified=833 locked=688 rejected=145 last_offset_us=0 worst_offset_us=197 last_locked=false
+[I][00:05:34.778][10368] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=26 packet_dropped=0
+[I][00:05:34.778][10368] [app    ][STAT] trigger delayed_ticks=195 unwaited_ticks=146
+[I][00:05:34.778][10368] [app    ][STAT] output encoded_sets=688 stored_packets=2752 write_failures=0 discarded_at_stop=0 directory=output/webcam\collector01_20261201_000506

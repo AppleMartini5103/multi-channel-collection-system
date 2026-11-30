@@ -253,7 +253,7 @@ Each channel names its input in `capture.channels[]`.
 | `type` | `path` | Implementation | Verified by |
 |---|---|---|---|
 | `file` | a file path | `FileVideoSource`, FFmpeg | unit tests and every measurement in this document |
-| `webcam` | a device index, 0 to 63 | `WebcamVideoSource`, OpenCV `VideoCapture` | unit tests against a fake device and the colour conversion. **Not run with a real camera** |
+| `webcam` | a device index, 0 to 63 | `WebcamVideoSource`, OpenCV `VideoCapture` | unit tests against a fake device and the colour conversion; one real USB camera as one of four channels (section 10) |
 | `network` | `rtsp://...` or `http://...` | `NetworkStreamVideoSource`, FFmpeg | HLS over HTTP, including a lost and restored server. **RTSP not run**: no stream server at hand. `https` is refused |
 
 | `sensor.type` | Implementation | |
@@ -473,7 +473,7 @@ configuration key against its range.
 
 | | |
 |---|---|
-| A real webcam | no device at hand |
+| Several webcams at once | one USB camera was at hand. As channel 0 next to three files it opened at 1920x1080 and delivered 25 fps although 30 was asked. At `capture.fps` 25: 60 s, 1,448 sets, 1 rejected, worst offset 0.265 ms. At 30 the camera has no frame for one tick in six and those sets are rejected (145 of 833 in 30 s). Logs: `docs/experiments/run_webcam_*.txt` |
 | RTSP | no stream server at hand; HLS only |
 | The collector on Linux | not built. Only the server, in its container |
 | TLS beyond the test setup | server certificates from a self-signed test CA are verified; there are no client certificates and no accounts |
