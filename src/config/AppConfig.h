@@ -36,6 +36,9 @@ struct app_config {
     std::chrono::milliseconds releaseWaitLimit{8};  // the release of a tick waits this long for a late channel
     // pictures a file channel decodes ahead of its ticks. 0 reads at the tick as before (user decision 2026-12-01)
     size_t readAheadFrames = 4;
+    // pictures a camera or a stream channel holds back so that a late one costs no tick. 0 turns it off
+    // (user decision 2026-12-06)
+    size_t jitterBufferFrames = 3;
     std::vector<channel_config> channels;
     std::string encoderPreset = "veryfast";  // provisional until the benchmark, user decision 2026-11-29
     bool encoderZeroLatency = false;

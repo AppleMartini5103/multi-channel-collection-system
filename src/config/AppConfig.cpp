@@ -23,6 +23,9 @@ constexpr int64_t MAX_RELEASE_WAIT_MS = 16;
 // the ceiling of the setting (user decision 2026-12-06). measured: 11.9 MB a picture over four 1080p
 // channels, 94 MB at 8. the longest file read seen was 51 ms, less than two pictures
 constexpr int64_t MAX_READ_AHEAD_FRAMES = 8;
+// the ceiling of the setting, the same as for the read-ahead (user decision 2026-12-06). every picture
+// held delays the channel by one period: 8 are 0.27 s at 30 fps
+constexpr int64_t MAX_JITTER_BUFFER_FRAMES = 8;
 constexpr uint64_t MAX_SEGMENT_SECONDS = 86400;  // one day
 constexpr size_t MAX_QUEUE_FRAME_SETS = 1024;
 constexpr size_t MAX_QUEUE_PACKETS = 65536;
@@ -140,6 +143,12 @@ config_load_result parseAppConfig(const std::string& text) {
             return refuse("capture.read_ahead_frames must be between 0 and 8");
         }
         config.readAheadFrames = static_cast<size_t>(readAheadFrames);
+        const int64_t jitterBufferFrames =
+            capture.value("jitter_buffer_frames", static_cast<int64_t>(config.jitterBufferFrames));
+        if (jitterBufferFrames < 0 || jitterBufferFrames > MAX_JITTER_BUFFER_FRAMES) {
+            return refuse("capture.jitter_buffer_frames must be between 0 and 8");
+        }
+        config.jitterBufferFrames = static_cast<size_t>(jitterBufferFrames);
         if (!capture.contains("channels") || !capture.at("channels").is_array()) {
             return refuse("capture.channels must be an array");
         }

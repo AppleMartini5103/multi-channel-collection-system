@@ -9,6 +9,7 @@
 #include "model/CollectorStatus.h"
 #include "source/CsvSensorSource.h"
 #include "source/FileVideoSource.h"
+#include "source/JitterBufferVideoSource.h"
 #include "source/NetworkStreamVideoSource.h"
 #include "source/ReadAheadVideoSource.h"
 #include "source/SimulatedSensorSource.h"
@@ -20,6 +21,15 @@ namespace {
 // assignment overview: 2 MP (1920x1080) video input
 constexpr int REQUESTED_CAMERA_WIDTH = 1920;
 constexpr int REQUESTED_CAMERA_HEIGHT = 1080;
+
+// a camera and a stream deliver at their own pace: a few pictures are held back so that a late one
+// does not leave its tick without a frame
+std::unique_ptr<IVideoSource> withJitterBuffer(std::unique_ptr<IVideoSource> live, const app_config& config) {
+    if (config.jitterBufferFrames == 0) {
+        return live;
+    }
+    return std::make_unique<JitterBufferVideoSource>(std::move(live), config.jitterBufferFrames);
+}
 
 std::vector<std::unique_ptr<IVideoSource>> makeSources(const app_config& config, size_t channelCount,
                                                        std::string& error) {
@@ -38,14 +48,15 @@ std::vector<std::unique_ptr<IVideoSource>> makeSources(const app_config& config,
             request.width = REQUESTED_CAMERA_WIDTH;
             request.height = REQUESTED_CAMERA_HEIGHT;
             request.fps = config.fps;
-            sources.push_back(std::make_unique<WebcamVideoSource>(request, makeOpenCvCameraDevice()));
+            sources.push_back(
+                withJitterBuffer(std::make_unique<WebcamVideoSource>(request, makeOpenCvCameraDevice()), config));
             continue;
         }
         if (channel.type == channel_source_type::network) {
             network_stream_config streamConfig;
             streamConfig.url = channel.path;
             streamConfig.decoderThreads = config.decoderThreads;
-            sources.push_back(std::make_unique<NetworkStreamVideoSource>(streamConfig));
+            sources.push_back(withJitterBuffer(std::make_unique<NetworkStreamVideoSource>(streamConfig), config));
             continue;
         }
         file_video_config fileConfig;
