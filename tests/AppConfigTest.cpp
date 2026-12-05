@@ -380,3 +380,24 @@ TEST_CASE("AppConfig chooses the library of a webcam channel by name", "[config]
         REQUIRE_FALSE(refused.error.empty());
     }
 }
+
+TEST_CASE("AppConfig chooses the encoder by name", "[config]") {
+    const config_load_result plain = parseAppConfig(withSection(R"("encoder": { "preset": "veryfast" })"));
+    REQUIRE(plain.config.has_value());
+    REQUIRE(plain.config->encoderBackend == encoder_backend::x264);
+
+    const config_load_result x264 = parseAppConfig(withSection(R"("encoder": { "backend": "x264" })"));
+    REQUIRE(x264.config.has_value());
+    REQUIRE(x264.config->encoderBackend == encoder_backend::x264);
+
+    const config_load_result ffmpeg = parseAppConfig(withSection(R"("encoder": { "backend": "ffmpeg" })"));
+    REQUIRE(ffmpeg.config.has_value());
+    REQUIRE(ffmpeg.config->encoderBackend == encoder_backend::ffmpeg);
+
+    for (const char* text : {R"("encoder": { "backend": "" })", R"("encoder": { "backend": "FFMPEG" })",
+                             R"("encoder": { "backend": "nvenc" })", R"("encoder": { "backend": 0 })"}) {
+        const config_load_result refused = parseAppConfig(withSection(text));
+        REQUIRE_FALSE(refused.config.has_value());
+        REQUIRE_FALSE(refused.error.empty());
+    }
+}

@@ -22,6 +22,11 @@ enum class channel_source_type {
     network
 };
 
+enum class encoder_backend {
+    x264,   // libx264 called directly
+    ffmpeg  // libx264 called through libavcodec
+};
+
 enum class camera_backend {
     opencv,  // OpenCV VideoCapture
     ccap     // ccap
@@ -56,6 +61,8 @@ struct app_config {
     std::vector<channel_config> channels;
     std::string encoderPreset = "veryfast";  // provisional until the benchmark, user decision 2026-11-29
     bool encoderZeroLatency = false;
+    // the way the encoder library is called (user decision 2026-12-06). the default is the one used so far
+    encoder_backend encoderBackend = encoder_backend::x264;
     int encoderThreads = 0;
     std::filesystem::path outputDir = "output";
     uint64_t segmentSeconds = 180;

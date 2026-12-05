@@ -4,6 +4,7 @@
 #include <utility>
 #include <vector>
 
+#include "encoder/FfmpegEncoder.h"
 #include "encoder/X264Encoder.h"
 #include "model/CaptureLimits.h"
 #include "model/CollectorStatus.h"
@@ -165,9 +166,14 @@ bool CollectorController::start() {
         return false;
     }
     std::unique_ptr<CapturePipeline> pipeline =
-        std::make_unique<CapturePipeline>(makePipelineConfig(_config, channelCount), std::move(sources), []() {
-            return std::unique_ptr<IEncoder>(std::make_unique<X264Encoder>());
-        });
+        std::make_unique<CapturePipeline>(makePipelineConfig(_config, channelCount), std::move(sources),
+                                          [backend = _config.encoderBackend]() -> std::unique_ptr<IEncoder> {
+                                              // the way the encoder library is called is a setting (encoder.backend)
+                                              if (backend == encoder_backend::ffmpeg) {
+                                                  return std::make_unique<FfmpegEncoder>();
+                                              }
+                                              return std::make_unique<X264Encoder>();
+                                          });
     if (!pipeline->start()) {
         return false;
     }

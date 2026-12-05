@@ -14,6 +14,7 @@
     ]
   },
   "encoder": {
+    "backend": "x264",
     "preset": "veryfast",
     "zerolatency": false,
     "threads": 0

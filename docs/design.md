@@ -99,7 +99,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | sensor | `src/sensor` | 센서를 주기마다 읽는 스레드 `SensorCollector` |
 | pipeline | `src/pipeline` | 캡처, 인코딩, 저장 단계와 그 사이의 큐, 공통 눈금, 동기 판정 |
 | source | `src/source` | `IVideoSource`, `ISensorSource` 와 구현 |
-| encoder, storage | `src/encoder`, `src/storage` | `IEncoder` 와 x264 구현, 간격별 파일 기록 |
+| encoder, storage | `src/encoder`, `src/storage` | `IEncoder` 와 두 구현 (x264 를 직접 부르는 것, libavcodec 을 거쳐 부르는 것), 간격별 파일 기록 |
 | network | `src/network` | HTTP 전송, MQTT 클라이언트, 상태 전송 스레드, 주소 검사 |
 | protocol | `src/protocol` | 상태 JSON 과 제어 JSON 의 직렬화와 검사. 수집기와 서버가 함께 쓴다 |
 | config | `src/config` | 설정 파서와 타입 있는 설정 구조체 |
@@ -249,6 +249,7 @@ classDiagram
     ISensorSource <|.. CsvSensorSource
     ISensorSource <|.. SimulatedSensorSource
     IEncoder <|.. X264Encoder
+    IEncoder <|.. FfmpegEncoder
     IStatusSender <|.. HttpStatusSender
     IStatusSender <|.. CurlStatusSender
     IStatusSender <|.. MqttStatusSender
@@ -689,6 +690,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | `capture.read_ahead_frames` | 4 | 0~8. 파일 채널이 눈금보다 앞서 해독해 두는 프레임 수. 0 은 미리 읽지 않음. 기본값은 사용자 결정 2026-12-01. 상한 8 은 사용자 결정 2026-12-06 이다. 처음에는 16 이었다. 메모리는 쟀다: 1080p 네 채널에서 한 장 늘릴 때마다 11.9 MB, 8 장이면 94 MB, 16 장이면 190 MB 가 는다 (`docs/experiments` 10 절). 파일 읽기에서 본 가장 긴 지연은 0.05 초로 두 장이 안 된다. 8 장 (0.27 초분) 을 넘겨야 할 측정이 없어서 내렸다 |
 | `capture.jitter_buffer_frames` | 3 | 0~8. 웹캠과 스트림 채널이 내주기 전에 쥐고 있는 프레임 수. 0 은 쥐지 않음. 기본값과 키는 사용자 결정 2026-12-06. 상한 8 은 미리 읽기의 상한과 맞춘 값이다. 한 장마다 그 채널의 영상이 한 눈금 늦게 저장된다 (4.13 절, `docs/experiments` 13 절) |
 | `capture.channels[]` | 없음. 필수 | 3~4 개 (과제 개요). `type` 은 `file`, `webcam`, `network`. `path` 필수. 웹캠의 `path` 는 장치 번호 0~63. 네트워크의 `path` 는 `rtsp://` 또는 `http://` 주소, 1024 자 이하. `loop` 는 파일 전용. `backend` 는 웹캠 전용이고 `opencv` (기본값) 또는 `ccap`: 카메라를 읽는 라이브러리를 고른다. 다른 값과 웹캠이 아닌 채널의 `backend` 는 거절. 사용자 결정 2026-12-06. 측정은 `docs/experiments` 18 절 |
+| `encoder.backend` | `x264` | `x264` (libx264 를 직접 부름) 또는 `ffmpeg` (같은 libx264 를 libavcodec 을 거쳐 부름). 다른 값은 거절. 두 구현의 계약 (Annex B, IDR 마다 SPS 와 PPS, 눈금을 pts 로, 요청한 그림을 IDR 로) 은 같다. 사용자 결정 2026-12-06. 측정은 `docs/experiments` 19 절 |
 | `encoder.preset` | `veryfast` | x264 의 preset 이름 |
 | `encoder.zerolatency` | false | |
 | `encoder.threads` | 0 (인코더가 정함) | 0~64 |
@@ -777,7 +779,7 @@ build_project_window.bat rebuild    REM wipe build\ first
 | nlohmann/json | 3.12.0 | JSON (헤더만) | 사용 중 |
 | Catch2 | 3.11.0 | 단위 시험. 프로젝트와 함께 소스에서 빌드, 배포물에 넣지 않음 | 사용 중 |
 | x264 | stable b35605ac | H.264 인코딩 (과제가 지정). `build_3rdparty` 스크립트로 빌드 | 사용 중 |
-| FFmpeg | 8.0.1 | 파일과 네트워크 영상의 디먹싱, 디코딩. `build_3rdparty` 스크립트로 빌드 | 사용 중 |
+| FFmpeg | 8.0.1 | 파일과 네트워크 영상의 디먹싱, 디코딩. 인코더는 libx264 하나 (`FfmpegEncoder`), 그래서 GPL 로 빌드한다. `build_3rdparty` 스크립트로 빌드 | 사용 중 |
 | OpenCV | 4.14.0 | 웹캠 (과제가 지정). `core`, `imgproc`, `videoio` 만. 코덱과 화면 기능은 뺌. `build_3rdparty` 스크립트로 빌드 | 사용 중 |
 | ccap | 1.7.4 | 웹캠을 읽는 두 번째 라이브러리 (`CcapCameraDevice`). 카메라 읽기만 켜고 (파일 재생, 파일 쓰기, 도구, 시험은 뺌) 정적 링크. 아카이브를 빌드 폴더에 풀어 프로젝트와 함께 빌드한다 | 사용 중 |
 | OpenSSL | 3.5.9 | TLS. Windows 에서는 `build_3rdparty_window.bat` 이 압축 파일에서 빌드 (Windows 용 Perl 필요). Linux 에서는 시스템의 것 (`libssl-dev`) | 사용 중 |
@@ -798,7 +800,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 
 ## 11. Test Strategy
 
-단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 200 개 시험, 9,248 개 단언이 통과한다 (Windows x64, `Release`, 2026-12-05). 같은 시험이 Ubuntu 24.04 의 GCC 13.3 에서도 통과한다. 실제 브로커가 필요한 시험 4 개는 환경 변수가 없으면 건너뛴다. 평문 2 개는 `MQTT_TEST_BROKER`, TLS 2 개는 `MQTT_TEST_TLS_BROKER` 와 `MQTT_TEST_CA_FILE` 이다.
+단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 267 개 시험 중 263 개, 10,518 개 단언이 통과한다 (Windows x64, `Release`, 2026-12-06). Ubuntu 24.04 의 GCC 13.3 에서는 2026-12-01 까지의 191 개만 돌려 통과했고, 그 뒤에 더한 76 개는 Windows 에서만 돌렸다. 실제 브로커가 필요한 시험 4 개는 환경 변수가 없으면 건너뛴다. 평문 2 개는 `MQTT_TEST_BROKER`, TLS 2 개는 `MQTT_TEST_TLS_BROKER` 와 `MQTT_TEST_CA_FILE` 이다.
 
 | 대상 | 확인하는 것 |
 | --- | --- |
@@ -845,7 +847,7 @@ collection-system/
 │   ├── component/                # StatusBuilder
 │   ├── config/                   # AppConfig
 │   ├── core/                     # BoundedQueue, IComponent, UvLoop, MessageBus, StateSlot
-│   ├── encoder/                  # IEncoder, X264Encoder
+│   ├── encoder/                  # IEncoder, X264Encoder, FfmpegEncoder
 │   ├── model/                    # VideoFrame, SensorSample, CaptureLimits, CollectorStatus
 │   ├── network/                  # StatusReporter, IStatusSender and its senders, MqttClient, ServerUrl
 │   ├── pipeline/                 # CapturePipeline, TickTrigger, StageQueue, FrameClock, FrameSetAssembler, SyncVerifier
@@ -887,6 +889,7 @@ collection-system/
 | ccap 으로 읽는 웹캠 (`CcapCameraDevice`, `capture.channels[].backend`) | 구현됨. Windows 에서 시험과 60 초 실행. 가진 카메라에서 ccap 은 초당 15 장만 주어 30 fps 에서 묶음의 절반이 탈락한다 (`docs/experiments` 18 절). 이유는 확인하지 못함. Linux 빌드와 실행은 하지 않음 |
 | 영상 입력의 네트워크 구현 (`NetworkStreamVideoSource`, RTSP 와 HTTP 위의 HLS) | 구현됨. HLS 는 자동 시험, RTSP 는 공개 스트림 네 개를 네 채널로 받아 확인함 (`docs/experiments` 7 절). https 는 받지 않음. FFmpeg 를 TLS 없이 빌드했다 |
 | libx264 인코더 `X264Encoder` (`IEncoder`) | 구현됨 |
+| libavcodec 을 거치는 libx264 인코더 (`FfmpegEncoder`, `encoder.backend`) | 구현됨. Windows 에서 시험과 60 초 실행 (`docs/experiments` 19 절). Linux 에서 FFmpeg 을 다시 빌드하고 실행하는 것은 하지 않음 |
 | 캡처, 인코딩, 저장 단계 스레드와 `std::future` 종료 전파 (`CapturePipeline`) | 구현됨 |
 | 간격별 영상 파일 분할 (`SegmentWriter`), 인덱스 파일 (`IndexFile`) | 구현됨 |
 | 센서 읽기와 간격별 파일 저장 (`SensorCollector`, `SensorFileWriter`) | 구현됨 |

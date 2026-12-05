@@ -79,7 +79,7 @@ for required in "$X264_ARCHIVE" "$FFMPEG_ARCHIVE" "$OPENCV_ARCHIVE"; do
         exit 1
     fi
 done
-for tool in make nasm tar cmake; do
+for tool in make nasm tar cmake pkg-config; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "[ERROR] $tool was not found" >&2
         exit 1
@@ -108,9 +108,17 @@ echo "[2/4] FFmpeg ($FFMPEG_NAME)"
 tar -xf "$FFMPEG_ARCHIVE" -C "$WORK_DIR/src"
 (
     cd "$WORK_DIR/src/$FFMPEG_NAME"
-    # only what the file and network video sources need: demux, decode, scale. No encoders,
-    # no GPL parts; H.264 encoding goes through x264 directly.
-    ./configure --prefix="$PREFIX_ARG" "${FFMPEG_FLAGS[@]}" \
+    # only what the file and network video sources need (demux, decode, scale) and one encoder:
+    # libx264, the x264 built above, for the encoder variant encoder.backend "ffmpeg". libx264
+    # makes this build of FFmpeg GPL; the collector links x264 directly and is GPL either way.
+    # FFmpeg finds x264 through its pkg-config file in the prefix
+    if [ "$PLATFORM" = windows-x64 ]; then
+        # the file says -lx264, which the MSVC linker reads as x264.lib; x264 installs libx264.lib
+        cp "$PREFIX/lib/libx264.lib" "$PREFIX/lib/x264.lib"
+    fi
+    PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" ./configure --prefix="$PREFIX_ARG" "${FFMPEG_FLAGS[@]}" \
+        --pkg-config-flags=--static \
+        --enable-gpl --enable-libx264 \
         --enable-static --disable-shared \
         --disable-programs --disable-doc --disable-debug \
         --disable-autodetect --disable-everything \
@@ -119,12 +127,14 @@ tar -xf "$FFMPEG_ARCHIVE" -C "$WORK_DIR/src"
         --enable-protocol=file,tcp,udp,rtp,http,hls \
         --enable-demuxer=mov,avi,matroska,mpegts,flv,h264,hevc,rtsp,rtp,sdp,hls \
         --enable-decoder=h264,hevc,mpeg4,mjpeg,mpeg2video,rawvideo \
+        --enable-encoder=libx264 \
         --enable-parser=h264,hevc,mpeg4video,mjpeg,mpegvideo \
         --enable-bsf=h264_mp4toannexb,hevc_mp4toannexb,extract_extradata \
         >"$WORK_DIR/ffmpeg-configure.log" 2>&1
     make -j"$JOBS" >"$WORK_DIR/ffmpeg-make.log" 2>&1
     make install >"$WORK_DIR/ffmpeg-install.log" 2>&1
 )
+rm -f "$PREFIX/lib/x264.lib"
 
 echo "[3/4] OpenCV ($OPENCV_NAME)"
 tar -xf "$OPENCV_ARCHIVE" -C "$WORK_DIR/src"

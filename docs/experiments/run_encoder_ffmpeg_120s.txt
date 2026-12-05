@@ -1,0 +1,169 @@
+[I][06:59:07.633][14664] [config ][CFG ] loaded collector_id=collector01 channels=4 fps=30 preset=veryfast zerolatency=false segment_s=180 cut_mode=force_keyframe queue_frame_sets=8 queue_packets=64
+[I][06:59:07.633][14664] [app    ][CMD ] action action=start count=0 running=false effects=1
+[I][06:59:07.634][14664] [app    ][LIFE] pipeline started channels=4 fps=30 segment_s=180 cut_mode=force_keyframe
+[I][06:59:07.634][14664] [sensor ][LIFE] opened source=simulated_sensor seed=1
+[I][06:59:07.634][14664] [sensor ][LIFE] sensor collector started source=simulated_sensor period_ms=100
+[I][06:59:07.634][14664] [app    ][LIFE] collection started channels=4
+[I][06:59:07.636][14664] [mqtt   ][LIFE] mqtt client started broker=tcp://127.0.0.1:1883 client_id=collector01
+[I][06:59:07.637][14664] [status ][CFG ] http client sender=http_status_sender
+[I][06:59:07.637][14664] [status ][LIFE] status reporter started senders=2 period_ms=20000 retry_delay_ms=10000
+[I][06:59:07.638][19192] [mqtt   ][NET ] connected broker=tcp://127.0.0.1:1883 client_id=collector01
+[I][06:59:07.638][19192] [mqtt   ][NET ] subscribed topic=video/control qos=1
+[I][06:59:07.642][22128] [capture][LIFE] opened url=output/testvideo/ch0_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][06:59:07.642][22128] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][06:59:07.642][11644] [capture][LIFE] opened url=output/testvideo/ch2_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][06:59:07.642][11644] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][06:59:07.642][10144] [capture][LIFE] opened url=output/testvideo/ch3_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][06:59:07.642][10144] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][06:59:07.642][12800] [capture][LIFE] opened url=output/testvideo/ch1_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][06:59:07.642][12800] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][06:59:07.654][11644] [capture][LIFE] first picture channel=2 first_read_ms=12 dropped_before_start=0
+[I][06:59:07.654][22128] [capture][LIFE] first picture channel=0 first_read_ms=11 dropped_before_start=0
+[I][06:59:07.654][12800] [capture][LIFE] first picture channel=1 first_read_ms=11 dropped_before_start=0
+[I][06:59:07.654][10144] [capture][LIFE] first picture channel=3 first_read_ms=11 dropped_before_start=0
+[libx264 @ 00000229A8BE01C0] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[libx264 @ 00000229A8BE01C0] profile High, level 4.0, 4:2:0, 8-bit
+[I][06:59:07.657][25660] [encode ][LIFE] opened encoder=ffmpeg_libx264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[libx264 @ 00000229A8BDFE40] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[libx264 @ 00000229A8BDFE40] profile High, level 4.0, 4:2:0, 8-bit
+[I][06:59:07.659][25660] [encode ][LIFE] opened encoder=ffmpeg_libx264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[libx264 @ 00000229A6F4B700] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[libx264 @ 00000229A6F4B700] profile High, level 4.0, 4:2:0, 8-bit
+[I][06:59:07.661][25660] [encode ][LIFE] opened encoder=ffmpeg_libx264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[libx264 @ 00000229A6F4B340] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[libx264 @ 00000229A6F4B340] profile High, level 4.0, 4:2:0, 8-bit
+[I][06:59:07.663][25660] [encode ][LIFE] opened encoder=ffmpeg_libx264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][06:59:08.724][6620] [store  ][LIFE] segment opened channel=0 segment=0 file=ch0_20261206_065907.h264 keyframe=true
+[I][06:59:08.725][6620] [store  ][LIFE] segment opened channel=1 segment=0 file=ch1_20261206_065907.h264 keyframe=true
+[I][06:59:08.727][6620] [store  ][LIFE] segment opened channel=2 segment=0 file=ch2_20261206_065907.h264 keyframe=true
+[I][06:59:08.729][6620] [store  ][LIFE] segment opened channel=3 segment=0 file=ch3_20261206_065907.h264 keyframe=true
+[I][06:59:27.734][14664] [app    ][STAT] channel id=0 fps=30.00 captured=597 queue_length=0 skipped_ticks=0 worst_read_us=22 worst_lateness_us=189
+[I][06:59:27.734][14664] [app    ][STAT] channel id=1 fps=30.00 captured=597 queue_length=0 skipped_ticks=0 worst_read_us=11 worst_lateness_us=189
+[I][06:59:27.734][14664] [app    ][STAT] channel id=2 fps=30.00 captured=597 queue_length=0 skipped_ticks=0 worst_read_us=10 worst_lateness_us=189
+[I][06:59:27.734][14664] [app    ][STAT] channel id=3 fps=30.00 captured=597 queue_length=0 skipped_ticks=0 worst_read_us=9 worst_lateness_us=189
+[I][06:59:27.734][14664] [app    ][STAT] sync verified=597 locked=597 rejected=0 last_offset_us=0 worst_offset_us=166 last_locked=true
+[I][06:59:27.734][14664] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][06:59:27.734][14664] [app    ][STAT] trigger delayed_ticks=2 unwaited_ticks=0
+[I][06:59:27.734][14664] [app    ][STAT] output encoded_sets=597 stored_packets=2284 write_failures=0 discarded_at_stop=0 directory=output/enc_check/out_ffmpeg\collector01_20261206_065907
+[I][06:59:47.770][14664] [app    ][STAT] channel id=0 fps=30.00 captured=1198 queue_length=0 skipped_ticks=0 worst_read_us=22 worst_lateness_us=315
+[I][06:59:47.770][14664] [app    ][STAT] channel id=1 fps=30.00 captured=1198 queue_length=0 skipped_ticks=0 worst_read_us=15 worst_lateness_us=315
+[I][06:59:47.770][14664] [app    ][STAT] channel id=2 fps=30.00 captured=1198 queue_length=0 skipped_ticks=0 worst_read_us=12 worst_lateness_us=315
+[I][06:59:47.770][14664] [app    ][STAT] channel id=3 fps=30.00 captured=1198 queue_length=0 skipped_ticks=0 worst_read_us=262 worst_lateness_us=315
+[I][06:59:47.770][14664] [app    ][STAT] sync verified=1198 locked=1198 rejected=0 last_offset_us=0 worst_offset_us=166 last_locked=true
+[I][06:59:47.770][14664] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][06:59:47.770][14664] [app    ][STAT] trigger delayed_ticks=3 unwaited_ticks=0
+[I][06:59:47.770][14664] [app    ][STAT] output encoded_sets=1198 stored_packets=4688 write_failures=0 discarded_at_stop=0 directory=output/enc_check/out_ffmpeg\collector01_20261206_065907
+[I][07:00:07.689][26188] [capture][LIFE] file restarted path=output/testvideo/ch2_1920x1080_30fps_60s.mp4 loops=1
+[I][07:00:07.690][2132] [capture][LIFE] file restarted path=output/testvideo/ch0_1920x1080_30fps_60s.mp4 loops=1
+[I][07:00:07.690][304] [capture][LIFE] file restarted path=output/testvideo/ch1_1920x1080_30fps_60s.mp4 loops=1
+[I][07:00:07.690][976] [capture][LIFE] file restarted path=output/testvideo/ch3_1920x1080_30fps_60s.mp4 loops=1
+[I][07:00:07.821][14664] [app    ][STAT] channel id=0 fps=30.00 captured=1799 queue_length=0 skipped_ticks=0 worst_read_us=22 worst_lateness_us=315
+[I][07:00:07.821][14664] [app    ][STAT] channel id=1 fps=30.00 captured=1799 queue_length=0 skipped_ticks=0 worst_read_us=15 worst_lateness_us=315
+[I][07:00:07.821][14664] [app    ][STAT] channel id=2 fps=30.00 captured=1799 queue_length=0 skipped_ticks=0 worst_read_us=12 worst_lateness_us=315
+[I][07:00:07.821][14664] [app    ][STAT] channel id=3 fps=30.00 captured=1799 queue_length=0 skipped_ticks=0 worst_read_us=262 worst_lateness_us=315
+[I][07:00:07.821][14664] [app    ][STAT] sync verified=1799 locked=1799 rejected=0 last_offset_us=0 worst_offset_us=174 last_locked=true
+[I][07:00:07.821][14664] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][07:00:07.821][14664] [app    ][STAT] trigger delayed_ticks=6 unwaited_ticks=0
+[I][07:00:07.821][14664] [app    ][STAT] output encoded_sets=1799 stored_packets=7092 write_failures=0 discarded_at_stop=0 directory=output/enc_check/out_ffmpeg\collector01_20261206_065907
+[I][07:00:27.882][14664] [app    ][STAT] channel id=0 fps=30.00 captured=2401 queue_length=0 skipped_ticks=0 worst_read_us=22 worst_lateness_us=2447
+[I][07:00:27.882][14664] [app    ][STAT] channel id=1 fps=30.00 captured=2401 queue_length=0 skipped_ticks=0 worst_read_us=15 worst_lateness_us=2447
+[I][07:00:27.882][14664] [app    ][STAT] channel id=2 fps=30.00 captured=2401 queue_length=0 skipped_ticks=0 worst_read_us=12 worst_lateness_us=2447
+[I][07:00:27.882][14664] [app    ][STAT] channel id=3 fps=30.00 captured=2401 queue_length=0 skipped_ticks=0 worst_read_us=262 worst_lateness_us=2447
+[I][07:00:27.882][14664] [app    ][STAT] sync verified=2401 locked=2401 rejected=0 last_offset_us=0 worst_offset_us=174 last_locked=true
+[I][07:00:27.882][14664] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][07:00:27.882][14664] [app    ][STAT] trigger delayed_ticks=10 unwaited_ticks=0
+[I][07:00:27.882][14664] [app    ][STAT] output encoded_sets=2401 stored_packets=9500 write_failures=0 discarded_at_stop=0 directory=output/enc_check/out_ffmpeg\collector01_20261206_065907
+[I][07:00:47.942][14664] [app    ][STAT] channel id=0 fps=30.00 captured=3003 queue_length=0 skipped_ticks=0 worst_read_us=22 worst_lateness_us=2447
+[I][07:00:47.942][14664] [app    ][STAT] channel id=1 fps=30.00 captured=3003 queue_length=0 skipped_ticks=0 worst_read_us=21 worst_lateness_us=2447
+[I][07:00:47.942][14664] [app    ][STAT] channel id=2 fps=30.00 captured=3003 queue_length=0 skipped_ticks=0 worst_read_us=13 worst_lateness_us=2447
+[I][07:00:47.942][14664] [app    ][STAT] channel id=3 fps=30.00 captured=3003 queue_length=0 skipped_ticks=0 worst_read_us=262 worst_lateness_us=2447
+[I][07:00:47.942][14664] [app    ][STAT] sync verified=3003 locked=3003 rejected=0 last_offset_us=0 worst_offset_us=174 last_locked=true
+[I][07:00:47.942][14664] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][07:00:47.942][14664] [app    ][STAT] trigger delayed_ticks=11 unwaited_ticks=0
+[I][07:00:47.942][14664] [app    ][STAT] output encoded_sets=3003 stored_packets=11908 write_failures=0 discarded_at_stop=0 directory=output/enc_check/out_ffmpeg\collector01_20261206_065907
+[I][07:01:07.688][2132] [capture][LIFE] file restarted path=output/testvideo/ch0_1920x1080_30fps_60s.mp4 loops=2
+[I][07:01:07.689][304] [capture][LIFE] file restarted path=output/testvideo/ch1_1920x1080_30fps_60s.mp4 loops=2
+[I][07:01:07.689][976] [capture][LIFE] file restarted path=output/testvideo/ch3_1920x1080_30fps_60s.mp4 loops=2
+[I][07:01:07.690][26188] [capture][LIFE] file restarted path=output/testvideo/ch2_1920x1080_30fps_60s.mp4 loops=2
+[I][07:01:07.719][14664] [app    ][CMD ] action action=shutdown count=0 running=true effects=1
+[I][07:01:07.719][14664] [app    ][LIFE] pipeline stop requested
+[I][07:01:07.741][6620] [app    ][LIFE] drain started stage=store queued=26
+[libx264 @ 00000229A8BE01C0] frame I:15    Avg QP:10.02  size: 47740
+[libx264 @ 00000229A8BE01C0] frame P:2038  Avg QP:17.75  size: 22837
+[libx264 @ 00000229A8BE01C0] frame B:1543  Avg QP:28.36  size: 14062
+[libx264 @ 00000229A8BE01C0] consecutive B-frames: 22.1% 58.5% 11.0%  8.5%
+[libx264 @ 00000229A8BE01C0] mb I  I16..4: 90.0%  1.5%  8.5%
+[libx264 @ 00000229A8BE01C0] mb P  I16..4:  3.9%  0.4%  0.4%  P16..4:  4.1%  2.6%  1.8%  0.0%  0.0%    skip:86.8%
+[libx264 @ 00000229A8BE01C0] mb B  I16..4:  0.3%  0.0%  0.0%  B16..8:  5.3%  2.2%  0.4%  direct: 2.5%  skip:89.2%  L0:39.1% L1:35.2% BI:25.7%
+[libx264 @ 00000229A8BE01C0] 8x8 transform intra:8.0% inter:6.8%
+[libx264 @ 00000229A8BE01C0] coded y,uvDC,uvAC intra: 10.9% 24.6% 21.2% inter: 3.4% 6.7% 5.9%
+[libx264 @ 00000229A8BE01C0] i16 v,h,dc,p: 89%  9%  2%  0%
+[libx264 @ 00000229A8BE01C0] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu: 11% 29% 36%  5%  2%  1%  6%  3%  6%
+[libx264 @ 00000229A8BE01C0] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 30% 27% 26%  4%  2%  2%  4%  3%  3%
+[libx264 @ 00000229A8BE01C0] i8c dc,h,v,p: 70% 15% 14%  2%
+[libx264 @ 00000229A8BE01C0] Weighted P-Frames: Y:0.0% UV:0.0%
+[libx264 @ 00000229A8BE01C0] kb/s:4602.13
+[libx264 @ 00000229A8BDFE40] frame I:15    Avg QP:10.02  size: 47740
+[libx264 @ 00000229A8BDFE40] frame P:2038  Avg QP:17.75  size: 22837
+[libx264 @ 00000229A8BDFE40] frame B:1543  Avg QP:28.36  size: 14062
+[libx264 @ 00000229A8BDFE40] consecutive B-frames: 22.1% 58.5% 11.0%  8.5%
+[libx264 @ 00000229A8BDFE40] mb I  I16..4: 90.0%  1.5%  8.5%
+[libx264 @ 00000229A8BDFE40] mb P  I16..4:  3.9%  0.4%  0.4%  P16..4:  4.1%  2.6%  1.8%  0.0%  0.0%    skip:86.8%
+[libx264 @ 00000229A8BDFE40] mb B  I16..4:  0.3%  0.0%  0.0%  B16..8:  5.3%  2.2%  0.4%  direct: 2.5%  skip:89.2%  L0:39.1% L1:35.2% BI:25.7%
+[libx264 @ 00000229A8BDFE40] 8x8 transform intra:8.0% inter:6.8%
+[libx264 @ 00000229A8BDFE40] coded y,uvDC,uvAC intra: 10.9% 24.6% 21.2% inter: 3.4% 6.7% 5.9%
+[libx264 @ 00000229A8BDFE40] i16 v,h,dc,p: 89%  9%  2%  0%
+[libx264 @ 00000229A8BDFE40] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu: 11% 29% 36%  5%  2%  1%  6%  3%  6%
+[libx264 @ 00000229A8BDFE40] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 30% 27% 26%  4%  2%  2%  4%  3%  3%
+[libx264 @ 00000229A8BDFE40] i8c dc,h,v,p: 70% 15% 14%  2%
+[libx264 @ 00000229A8BDFE40] Weighted P-Frames: Y:0.0% UV:0.0%
+[libx264 @ 00000229A8BDFE40] kb/s:4602.13
+[libx264 @ 00000229A6F4B700] frame I:15    Avg QP:10.02  size: 47740
+[libx264 @ 00000229A6F4B700] frame P:2038  Avg QP:17.75  size: 22837
+[libx264 @ 00000229A6F4B700] frame B:1543  Avg QP:28.36  size: 14062
+[libx264 @ 00000229A6F4B700] consecutive B-frames: 22.1% 58.5% 11.0%  8.5%
+[libx264 @ 00000229A6F4B700] mb I  I16..4: 90.0%  1.5%  8.5%
+[libx264 @ 00000229A6F4B700] mb P  I16..4:  3.9%  0.4%  0.4%  P16..4:  4.1%  2.6%  1.8%  0.0%  0.0%    skip:86.8%
+[libx264 @ 00000229A6F4B700] mb B  I16..4:  0.3%  0.0%  0.0%  B16..8:  5.3%  2.2%  0.4%  direct: 2.5%  skip:89.2%  L0:39.1% L1:35.2% BI:25.7%
+[libx264 @ 00000229A6F4B700] 8x8 transform intra:8.0% inter:6.8%
+[libx264 @ 00000229A6F4B700] coded y,uvDC,uvAC intra: 10.9% 24.6% 21.2% inter: 3.4% 6.7% 5.9%
+[libx264 @ 00000229A6F4B700] i16 v,h,dc,p: 89%  9%  2%  0%
+[libx264 @ 00000229A6F4B700] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu: 11% 29% 36%  5%  2%  1%  6%  3%  6%
+[libx264 @ 00000229A6F4B700] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 30% 27% 26%  4%  2%  2%  4%  3%  3%
+[libx264 @ 00000229A6F4B700] i8c dc,h,v,p: 70% 15% 14%  2%
+[libx264 @ 00000229A6F4B700] Weighted P-Frames: Y:0.0% UV:0.0%
+[libx264 @ 00000229A6F4B700] kb/s:4602.13
+[libx264 @ 00000229A6F4B340] frame I:15    Avg QP:10.02  size: 47740
+[libx264 @ 00000229A6F4B340] frame P:2038  Avg QP:17.75  size: 22837
+[libx264 @ 00000229A6F4B340] frame B:1543  Avg QP:28.36  size: 14062
+[libx264 @ 00000229A6F4B340] consecutive B-frames: 22.1% 58.5% 11.0%  8.5%
+[libx264 @ 00000229A6F4B340] mb I  I16..4: 90.0%  1.5%  8.5%
+[libx264 @ 00000229A6F4B340] mb P  I16..4:  3.9%  0.4%  0.4%  P16..4:  4.1%  2.6%  1.8%  0.0%  0.0%    skip:86.8%
+[libx264 @ 00000229A6F4B340] mb B  I16..4:  0.3%  0.0%  0.0%  B16..8:  5.3%  2.2%  0.4%  direct: 2.5%  skip:89.2%  L0:39.1% L1:35.2% BI:25.7%
+[libx264 @ 00000229A6F4B340] 8x8 transform intra:8.0% inter:6.8%
+[libx264 @ 00000229A6F4B340] coded y,uvDC,uvAC intra: 10.9% 24.6% 21.2% inter: 3.4% 6.7% 5.9%
+[libx264 @ 00000229A6F4B340] i16 v,h,dc,p: 89%  9%  2%  0%
+[libx264 @ 00000229A6F4B340] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu: 11% 29% 36%  5%  2%  1%  6%  3%  6%
+[libx264 @ 00000229A6F4B340] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 30% 27% 26%  4%  2%  2%  4%  3%  3%
+[libx264 @ 00000229A6F4B340] i8c dc,h,v,p: 70% 15% 14%  2%
+[libx264 @ 00000229A6F4B340] Weighted P-Frames: Y:0.0% UV:0.0%
+[libx264 @ 00000229A6F4B340] kb/s:4602.13
+[I][07:01:07.850][25660] [encode ][STAT] encode stage ended complete_sets=3596 incomplete_sets=0 late_frames=0 discarded=0
+[I][07:01:07.850][6620] [store  ][LIFE] segment closed channel=0 segment=0 file=ch0_20261206_065907.h264 packets=3596 bytes=68955300
+[I][07:01:07.851][6620] [store  ][LIFE] segment closed channel=1 segment=0 file=ch1_20261206_065907.h264 packets=3596 bytes=68955300
+[I][07:01:07.851][6620] [store  ][LIFE] segment closed channel=2 segment=0 file=ch2_20261206_065907.h264 packets=3596 bytes=68955300
+[I][07:01:07.851][6620] [store  ][LIFE] segment closed channel=3 segment=0 file=ch3_20261206_065907.h264 packets=3596 bytes=68955300
+[I][07:01:07.851][6620] [store  ][STAT] store stage ended segments=4 discarded=0 index_failures=0 directory=output/enc_check/out_ffmpeg\collector01_20261206_065907
+[I][07:01:07.851][10236] [app    ][LIFE] pipeline ended ok=true error=none
+[I][07:01:07.851][14664] [sensor ][LIFE] sensor collector stopped read_total=1203 written_total=1202 write_failures=0 unsaved_total=1
+[I][07:01:07.851][14664] [app    ][LIFE] collection stopped ok=true reason=none
+[I][07:01:07.851][14664] [status ][LIFE] status reporter stopped sent_total=12 failed_total=0 retry_total=0
+[I][07:01:07.959][14664] [mqtt   ][LIFE] mqtt client stopped connect_total=1 lost_total=0 published_total=6 received_total=0
+[I][07:01:07.959][14664] [app    ][STAT] channel id=0 fps=30.00 captured=3596 queue_length=0 skipped_ticks=0 worst_read_us=27 worst_lateness_us=2447
+[I][07:01:07.959][14664] [app    ][STAT] channel id=1 fps=30.00 captured=3596 queue_length=0 skipped_ticks=0 worst_read_us=21 worst_lateness_us=2447
+[I][07:01:07.959][14664] [app    ][STAT] channel id=2 fps=30.00 captured=3596 queue_length=0 skipped_ticks=0 worst_read_us=13 worst_lateness_us=2447
+[I][07:01:07.959][14664] [app    ][STAT] channel id=3 fps=30.00 captured=3596 queue_length=0 skipped_ticks=0 worst_read_us=262 worst_lateness_us=2447
+[I][07:01:07.959][14664] [app    ][STAT] sync verified=3596 locked=3596 rejected=0 last_offset_us=0 worst_offset_us=191 last_locked=true
+[I][07:01:07.959][14664] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=26 packet_dropped=0
+[I][07:01:07.959][14664] [app    ][STAT] trigger delayed_ticks=14 unwaited_ticks=0
+[I][07:01:07.959][14664] [app    ][STAT] output encoded_sets=3596 stored_packets=14384 write_failures=0 discarded_at_stop=0 directory=output/enc_check/out_ffmpeg\collector01_20261206_065907
