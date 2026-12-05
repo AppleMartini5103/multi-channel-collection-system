@@ -48,8 +48,11 @@ std::vector<std::unique_ptr<IVideoSource>> makeSources(const app_config& config,
             request.width = REQUESTED_CAMERA_WIDTH;
             request.height = REQUESTED_CAMERA_HEIGHT;
             request.fps = config.fps;
+            // the library that reads the camera is a setting of the channel (capture.channels[].backend)
+            std::unique_ptr<ICameraDevice> device =
+                channel.backend == camera_backend::ccap ? makeCcapCameraDevice() : makeOpenCvCameraDevice();
             sources.push_back(
-                withJitterBuffer(std::make_unique<WebcamVideoSource>(request, makeOpenCvCameraDevice()), config));
+                withJitterBuffer(std::make_unique<WebcamVideoSource>(request, std::move(device)), config));
             continue;
         }
         if (channel.type == channel_source_type::network) {
