@@ -31,7 +31,7 @@ constexpr const char* DEFAULT_CONTROL_TOPIC = "video/control";  // assignment 3.
 // of the collector (user decision 2026-11-28); applying it here is an assumption of the implementation
 constexpr std::chrono::milliseconds PUBLISH_TIMEOUT(3000);
 // rows the history keeps before the oldest go (P5). chosen by the implementation: at one status
-// every 20 s it is 23 days. the size of the file at this bound is in docs/experiments, section 15
+// every 20 s it is 23 days. the size of the file at this bound is in docs/experiments, section 14
 constexpr size_t MAX_HISTORY_ROWS = 100000;
 
 // set by the signal handler, read by the main thread. a function-local static instead of a

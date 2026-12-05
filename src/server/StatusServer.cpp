@@ -37,7 +37,7 @@ constexpr int HTTP_UNAVAILABLE = 503;
 constexpr size_t MAX_BODY_BYTES = static_cast<size_t>(64) * 1024;
 
 // statuses handed out by one GET /status/history: without a limit, and at most. chosen by the
-// implementation. the size and the time of the largest answer are in docs/experiments, section 15
+// implementation. the size and the time of the largest answer are in docs/experiments, section 14
 constexpr size_t DEFAULT_HISTORY_LIMIT = 20;
 constexpr size_t MAX_HISTORY_LIMIT = 1000;
 // digits of MAX_HISTORY_LIMIT: a longer text cannot be a valid limit and is not converted at all
