@@ -1,0 +1,6 @@
+read_ahead_frames,duration_s,peak_working_set_mb,peak_private_mb,avg_cores,verified,rejected,worst_read_us
+0,60,1874,2226,2.48,1794,1,2898
+1,60,1886,2236,2.46,1796,0,37
+4,60,1922,2276,2.49,1795,0,140
+8,60,1968,2310,2.49,1793,1,25
+16,60,2064,2410,2.43,1794,0,62

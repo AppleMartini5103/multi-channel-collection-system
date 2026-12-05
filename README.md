@@ -390,9 +390,15 @@ It showed two different causes.
 - **A late wake-up.** In a run of 54 minutes, four of the five missed ticks had a read of 1 ms and a
   thread that had been waiting for 32 ms: it was asleep, was signalled 2 ms before the tick, and was
   not running 10 ms later. This is the scheduler, not the collector's work, and reading ahead does
-  not touch it. Why the scheduler was late is not established. In the soak of section 9 all four
-  such misses fell into the five minutes in which other work was being done on the same machine,
-  and none into the 47 minutes after it; that is a coincidence in time, not a proof.
+  not touch it. Why the scheduler was late is not established. In the soak of section 9 the four
+  such misses fell into five minutes near the start and none into the 47 minutes after; two of
+  them came while other commands were being run on the same machine and two a few minutes later.
+  Starting processes again and again, and receiving eight network streams in the background, did
+  not bring a single one about in five minutes each. What did change it was the priority: two
+  collectors run side by side for 30 minutes, one with its capture threads at
+  `THREAD_PRIORITY_HIGHEST` and one at `THREAD_PRIORITY_TIME_CRITICAL`, had 12 late wake-ups and
+  one event of 3. The collector now uses the higher one. It is fewer, not none (section 9), and
+  which thread kept the capture thread off its core was not seen: that takes a scheduler trace.
 
 On Linux the same record explained a much larger loss, and there the cause could be removed: see
 section 10.
@@ -520,6 +526,7 @@ configuration key against its range.
 | Smoke, Linux | `build_project_linux.sh`, `build_docker_linux.sh`, `tools/run_integration_test.sh` | built, images built, 17 of 17 checks, worst offset 0.019 ms |
 | Soak, Windows, 1 hour | collector, status server and broker; 4 channels 1920x1080 30 fps made from a camera recording; the process sampled every minute | see below |
 | A webcam and three RTSP streams | a USB camera (1920x1080, 30 fps) as channel 0 and three public traffic camera streams as channels 1 to 3, 140 s | 4,209 sets, 4,203 within 2 ms, 6 rejected, worst offset 0.164 ms; see below. [run_webcam_rtsp_after.txt](docs/experiments/run_webcam_rtsp_after.txt) |
+| Soak, live inputs, 1 hour | collector, status server and broker; a USB camera and three public RTSP streams, all 1920x1080 30 fps | see below |
 | RTSP | four public traffic camera streams (640x480 and 720x480) as the four channels, 120 s | 3,525 sets, all within 2 ms, worst offset 0.099 ms. [run_rtsp_4ch_120s.txt](docs/experiments/run_rtsp_4ch_120s.txt) |
 
 The soak, 3,600 s:
@@ -539,6 +546,28 @@ The samples are in [soak_windows_samples.csv](docs/experiments/soak_windows_samp
 in [run_soak_windows_3600s.txt](docs/experiments/run_soak_windows_3600s.txt). The input is heavier
 than the test pattern of section 6 (a real scene, 8.6 Mbit/s per channel against 4.6), which is why
 the CPU is higher here. A soak on Linux was not run.
+
+The soak with live inputs, 3,600 s:
+
+| | |
+|---|---|
+| Frame sets | 107,921 verified, 106,346 within 2 ms, 1,575 rejected (1.46 %) |
+| Worst offset of a complete set | 0.954 ms |
+| Queue drops, write failures | 0, 0 |
+| Status | 180 by HTTP and 180 by MQTT sent, 0 failed; 60 of 60 `GET /status` answered 200 |
+| Memory (working set) | 1,854 MB after 1 minute, 1,977 MB after 30, 1,917 MB after 59 |
+| CPU | 2.23 cores on average |
+
+| Why a set was rejected | Events | Sets |
+|---|---|---|
+| A public stream stood still for 0.95 to 5 s; four times it was lost and connected again | 9 | 1,505 |
+| One frame of the camera or a stream came late (40 to 219 ms after the one before) | 39 | 51 |
+| A late wake-up (section 5.3) | 15 | 19 |
+
+Every rejected set lacks a frame; no complete set was above 2 ms. The collector recorded each
+loss of a stream, connected again after 2 s and ran on. The samples are in
+[soak_webcam_rtsp_samples.csv](docs/experiments/soak_webcam_rtsp_samples.csv), the log in
+[run_soak_webcam_rtsp_3600s.txt](docs/experiments/run_soak_webcam_rtsp_3600s.txt).
 
 ### Starting with live inputs
 
