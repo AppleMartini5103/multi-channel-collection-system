@@ -684,6 +684,7 @@ tools/           integration test, test video generator, convention check
 | OpenSSL | 3.5.9 | TLS for HTTP and MQTT. Built from the archive on Windows, the system's on Linux | Apache-2.0 |
 | cpp-httplib | 0.67.0 | HTTP client and server | MIT |
 | libcurl | 8.23.0 | second HTTP client of the status (`status.http_client`: `curl`) | curl |
+| SQLite | 3.54.1 | status history of the server (`--db`) | public domain |
 | nlohmann/json | 3.12.0 | JSON | MIT |
 | spdlog | 1.16.0 | logging | MIT |
 | Catch2 | 3.11.0 | tests | BSL-1.0 |

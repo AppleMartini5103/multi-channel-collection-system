@@ -781,6 +781,7 @@ build_project_window.bat rebuild    REM wipe build\ first
 | OpenSSL | 3.5.9 | TLS. Windows 에서는 `build_3rdparty_window.bat` 이 압축 파일에서 빌드 (Windows 용 Perl 필요). Linux 에서는 시스템의 것 (`libssl-dev`) | 사용 중 |
 | cpp-httplib | 0.67.0 | HTTP 클라이언트와 서버 (헤더만) | 사용 중 |
 | libcurl | 8.23.0 | 두 번째 HTTP 클라이언트 (`CurlStatusSender`). HTTP 와 HTTPS 만 켜고, TLS 는 위의 OpenSSL, 정적 링크. 아카이브를 빌드 폴더에 풀어 프로젝트와 함께 빌드한다 | 사용 중 |
+| SQLite | 3.54.1 | 상태 서버의 상태 이력. amalgamation 의 소스 두 파일을 빌드 폴더에 풀어 정적으로 포함 | 사용 중 |
 | Eclipse Paho MQTT C | 1.3.16 | MQTT 클라이언트. 압축 파일을 빌드 폴더에 풀어 프로젝트와 함께 빌드 | 사용 중 |
 
 상태 서버는 영상 라이브러리 없이 빌드된다. CMake 옵션 `BUILD_COLLECTOR=OFF` 가 수집기와 시험을 빼고 `status_server` 만 남긴다. Docker 이미지는 둘이다. 빌드 환경을 담은 base 와, 그 위에서 빌드한 서버다. 이미지의 버전은 `docker/versions.env` 한 곳에만 적는다. 서버의 Dockerfile 은 `VERSION` 의 기본값을 두지 않아서, 인자를 빠뜨린 빌드는 옛 base 를 집는 대신 멈춘다. 서버는 SQLite 를 정적으로 포함한다 (`3rdparty/sqlite` 의 amalgamation 3.54.1, 소스 두 파일). 이미지의 `/data` 는 서버 사용자가 쓸 수 있는 폴더이고 `compose.yaml` 이 볼륨을 붙여 이력이 컨테이너를 새로 만들어도 남는다. 브로커와 서버는 `compose.yaml` 로 함께 띄우고 내린다. Docker 는 전부 명령으로 쓴다.
