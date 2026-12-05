@@ -180,3 +180,8 @@ TEST_CASE("NetworkStreamVideoSource keeps answering retry while the server is aw
     // the size announced at the first open still holds
     REQUIRE(source.get_info()->width == 320);
 }
+
+TEST_CASE("NetworkStreamVideoSource is a live source") {
+    NetworkStreamVideoSource source(makeConfig("rtsp://host/stream"));
+    REQUIRE(source.is_live());
+}

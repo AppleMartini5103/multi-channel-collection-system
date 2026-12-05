@@ -73,6 +73,7 @@ public:
     WebcamVideoSource& operator=(const WebcamVideoSource&) = delete;
 
     const char* get_name() const override;
+    bool is_live() const override;
     bool open() override;
     std::optional<video_source_info> get_info() const override;
     video_read_result read() override;

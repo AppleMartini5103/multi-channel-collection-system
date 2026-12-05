@@ -42,6 +42,11 @@ const char* WebcamVideoSource::get_name() const {
     return "webcam_video";
 }
 
+bool WebcamVideoSource::is_live() const {
+    // a camera delivers at its own pace
+    return true;
+}
+
 bool WebcamVideoSource::open() {
     close();
     if (_device == nullptr || _request.deviceIndex < 0 || _request.deviceIndex > MAX_DEVICE_INDEX) {

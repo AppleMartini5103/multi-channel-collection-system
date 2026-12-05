@@ -204,3 +204,9 @@ TEST_CASE("WebcamVideoSource reports a camera that does not exist through the re
     REQUIRE_FALSE(source.open());
     REQUIRE(source.read().status == video_read_status::failed);
 }
+
+TEST_CASE("WebcamVideoSource is a live source") {
+    const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
+    WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
+    REQUIRE(source.is_live());
+}

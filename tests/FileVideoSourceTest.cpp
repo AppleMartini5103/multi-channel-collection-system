@@ -100,3 +100,8 @@ TEST_CASE("FileVideoSource can be opened again after close") {
     REQUIRE(source.open());
     REQUIRE(countPictures(source) == SAMPLE_FRAME_COUNT);
 }
+
+TEST_CASE("FileVideoSource is not a live source: what is not read now is still there later") {
+    FileVideoSource source(makeConfig("sample_320x240_30fps_2s.mp4"));
+    REQUIRE_FALSE(source.is_live());
+}
