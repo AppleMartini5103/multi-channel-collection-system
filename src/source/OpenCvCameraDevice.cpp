@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <cstdlib>
 
 #include <vector>
 
@@ -12,9 +13,26 @@ namespace {
 
 constexpr size_t BGR_BYTES_PER_PIXEL = 3;
 
+#ifdef _WIN32
+// with the hardware transforms of Media Foundation switched on, as OpenCV does by default, a USB
+// camera took 42 s to open (measured, three times in a row); without them 0.5 s. nothing here needs
+// them: the camera delivers its pictures and OpenCV converts them on the CPU. a value the user has
+// set in the environment is left as it is
+void preferSoftwareTransforms() {
+    static const char* const NAME = "OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS";
+    size_t length = 0;
+    if (getenv_s(&length, nullptr, 0, NAME) == 0 && length == 0) {
+        _putenv_s(NAME, "0");
+    }
+}
+#endif
+
 class OpenCvCameraDevice final : public ICameraDevice {
 public:
     bool open(const camera_request& request) override {
+#ifdef _WIN32
+        preferSoftwareTransforms();
+#endif
         if (!_capture.open(request.deviceIndex)) {
             return false;
         }
