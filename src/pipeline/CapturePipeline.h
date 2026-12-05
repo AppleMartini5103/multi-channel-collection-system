@@ -145,6 +145,10 @@ private:
     void runEncode();
     void runStore();
     bool waitForGate();
+    // marks the start as failed and lets every thread that waits for it go
+    void failGate();
+    // true once the start is decided either way, or a stop was requested
+    bool isGateSettled();
     void onCaptureEnded();
     bool isDrainOver() const;
 
