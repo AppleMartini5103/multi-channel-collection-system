@@ -13,6 +13,7 @@
 #include <openssl/x509.h>
 #include <openssl/x509v3.h>
 
+#include "network/CurlStatusSender.h"
 #include "network/HttpStatusSender.h"
 #include "server/StatusServer.h"
 
@@ -185,7 +186,82 @@ HttpStatusSender makeSender(int port, bool tls, const std::filesystem::path& caF
     return HttpStatusSender(config);
 }
 
+CurlStatusSender makeCurlSender(int port, bool tls, const std::filesystem::path& caFile) {
+    http_status_sender_config config;
+    config.server.host = LOOPBACK;
+    config.server.port = port;
+    config.server.tls = tls;
+    config.connectTimeout = TEST_TIMEOUT;
+    config.readTimeout = TEST_TIMEOUT;
+    config.caFile = caFile.string();
+    return CurlStatusSender(config);
+}
+
 }  // namespace
+
+TEST_CASE("CurlStatusSender delivers a status over HTTPS to a server it can verify", "[curl]") {
+    const TestCertificates certificates;
+    StatusServer server(makeServerConfig(certificates.serverCertFile(), certificates.serverKeyFile()), nullptr);
+    REQUIRE(server.start());
+
+    CurlStatusSender sender = makeCurlSender(server.get_port(), true, certificates.caFile());
+    const send_result result = sender.send(VALID_STATUS);
+    INFO("error=" << result.error);
+    REQUIRE(result.ok);
+
+    httplib::Client client(std::string("https://") + LOOPBACK + ":" + std::to_string(server.get_port()));
+    client.set_ca_cert_path(certificates.caFile().string());
+    const httplib::Result response = client.Get("/status");
+    REQUIRE(response);
+    REQUIRE(response->status == 200);
+}
+
+TEST_CASE("CurlStatusSender does not send to a server it cannot verify", "[curl]") {
+    const TestCertificates certificates;
+    StatusServer server(makeServerConfig(certificates.serverCertFile(), certificates.serverKeyFile()), nullptr);
+    REQUIRE(server.start());
+
+    // a certificate from another CA, no CA file at all, and a CA file that is not there
+    for (const std::filesystem::path& caFile :
+         {certificates.otherCaFile(), std::filesystem::path(), std::filesystem::path("no_such_dir/ca.crt")}) {
+        CurlStatusSender sender = makeCurlSender(server.get_port(), true, caFile);
+        const send_result result = sender.send(VALID_STATUS);
+        REQUIRE_FALSE(result.ok);
+        REQUIRE_FALSE(result.error.empty());
+    }
+
+    // nothing arrived
+    httplib::Client client(std::string("https://") + LOOPBACK + ":" + std::to_string(server.get_port()));
+    client.set_ca_cert_path(certificates.caFile().string());
+    const httplib::Result response = client.Get("/status");
+    REQUIRE(response);
+    REQUIRE(response->status == 404);
+}
+
+TEST_CASE("CurlStatusSender does not send to a server whose certificate names another host", "[curl]") {
+    const TestCertificates certificates;
+    StatusServer server(makeServerConfig(certificates.elsewhereCertFile(), certificates.elsewhereKeyFile()), nullptr);
+    REQUIRE(server.start());
+
+    CurlStatusSender sender = makeCurlSender(server.get_port(), true, certificates.caFile());
+    REQUIRE_FALSE(sender.send(VALID_STATUS).ok);
+}
+
+TEST_CASE("CurlStatusSender cannot speak plain HTTP to an HTTPS server, nor HTTPS to a plain one", "[curl]") {
+    const TestCertificates certificates;
+    StatusServer tlsServer(makeServerConfig(certificates.serverCertFile(), certificates.serverKeyFile()), nullptr);
+    REQUIRE(tlsServer.start());
+    CurlStatusSender plainSender = makeCurlSender(tlsServer.get_port(), false, std::filesystem::path());
+    REQUIRE_FALSE(plainSender.send(VALID_STATUS).ok);
+
+    status_server_config plainConfig;
+    plainConfig.bindAddress = LOOPBACK;
+    plainConfig.port = 0;
+    StatusServer plainServer(plainConfig, nullptr);
+    REQUIRE(plainServer.start());
+    CurlStatusSender tlsSender = makeCurlSender(plainServer.get_port(), true, certificates.caFile());
+    REQUIRE_FALSE(tlsSender.send(VALID_STATUS).ok);
+}
 
 TEST_CASE("HttpStatusSender delivers a status over HTTPS to a server it can verify") {
     const TestCertificates certificates;

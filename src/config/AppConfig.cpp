@@ -222,6 +222,17 @@ config_load_result parseAppConfig(const std::string& text) {
         if (!config.statusServerUrl.empty() && !parseServerUrl(config.statusServerUrl).has_value()) {
             return refuse("status.server_url must be empty, http://host[:port] or https://host[:port]");
         }
+        if (status.contains("http_client")) {
+            // a name of the list or nothing: a typing mistake must not fall back to the default silently
+            const json_t& client = status.at("http_client");
+            if (client.is_string() && client.get<std::string>() == "httplib") {
+                config.statusHttpClient = http_client_kind::httplib;
+            } else if (client.is_string() && client.get<std::string>() == "curl") {
+                config.statusHttpClient = http_client_kind::curl;
+            } else {
+                return refuse("status.http_client must be \"httplib\" or \"curl\"");
+            }
+        }
         const int64_t periodS = status.value("period_s", static_cast<int64_t>(config.statusPeriod.count()));
         if (periodS < MIN_STATUS_PERIOD_S || periodS > MAX_STATUS_PERIOD_S) {
             return refuse("status.period_s must be between 20 and 30");

@@ -327,3 +327,25 @@ TEST_CASE("the jitter buffer of a live channel is a setting between 0 and 8", "[
     REQUIRE_FALSE(parseAppConfig(withCapture(R"("jitter_buffer_frames": -1)")).config.has_value());
     REQUIRE_FALSE(parseAppConfig(withCapture(R"("jitter_buffer_frames": 9)")).config.has_value());
 }
+
+TEST_CASE("AppConfig chooses the HTTP client of the status by name", "[config]") {
+    // without the key: the client the collector has always used
+    const config_load_result plain = parseAppConfig(withSection(R"("status": { "period_s": 20 })"));
+    REQUIRE(plain.config.has_value());
+    REQUIRE(plain.config->statusHttpClient == http_client_kind::httplib);
+
+    const config_load_result named = parseAppConfig(withSection(R"("status": { "http_client": "httplib" })"));
+    REQUIRE(named.config.has_value());
+    REQUIRE(named.config->statusHttpClient == http_client_kind::httplib);
+
+    const config_load_result curl = parseAppConfig(withSection(R"("status": { "http_client": "curl" })"));
+    REQUIRE(curl.config.has_value());
+    REQUIRE(curl.config->statusHttpClient == http_client_kind::curl);
+
+    for (const char* text : {R"("status": { "http_client": "" })", R"("status": { "http_client": "CURL" })",
+                             R"("status": { "http_client": "wininet" })", R"("status": { "http_client": 1 })"}) {
+        const config_load_result refused = parseAppConfig(withSection(text));
+        REQUIRE_FALSE(refused.config.has_value());
+        REQUIRE_FALSE(refused.error.empty());
+    }
+}

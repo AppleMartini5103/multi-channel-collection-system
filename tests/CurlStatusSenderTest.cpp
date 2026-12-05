@@ -1,4 +1,5 @@
 #include <chrono>
+#include <iostream>
 #include <string>
 #include <thread>
 
@@ -7,6 +8,7 @@
 #include <nlohmann/json.hpp>
 
 #include "network/CurlStatusSender.h"
+#include "network/HttpStatusSender.h"
 #include "server/StatusServer.h"
 
 // integration: the libcurl sender against the real server and against a server that misbehaves,
@@ -170,4 +172,34 @@ TEST_CASE("CurlStatusSender does not keep an answer of any size", "[curl]") {
     const send_result result = makeSender(server.get_port()).send(VALID_STATUS);
     INFO("error=" << result.error);
     REQUIRE(result.ok);
+}
+
+// not a check: prints how long one send takes with each client. run with "[experiment]"
+TEST_CASE("the two HTTP clients, time of one send", "[.][experiment][curl]") {
+    constexpr int SENDS = 500;
+    StatusServer server(makeServerConfig(), nullptr);
+    REQUIRE(server.start());
+    http_status_sender_config config;
+    config.server.host = LOOPBACK;
+    config.server.port = server.get_port();
+    config.connectTimeout = TEST_TIMEOUT;
+    config.readTimeout = TEST_TIMEOUT;
+    HttpStatusSender httplibSender(config);
+    CurlStatusSender curlSender(config);
+    for (IStatusSender* sender :
+         {static_cast<IStatusSender*>(&httplibSender), static_cast<IStatusSender*>(&curlSender),
+          static_cast<IStatusSender*>(&httplibSender), static_cast<IStatusSender*>(&curlSender)}) {
+        std::chrono::nanoseconds worst{0};
+        const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+        for (int index = 0; index < SENDS; ++index) {
+            const std::chrono::steady_clock::time_point before = std::chrono::steady_clock::now();
+            REQUIRE(sender->send(VALID_STATUS).ok);
+            const std::chrono::nanoseconds took = std::chrono::steady_clock::now() - before;
+            worst = took > worst ? took : worst;
+        }
+        const std::chrono::nanoseconds total = std::chrono::steady_clock::now() - started;
+        std::cout << "[experiment] sender=" << sender->get_name() << " sends=" << SENDS
+                  << " mean_us=" << std::chrono::duration_cast<std::chrono::microseconds>(total).count() / SENDS
+                  << " worst_us=" << std::chrono::duration_cast<std::chrono::microseconds>(worst).count() << std::endl;
+    }
 }

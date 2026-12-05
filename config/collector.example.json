@@ -32,6 +32,7 @@
   },
   "status": {
     "server_url": "http://127.0.0.1:8080",
+    "http_client": "httplib",
     "period_s": 20,
     "connect_timeout_ms": 3000,
     "read_timeout_ms": 3000,
