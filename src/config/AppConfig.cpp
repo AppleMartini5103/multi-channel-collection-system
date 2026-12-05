@@ -62,6 +62,17 @@ bool parseSourceType(const std::string& text, channel_source_type& type) {
     return true;
 }
 
+bool parseEncoderBackend(const std::string& text, encoder_backend& backend) {
+    if (text == "x264") {
+        backend = encoder_backend::x264;
+    } else if (text == "ffmpeg") {
+        backend = encoder_backend::ffmpeg;
+    } else {
+        return false;
+    }
+    return true;
+}
+
 bool parseCameraBackend(const std::string& text, camera_backend& backend) {
     if (text == "opencv") {
         backend = camera_backend::opencv;
@@ -201,6 +212,12 @@ config_load_result parseAppConfig(const std::string& text) {
             return refuse("encoder.preset must not be empty");
         }
         config.encoderZeroLatency = encoder.value("zerolatency", config.encoderZeroLatency);
+        if (encoder.contains("backend")) {
+            if (!encoder.at("backend").is_string() ||
+                !parseEncoderBackend(encoder.at("backend").get<std::string>(), config.encoderBackend)) {
+                return refuse("encoder.backend must be x264 or ffmpeg");
+            }
+        }
         config.encoderThreads = encoder.value("threads", config.encoderThreads);
         if (config.encoderThreads < 0 || config.encoderThreads > MAX_THREADS) {
             return refuse("encoder.threads must be between 0 and 64");
