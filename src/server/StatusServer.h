@@ -7,6 +7,7 @@
 #include <string>
 
 #include "server/IControlPublisher.h"
+#include "server/IStatusHistory.h"
 
 struct status_server_config {
     std::string bindAddress = "0.0.0.0";
@@ -47,8 +48,10 @@ class StatusServer {
 public:
     /**
      * @param publisher may be null: POST /control then answers 503
+     * @param history may be null: GET /status/history then answers 503 and nothing is recorded
      */
-    StatusServer(const status_server_config& config, std::shared_ptr<IControlPublisher> publisher);
+    StatusServer(const status_server_config& config, std::shared_ptr<IControlPublisher> publisher,
+                 std::shared_ptr<IStatusHistory> history = nullptr);
     ~StatusServer();
 
     StatusServer(const StatusServer&) = delete;

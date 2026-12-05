@@ -1,0 +1,332 @@
+#include <cstddef>
+
+#include <chrono>
+#include <filesystem>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <system_error>
+#include <vector>
+
+#include <catch2/catch_test_macros.hpp>
+#include <httplib.h>
+#include <nlohmann/json.hpp>
+
+#include "protocol/StatusJson.h"
+#include "server/SqliteStatusHistory.h"
+#include "server/StatusServer.h"
+
+namespace {
+
+constexpr const char* HISTORY_LOOPBACK = "127.0.0.1";
+constexpr std::chrono::milliseconds HISTORY_TEST_TIMEOUT(3000);
+
+// a database file of its own for one test, removed afterwards
+class HistoryTempFile {
+public:
+    explicit HistoryTempFile(const std::string& name)
+        : _path(std::filesystem::temp_directory_path() / name) {
+        std::error_code ignored;
+        std::filesystem::remove(_path, ignored);
+    }
+
+    ~HistoryTempFile() {
+        std::error_code ignored;
+        std::filesystem::remove(_path, ignored);
+    }
+
+    HistoryTempFile(const HistoryTempFile&) = delete;
+    HistoryTempFile& operator=(const HistoryTempFile&) = delete;
+
+    std::string get_path() const {
+        return _path.string();
+    }
+
+private:
+    std::filesystem::path _path;
+};
+
+history_record makeRecord(int number) {
+    history_record record;
+    record.receivedAt = "2026-12-06 03:00:0" + std::to_string(number) + ".000";
+    record.collectorId = "collector01";
+    record.body = "{\"n\":" + std::to_string(number) + "}";
+    return record;
+}
+
+// a history without a file, whose failures a test can switch on
+class FakeHistory final : public IStatusHistory {
+public:
+    bool add(const history_record& record) override {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        if (_failing) {
+            return false;
+        }
+        _records.push_back(record);
+        return true;
+    }
+
+    std::optional<std::vector<history_record>> get_latest(size_t limit) override {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        if (_failing) {
+            return std::nullopt;
+        }
+        std::vector<history_record> newest;
+        for (auto record = _records.rbegin(); record != _records.rend() && newest.size() < limit; ++record) {
+            newest.push_back(*record);
+        }
+        return newest;
+    }
+
+    void set_failing(bool failing) {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        _failing = failing;
+    }
+
+    size_t get_count() const {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        return _records.size();
+    }
+
+private:
+    mutable std::mutex _mutex;
+    bool _failing = false;                 // guarded by _mutex
+    std::vector<history_record> _records;  // guarded by _mutex
+};
+
+status_server_config makeHistoryServerConfig() {
+    status_server_config config;
+    config.bindAddress = HISTORY_LOOPBACK;
+    config.port = 0;
+    return config;
+}
+
+httplib::Client makeHistoryClient(int port) {
+    httplib::Client client(HISTORY_LOOPBACK, port);
+    client.set_connection_timeout(HISTORY_TEST_TIMEOUT);
+    client.set_read_timeout(HISTORY_TEST_TIMEOUT);
+    return client;
+}
+
+std::string makeStatusBody(const std::string& timestamp) {
+    collector_status status;
+    status.collectorId = "collector01";
+    status.timestamp = timestamp;
+    status.state = collector_state::running;
+    status.targetFps = 30;
+    for (size_t id = 0; id < 3; ++id) {
+        channel_report channel;
+        channel.id = id;
+        channel.fps = 30.0;
+        status.channels.push_back(channel);
+    }
+    status.locked = true;
+    return toStatusJson(status);
+}
+
+}  // namespace
+
+TEST_CASE("SqliteStatusHistory hands the newest records out first", "[history]") {
+    const HistoryTempFile file("collector_history_order.db");
+    const std::unique_ptr<SqliteStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 100);
+    REQUIRE(history != nullptr);
+    for (int number = 1; number <= 5; ++number) {
+        REQUIRE(history->add(makeRecord(number)));
+    }
+
+    const std::optional<std::vector<history_record>> newest = history->get_latest(3);
+    REQUIRE(newest.has_value());
+    REQUIRE(newest->size() == 3);
+    REQUIRE(newest->at(0).body == "{\"n\":5}");
+    REQUIRE(newest->at(1).body == "{\"n\":4}");
+    REQUIRE(newest->at(2).body == "{\"n\":3}");
+    REQUIRE(newest->at(0).receivedAt == "2026-12-06 03:00:05.000");
+    REQUIRE(newest->at(0).collectorId == "collector01");
+    // a limit over what is there gives what is there
+    REQUIRE(history->get_latest(50)->size() == 5);
+}
+
+TEST_CASE("SqliteStatusHistory is empty before the first record", "[history]") {
+    const HistoryTempFile file("collector_history_empty.db");
+    const std::unique_ptr<SqliteStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 100);
+    REQUIRE(history != nullptr);
+    const std::optional<std::vector<history_record>> newest = history->get_latest(10);
+    REQUIRE(newest.has_value());
+    REQUIRE(newest->empty());
+}
+
+TEST_CASE("SqliteStatusHistory keeps its records over a restart", "[history]") {
+    const HistoryTempFile file("collector_history_restart.db");
+    {
+        const std::unique_ptr<SqliteStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 100);
+        REQUIRE(history != nullptr);
+        REQUIRE(history->add(makeRecord(1)));
+        REQUIRE(history->add(makeRecord(2)));
+    }
+    const std::unique_ptr<SqliteStatusHistory> again = SqliteStatusHistory::open(file.get_path(), 100);
+    REQUIRE(again != nullptr);
+    REQUIRE(again->add(makeRecord(3)));
+    const std::optional<std::vector<history_record>> newest = again->get_latest(10);
+    REQUIRE(newest.has_value());
+    REQUIRE(newest->size() == 3);
+    REQUIRE(newest->front().body == "{\"n\":3}");
+    REQUIRE(newest->back().body == "{\"n\":1}");
+}
+
+TEST_CASE("SqliteStatusHistory deletes the oldest records over its bound and counts them", "[history]") {
+    const HistoryTempFile file("collector_history_bound.db");
+    const std::unique_ptr<SqliteStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 3);
+    REQUIRE(history != nullptr);
+    for (int number = 1; number <= 5; ++number) {
+        REQUIRE(history->add(makeRecord(number)));
+    }
+    const std::optional<std::vector<history_record>> newest = history->get_latest(10);
+    REQUIRE(newest.has_value());
+    REQUIRE(newest->size() == 3);
+    REQUIRE(newest->front().body == "{\"n\":5}");
+    REQUIRE(newest->back().body == "{\"n\":3}");
+    REQUIRE(history->get_trimmedTotal() == 2);
+}
+
+TEST_CASE("SqliteStatusHistory stores any text as it is", "[history]") {
+    const HistoryTempFile file("collector_history_text.db");
+    const std::unique_ptr<SqliteStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 100);
+    REQUIRE(history != nullptr);
+    history_record record = makeRecord(1);
+    // text that would end a statement if it were pasted into one
+    record.collectorId = "x'); DROP TABLE status_history; --";
+    record.body = "{\"text\":\"it's \\\"quoted\\\"\"}";
+    REQUIRE(history->add(record));
+    REQUIRE(history->add(makeRecord(2)));
+    const std::optional<std::vector<history_record>> newest = history->get_latest(10);
+    REQUIRE(newest.has_value());
+    REQUIRE(newest->size() == 2);
+    REQUIRE(newest->back().collectorId == record.collectorId);
+    REQUIRE(newest->back().body == record.body);
+}
+
+TEST_CASE("SqliteStatusHistory reports a file it cannot open", "[history]") {
+    const std::filesystem::path missing =
+        std::filesystem::temp_directory_path() / "collector_no_such_directory" / "history.db";
+    REQUIRE(SqliteStatusHistory::open(missing.string(), 100) == nullptr);
+}
+
+TEST_CASE("StatusServer answers 503 to a history request when it keeps no history", "[history]") {
+    StatusServer server(makeHistoryServerConfig(), nullptr);
+    REQUIRE(server.start());
+    httplib::Client client = makeHistoryClient(server.get_port());
+    const httplib::Result result = client.Get("/status/history");
+    REQUIRE(result);
+    REQUIRE(result->status == 503);
+    REQUIRE(nlohmann::json::parse(result->body).at("error") == "history is not enabled");
+}
+
+TEST_CASE("StatusServer records every status and hands the history out newest first", "[history]") {
+    const std::shared_ptr<FakeHistory> history = std::make_shared<FakeHistory>();
+    StatusServer server(makeHistoryServerConfig(), nullptr, history);
+    REQUIRE(server.start());
+    httplib::Client client = makeHistoryClient(server.get_port());
+
+    // nothing yet: an empty list, not an error
+    httplib::Result result = client.Get("/status/history");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+    REQUIRE(nlohmann::json::parse(result->body).at("count") == 0);
+
+    for (int second = 1; second <= 3; ++second) {
+        const std::string timestamp = "2026-12-06 03:00:0" + std::to_string(second) + ".000";
+        result = client.Post("/status", makeStatusBody(timestamp), "application/json");
+        REQUIRE(result);
+        REQUIRE(result->status == 200);
+    }
+    REQUIRE(history->get_count() == 3);
+
+    result = client.Get("/status/history?limit=2");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+    const nlohmann::json document = nlohmann::json::parse(result->body);
+    REQUIRE(document.at("count") == 2);
+    REQUIRE(document.at("statuses").size() == 2);
+    REQUIRE(document.at("statuses").at(0).at("timestamp") == "2026-12-06 03:00:03.000");
+    REQUIRE(document.at("statuses").at(1).at("timestamp") == "2026-12-06 03:00:02.000");
+    // each entry is a status as GET /status gives it, with the time the server received it
+    REQUIRE(document.at("statuses").at(0).contains("received_at"));
+    REQUIRE(document.at("statuses").at(0).at("collector_id") == "collector01");
+
+    // a status the server refuses is not recorded
+    result = client.Post("/status", "not json", "application/json");
+    REQUIRE(result);
+    REQUIRE(result->status == 400);
+    REQUIRE(history->get_count() == 3);
+}
+
+TEST_CASE("StatusServer checks the limit of a history request", "[history]") {
+    const std::shared_ptr<FakeHistory> history = std::make_shared<FakeHistory>();
+    StatusServer server(makeHistoryServerConfig(), nullptr, history);
+    REQUIRE(server.start());
+    httplib::Client client = makeHistoryClient(server.get_port());
+
+    for (const char* path : {"/status/history?limit=0", "/status/history?limit=-1", "/status/history?limit=abc",
+                             "/status/history?limit=1001", "/status/history?limit=", "/status/history?limit=5x",
+                             "/status/history?limit=99999999999999999999"}) {
+        const httplib::Result result = client.Get(path);
+        REQUIRE(result);
+        REQUIRE(result->status == 400);
+    }
+    for (const char* path : {"/status/history", "/status/history?limit=1", "/status/history?limit=1000"}) {
+        const httplib::Result result = client.Get(path);
+        REQUIRE(result);
+        REQUIRE(result->status == 200);
+    }
+}
+
+TEST_CASE("StatusServer says so when the history fails", "[history]") {
+    const std::shared_ptr<FakeHistory> history = std::make_shared<FakeHistory>();
+    StatusServer server(makeHistoryServerConfig(), nullptr, history);
+    REQUIRE(server.start());
+    httplib::Client client = makeHistoryClient(server.get_port());
+    history->set_failing(true);
+
+    // the status could not be recorded: the sender is told, and will send the next one as usual.
+    // the latest status is kept all the same
+    httplib::Result result = client.Post("/status", makeStatusBody("2026-12-06 03:00:01.000"), "application/json");
+    REQUIRE(result);
+    REQUIRE(result->status == 500);
+    REQUIRE(nlohmann::json::parse(result->body).at("error") == "history write failed");
+    result = client.Get("/status");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+
+    result = client.Get("/status/history");
+    REQUIRE(result);
+    REQUIRE(result->status == 500);
+    REQUIRE(nlohmann::json::parse(result->body).at("error") == "history read failed");
+}
+
+TEST_CASE("StatusServer keeps its history in a database file", "[history]") {
+    const HistoryTempFile file("collector_history_server.db");
+    {
+        const std::shared_ptr<IStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 100);
+        REQUIRE(history != nullptr);
+        StatusServer server(makeHistoryServerConfig(), nullptr, history);
+        REQUIRE(server.start());
+        httplib::Client client = makeHistoryClient(server.get_port());
+        const httplib::Result result =
+            client.Post("/status", makeStatusBody("2026-12-06 03:00:01.000"), "application/json");
+        REQUIRE(result);
+        REQUIRE(result->status == 200);
+    }
+    // another server on the same file still has it
+    const std::shared_ptr<IStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 100);
+    REQUIRE(history != nullptr);
+    StatusServer server(makeHistoryServerConfig(), nullptr, history);
+    REQUIRE(server.start());
+    httplib::Client client = makeHistoryClient(server.get_port());
+    const httplib::Result result = client.Get("/status/history");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+    const nlohmann::json document = nlohmann::json::parse(result->body);
+    REQUIRE(document.at("count") == 1);
+    REQUIRE(document.at("statuses").at(0).at("timestamp") == "2026-12-06 03:00:01.000");
+}

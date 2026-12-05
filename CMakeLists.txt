@@ -134,10 +134,41 @@ target_compile_definitions(collector_common PUBLIC
 target_compile_options(collector_common PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
 
 # ---- status server (assignment 3.6) ---------------------------------------------
+# the database of the status history: two files of the SQLite amalgamation, unpacked into the build
+# directory and built with the project. no extension loading (no libdl), no double-quoted strings
+set(SQLITE_NAME sqlite-amalgamation-3540100)
+set(SQLITE_ARCHIVE ${CMAKE_SOURCE_DIR}/3rdparty/sqlite/${SQLITE_NAME}.zip)
+if(NOT EXISTS ${SQLITE_ARCHIVE})
+  message(FATAL_ERROR "third-party file is missing: ${SQLITE_ARCHIVE}")
+endif()
+set(SQLITE_UNPACK_DIR ${CMAKE_BINARY_DIR}/3rdparty/sqlite-src)
+set(SQLITE_SOURCE_DIR ${SQLITE_UNPACK_DIR}/${SQLITE_NAME})
+if(NOT EXISTS ${SQLITE_SOURCE_DIR}/sqlite3.c)
+  file(ARCHIVE_EXTRACT INPUT ${SQLITE_ARCHIVE} DESTINATION ${SQLITE_UNPACK_DIR}
+    PATTERNS
+      ${SQLITE_NAME}/sqlite3.c
+      ${SQLITE_NAME}/sqlite3.h
+  )
+endif()
+add_library(sqlite3_static STATIC ${SQLITE_SOURCE_DIR}/sqlite3.c)
+target_include_directories(sqlite3_static SYSTEM PUBLIC ${SQLITE_SOURCE_DIR})
+target_compile_definitions(sqlite3_static PRIVATE
+  SQLITE_THREADSAFE=1
+  SQLITE_OMIT_LOAD_EXTENSION
+  SQLITE_DQS=0
+)
+if(MSVC)
+  target_compile_options(sqlite3_static PRIVATE /w)
+else()
+  target_compile_options(sqlite3_static PRIVATE -w)
+endif()
+
 add_library(status_server_core STATIC
+  src/server/SqliteStatusHistory.cpp
   src/server/StatusServer.cpp
 )
 target_link_libraries(status_server_core PUBLIC collector_common)
+target_link_libraries(status_server_core PRIVATE sqlite3_static)
 target_compile_options(status_server_core PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
 
 add_executable(status_server src/server/main.cpp)
@@ -298,6 +329,7 @@ add_executable(collector_tests
   tests/SimulatedSensorSourceTest.cpp
   tests/StageQueueTest.cpp
   tests/StatusBuilderTest.cpp
+  tests/StatusHistoryTest.cpp
   tests/StatusJsonTest.cpp
   tests/StatusReporterTest.cpp
   tests/StatusServerLoadTest.cpp
