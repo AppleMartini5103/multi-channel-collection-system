@@ -19,6 +19,7 @@
 #include "app/ControlFlow.h"
 #include "component/StatusBuilder.h"
 #include "config/AppConfig.h"
+#include "network/CurlStatusSender.h"
 #include "network/HttpStatusSender.h"
 #include "network/MqttClient.h"
 #include "network/MqttStatusSender.h"
@@ -158,7 +159,13 @@ std::unique_ptr<StatusReporter> makeReporter(const app_config& config, Collector
         senderConfig.connectTimeout = config.statusConnectTimeout;
         senderConfig.readTimeout = config.statusReadTimeout;
         senderConfig.caFile = config.tlsCaFile.string();
-        senders.push_back(std::make_unique<HttpStatusSender>(senderConfig));
+        // two implementations of one interface; the settings name the one to use
+        if (config.statusHttpClient == http_client_kind::curl) {
+            senders.push_back(std::make_unique<CurlStatusSender>(senderConfig));
+        } else {
+            senders.push_back(std::make_unique<HttpStatusSender>(senderConfig));
+        }
+        LOG_INFO(status, cfg, "http client sender={}", senders.back()->get_name());
     }
     if (mqtt != nullptr) {
         senders.push_back(std::make_unique<MqttStatusSender>(mqtt, config.mqttStatusTopic, MQTT_PUBLISH_TIMEOUT));

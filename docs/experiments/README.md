@@ -559,3 +559,17 @@ Windows. 채널 0 은 USB 카메라 (HD Pro Webcam C920, 1920x1080, 30 fps), 채
 | 저장 | 2,632 MB, 채널당 4.4 Mbit/s |
 
 60 초 영상을 되풀이한 실행과 같은 수준이다. 영상의 길이와 되감는 횟수는 결과를 바꾸지 않았다.
+
+## 17. 상태 전송의 두 HTTP 클라이언트 (2026-12-06)
+
+상태를 HTTP 로 보내는 구현이 둘이다. `HttpStatusSender` (cpp-httplib) 와 `CurlStatusSender` (libcurl 8.23.0). 설정 `status.http_client` 가 고른다 (사용자 결정 2026-12-06). 같은 PC 의 상태 서버로 상태 하나를 500 번씩, 두 차례 번갈아 보냈다 (`collector_tests "[experiment][curl]"`). 둘 다 전송마다 새 연결을 연다.
+
+| 구현 | 한 번의 평균 | 가장 긴 한 번 |
+| --- | --- | --- |
+| `HttpStatusSender` | 10.3 ms, 10.5 ms | 16.7 ms, 16.7 ms |
+| `CurlStatusSender` | 0.31 ms, 0.35 ms | 0.7 ms, 16.1 ms |
+
+- cpp-httplib 쪽이 한 번에 10 ms 가 더 걸린다. 그 10 ms 가 라이브러리의 어디에서 쓰이는지는 보지 않았다.
+- 상태는 20 초에 한 번이고 전송은 전용 스레드에서 하므로, 이 차이는 수집에 영향이 없다. 기본값은 지금까지 쓰던 `httplib` 그대로 둔다.
+- 수집기를 `"http_client": "curl"` 로 45 초 돌려 서버 컨테이너에 상태 넷 (HTTP 둘, MQTT 둘) 이 실패 없이 간 것을 확인했다. 1 시간 실행은 `httplib` 로만 했다.
+- 실행 파일은 libcurl 을 정적으로 포함한다. HTTP 와 HTTPS 만 켜고 빌드했다.

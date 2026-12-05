@@ -249,6 +249,7 @@ classDiagram
     ISensorSource <|.. SimulatedSensorSource
     IEncoder <|.. X264Encoder
     IStatusSender <|.. HttpStatusSender
+    IStatusSender <|.. CurlStatusSender
     IStatusSender <|.. MqttStatusSender
     MqttStatusSender o-- MqttClient
 
@@ -697,6 +698,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | `queue.packets` | 64 | 1~65536 |
 | `shutdown.drain_limit_ms` | 30000 | 0~600000. 0 은 제한 없음 |
 | `status.server_url` | 비어 있음. 상태를 보내지 않음 | `http://host[:port]` 또는 `https://host[:port]`. 경로와 다른 스킴은 거절 |
+| `status.http_client` | `httplib` | `httplib` (cpp-httplib) 또는 `curl` (libcurl). 다른 값은 거절. 상태를 HTTP 로 보내는 구현을 고른다. 두 구현의 계약 (전송마다 새 연결, 200 만 성공, 연결 한도 + 응답 한도 안에 끝남, `https` 는 `tls.ca_file` 과 호스트 이름으로 검증) 은 같다. 사용자 결정 2026-12-06 |
 | `status.period_s` | 20 | 20~30 (과제 3.4) |
 | `status.connect_timeout_ms` | 3000 | 1~60000 |
 | `status.read_timeout_ms` | 3000 | 1~60000 |
@@ -778,6 +780,8 @@ build_project_window.bat rebuild    REM wipe build\ first
 | OpenCV | 4.14.0 | 웹캠 (과제가 지정). `core`, `imgproc`, `videoio` 만. 코덱과 화면 기능은 뺌. `build_3rdparty` 스크립트로 빌드 | 사용 중 |
 | OpenSSL | 3.5.9 | TLS. Windows 에서는 `build_3rdparty_window.bat` 이 압축 파일에서 빌드 (Windows 용 Perl 필요). Linux 에서는 시스템의 것 (`libssl-dev`) | 사용 중 |
 | cpp-httplib | 0.67.0 | HTTP 클라이언트와 서버 (헤더만) | 사용 중 |
+| libcurl | 8.23.0 | 두 번째 HTTP 클라이언트 (`CurlStatusSender`). HTTP 와 HTTPS 만 켜고, TLS 는 위의 OpenSSL, 정적 링크. 아카이브를 빌드 폴더에 풀어 프로젝트와 함께 빌드한다 | 사용 중 |
+| SQLite | 3.54.1 | 상태 서버의 상태 이력. amalgamation 의 소스 두 파일을 빌드 폴더에 풀어 정적으로 포함 | 사용 중 |
 | Eclipse Paho MQTT C | 1.3.16 | MQTT 클라이언트. 압축 파일을 빌드 폴더에 풀어 프로젝트와 함께 빌드 | 사용 중 |
 
 상태 서버는 영상 라이브러리 없이 빌드된다. CMake 옵션 `BUILD_COLLECTOR=OFF` 가 수집기와 시험을 빼고 `status_server` 만 남긴다. Docker 이미지는 둘이다. 빌드 환경을 담은 base 와, 그 위에서 빌드한 서버다. 이미지의 버전은 `docker/versions.env` 한 곳에만 적는다. 서버의 Dockerfile 은 `VERSION` 의 기본값을 두지 않아서, 인자를 빠뜨린 빌드는 옛 base 를 집는 대신 멈춘다. 서버는 SQLite 를 정적으로 포함한다 (`3rdparty/sqlite` 의 amalgamation 3.54.1, 소스 두 파일). 이미지의 `/data` 는 서버 사용자가 쓸 수 있는 폴더이고 `compose.yaml` 이 볼륨을 붙여 이력이 컨테이너를 새로 만들어도 남는다. 브로커와 서버는 `compose.yaml` 로 함께 띄우고 내린다. Docker 는 전부 명령으로 쓴다.
@@ -806,6 +810,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `StatusJson`, `ControlCommand`, `ServerUrl` | 과제 형식대로의 출력과 반올림, 쓴 것을 다시 읽기, 형이 틀리거나 범위를 벗어난 필드의 거절, 믿을 수 없는 채널 목록, 모르는 명령, 범위 밖의 채널 수와 포트 |
 | `StatusBuilder` | 직전 상태 뒤의 fps, 탈락이 있던 주기와 회복한 주기의 `locked`, 묶음이 없던 주기의 0.00 과 false, 누적값이 다시 시작한 경우 |
 | `StatusReporter` | 주기마다 새 상태 하나, 실패 뒤 재시도 한 번과 그 시각, 재시도도 실패하면 다음 주기까지 보내지 않음, 던지는 전송기에서 생존, 주기를 기다리지 않는 정지 |
+| `CurlStatusSender` (통합) | 보낸 상태가 `GET /status` 로 나옴, 0 바이트가 든 본문과 `Content-Type`, 400 의 사유, 200 이 아닌 여섯 응답과 따라가지 않는 리다이렉트, 없는 서버, 제때 답하지 않는 서버에서 한도 안에 포기, 4 MiB 응답. TLS: 검증되는 서버, 다른 CA 와 없는 CA 파일, 다른 호스트의 인증서, 평문과 TLS 의 엇갈림 |
 | `HttpStatusSender` + `StatusServer` (통합) | 실제 소켓으로 보낸 상태가 `GET /status` 로 나옴, 받기 전의 404, 읽을 수 없는 상태의 400 과 기존 상태 유지, 크기 초과 본문, 없는 서버, 명령의 200, 400, 503 과 발행된 내용 |
 | `MqttClient` | 잘못된 설정의 거절, 브로커가 없을 때의 재시도와 발행 실패, 재접속 대기를 기다리지 않는 정지. 실제 브로커로: 발행한 것이 구독자에게 도착, 크기 초과 메시지는 넘기지 않음 |
 | `reduceControl`, `ControlDispatcher` | 액션마다의 다음 상태와 할 일, 실행 중 시작의 거절, 채널 수의 변경과 같은 값과 범위 밖, 스스로 끝남과 프로그램의 끝, 끝난 뒤의 액션 거절. 디스패처: 할 일의 순서, 거절된 액션은 대상을 건드리지 않음, 실패한 시작과 실패한 재시작 뒤의 정지 상태, 정지한 실행의 결과 보관 |
@@ -884,6 +889,7 @@ collection-system/
 | 센서 읽기와 간격별 파일 저장 (`SensorCollector`, `SensorFileWriter`) | 구현됨 |
 | 실행 파일 `collector` 와 설정 파일 (`AppConfig`) | 구현됨. 입력은 설정의 `type` 으로 파일, 웹캠, 네트워크 중에서 고른다 |
 | HTTP 상태 전송 (`StatusBuilder`, `StatusReporter`, `HttpStatusSender`) | 구현됨. `sensor_status` 는 센서 값이 없으면 null |
+| libcurl 로 보내는 HTTP 상태 전송 (`CurlStatusSender`, `status.http_client`) | 구현됨. Windows 에서 시험과 45 초 실행. Linux 빌드와 1 시간 실행은 하지 않음 |
 | MQTT 상태 발행과 제어 (`MqttClient`, `MqttStatusSender`, `MqttControlPublisher`, `CollectorController`) | 구현됨 |
 | 상태 서버 (`status_server`), OpenAPI 스펙 (`docs/openapi.yaml`), Dockerfile (base, server) | 구현됨. `--mqtt-broker` 가 없으면 `POST /control` 은 503 |
 | 상태 이력 (`--db`, `GET /status/history`) | 구현됨. Windows 와 컨테이너에서 확인. 이력을 지우거나 기간으로 고르는 조회는 없음 |

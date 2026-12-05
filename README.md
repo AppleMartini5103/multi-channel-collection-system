@@ -469,7 +469,7 @@ outside its range is refused with the reason, and the collector does not start.
 | `encoder` | `preset`, `zerolatency`, `threads` |
 | `storage` | `output_dir`, `segment_seconds` (180), `cut_mode` |
 | `queue` | `frame_sets`, `packets` |
-| `status` | `server_url`, `period_s` (20 to 30), timeouts, `retry_delay_s` |
+| `status` | `server_url`, `http_client` (`httplib` or `curl`), `period_s` (20 to 30), timeouts, `retry_delay_s` |
 | `mqtt` | `broker_url`, `client_id`, `status_topic`, `control_topic` |
 | `tls` | `ca_file`: the CA the server and the broker are verified against. Required with `https://` or `ssl://` |
 | `sensor` | `type`, `path`, `loop`, `period_ms`, `seed`, value ranges |
@@ -683,6 +683,8 @@ tools/           integration test, test video generator, convention check
 | Eclipse Paho MQTT C | 1.3.16 | MQTT client | EPL-2.0 or EDL-1.0 |
 | OpenSSL | 3.5.9 | TLS for HTTP and MQTT. Built from the archive on Windows, the system's on Linux | Apache-2.0 |
 | cpp-httplib | 0.67.0 | HTTP client and server | MIT |
+| libcurl | 8.23.0 | second HTTP client of the status (`status.http_client`: `curl`) | curl |
+| SQLite | 3.54.1 | status history of the server (`--db`) | public domain |
 | nlohmann/json | 3.12.0 | JSON | MIT |
 | spdlog | 1.16.0 | logging | MIT |
 | Catch2 | 3.11.0 | tests | BSL-1.0 |
