@@ -16,9 +16,11 @@ constexpr const char* CREATE_TABLE = "CREATE TABLE IF NOT EXISTS status_history 
                                      "collector_id TEXT NOT NULL, "
                                      "body TEXT NOT NULL)";
 constexpr const char* INSERT_ROW = "INSERT INTO status_history (received_at, collector_id, body) VALUES (?1, ?2, ?3)";
-// everything older than the newest ?1 rows
+// everything older than the newest ?1 rows. the ids rise by one and only the oldest rows are ever
+// deleted, so the newest ?1 rows are the ids above MAX(id) - ?1. counting the rows off with OFFSET
+// instead walked the whole table on every insert: 5 ms an insert at 20,000 rows (docs/experiments 14)
 constexpr const char* TRIM_ROWS = "DELETE FROM status_history WHERE id <= "
-                                  "(SELECT id FROM status_history ORDER BY id DESC LIMIT 1 OFFSET ?1)";
+                                  "(SELECT MAX(id) FROM status_history) - ?1";
 constexpr const char* SELECT_LATEST = "SELECT received_at, collector_id, body FROM status_history "
                                       "ORDER BY id DESC LIMIT ?1";
 // how long a statement waits for a file that another process holds locked. implementation value
