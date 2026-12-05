@@ -71,7 +71,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | 상태 서버 | 우리가 접속 | `status.server_url` | HTTP POST `/status`, JSON | 기본 20 초. 설정 범위는 20 초 이상 30 초 이하 (과제 3.4, 3.6) |
 | MQTT 브로커 | 우리가 접속 | `mqtt.broker_url` | MQTT 3.1.1, QoS 1. `video/status` 발행, `video/control` 구독 (과제 3.5). 토픽은 설정으로 바꿀 수 있다 | 상태는 HTTP 와 같은 주기에 같은 내용, 명령은 이벤트 |
 | 영상 파일 | 우리가 읽음 | 파일 경로 | MP4, AVI (과제 3.1) | 공통 fps |
-| 웹캠 | 우리가 읽음 | 장치 번호 | OpenCV VideoCapture (과제 3.1) | 공통 fps |
+| 웹캠 | 우리가 읽음 | 장치 번호 | OpenCV VideoCapture (과제 3.1). 채널의 `backend` 가 `ccap` 이면 ccap | 공통 fps |
 | 네트워크 스트림 | 우리가 접속 | URL | RTSP, HLS (과제 3.1) | 공통 fps |
 | 센서 | 우리가 읽음 | 파일 경로 또는 없음 | CSV 또는 `std::mt19937` 난수 (과제 3.1) | `sensor.period_ms`. 기본 100 ms |
 
@@ -245,6 +245,7 @@ classDiagram
     NetworkStreamVideoSource *-- FfmpegReader
     WebcamVideoSource o-- ICameraDevice
     ICameraDevice <|.. OpenCvCameraDevice
+    ICameraDevice <|.. CcapCameraDevice
     ISensorSource <|.. CsvSensorSource
     ISensorSource <|.. SimulatedSensorSource
     IEncoder <|.. X264Encoder
@@ -687,7 +688,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | `capture.release_wait_ms` | 8 | 0~16. 눈금 시각에 준비되지 않은 채널을 기다리는 한도. 0 은 기다리지 않음 |
 | `capture.read_ahead_frames` | 4 | 0~8. 파일 채널이 눈금보다 앞서 해독해 두는 프레임 수. 0 은 미리 읽지 않음. 기본값은 사용자 결정 2026-12-01. 상한 8 은 사용자 결정 2026-12-06 이다. 처음에는 16 이었다. 메모리는 쟀다: 1080p 네 채널에서 한 장 늘릴 때마다 11.9 MB, 8 장이면 94 MB, 16 장이면 190 MB 가 는다 (`docs/experiments` 10 절). 파일 읽기에서 본 가장 긴 지연은 0.05 초로 두 장이 안 된다. 8 장 (0.27 초분) 을 넘겨야 할 측정이 없어서 내렸다 |
 | `capture.jitter_buffer_frames` | 3 | 0~8. 웹캠과 스트림 채널이 내주기 전에 쥐고 있는 프레임 수. 0 은 쥐지 않음. 기본값과 키는 사용자 결정 2026-12-06. 상한 8 은 미리 읽기의 상한과 맞춘 값이다. 한 장마다 그 채널의 영상이 한 눈금 늦게 저장된다 (4.13 절, `docs/experiments` 13 절) |
-| `capture.channels[]` | 없음. 필수 | 3~4 개 (과제 개요). `type` 은 `file`, `webcam`, `network`. `path` 필수. 웹캠의 `path` 는 장치 번호 0~63. 네트워크의 `path` 는 `rtsp://` 또는 `http://` 주소, 1024 자 이하. `loop` 는 파일 전용 |
+| `capture.channels[]` | 없음. 필수 | 3~4 개 (과제 개요). `type` 은 `file`, `webcam`, `network`. `path` 필수. 웹캠의 `path` 는 장치 번호 0~63. 네트워크의 `path` 는 `rtsp://` 또는 `http://` 주소, 1024 자 이하. `loop` 는 파일 전용. `backend` 는 웹캠 전용이고 `opencv` (기본값) 또는 `ccap`: 카메라를 읽는 라이브러리를 고른다. 다른 값과 웹캠이 아닌 채널의 `backend` 는 거절. 사용자 결정 2026-12-06. 측정은 `docs/experiments` 18 절 |
 | `encoder.preset` | `veryfast` | x264 의 preset 이름 |
 | `encoder.zerolatency` | false | |
 | `encoder.threads` | 0 (인코더가 정함) | 0~64 |
@@ -778,6 +779,7 @@ build_project_window.bat rebuild    REM wipe build\ first
 | x264 | stable b35605ac | H.264 인코딩 (과제가 지정). `build_3rdparty` 스크립트로 빌드 | 사용 중 |
 | FFmpeg | 8.0.1 | 파일과 네트워크 영상의 디먹싱, 디코딩. `build_3rdparty` 스크립트로 빌드 | 사용 중 |
 | OpenCV | 4.14.0 | 웹캠 (과제가 지정). `core`, `imgproc`, `videoio` 만. 코덱과 화면 기능은 뺌. `build_3rdparty` 스크립트로 빌드 | 사용 중 |
+| ccap | 1.7.4 | 웹캠을 읽는 두 번째 라이브러리 (`CcapCameraDevice`). 카메라 읽기만 켜고 (파일 재생, 파일 쓰기, 도구, 시험은 뺌) 정적 링크. 아카이브를 빌드 폴더에 풀어 프로젝트와 함께 빌드한다 | 사용 중 |
 | OpenSSL | 3.5.9 | TLS. Windows 에서는 `build_3rdparty_window.bat` 이 압축 파일에서 빌드 (Windows 용 Perl 필요). Linux 에서는 시스템의 것 (`libssl-dev`) | 사용 중 |
 | cpp-httplib | 0.67.0 | HTTP 클라이언트와 서버 (헤더만) | 사용 중 |
 | libcurl | 8.23.0 | 두 번째 HTTP 클라이언트 (`CurlStatusSender`). HTTP 와 HTTPS 만 켜고, TLS 는 위의 OpenSSL, 정적 링크. 아카이브를 빌드 폴더에 풀어 프로젝트와 함께 빌드한다 | 사용 중 |
@@ -822,7 +824,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `CapturePipeline` 의 정지 | 인코더가 밀린 상태에서 정지: 한도가 없으면 밀린 것을 전부 저장, 한도가 지나면 남은 것을 버리고 수를 기록하며 한도 근처에서 끝남 |
 | `SensorFileWriter` | 머리 행과 행의 형식, 소수 둘째 자리, 간격마다 새 파일, 세션 동안 이어지는 번호, 세션 시작 전의 표본, 쓸 수 없는 폴더 |
 | `SensorCollector` | 주기마다 한 번 읽기, 최신 표본 보관, 모든 표본의 기록, 세션 폴더가 생기기 전의 표본, 소스가 끝난 뒤의 마지막 표본, 잘못된 설정과 열 수 없는 소스 |
-| `WebcamVideoSource` | 가짜 장치로: 장치가 알린 크기로 전달, 없는 장치와 범위 밖의 번호, 쓸 수 없는 크기의 거절, 장치가 멈추거나 크기를 바꿀 때의 실패. OpenCV 로: BGR 에서 I420 변환, 없는 카메라 열기 |
+| `WebcamVideoSource` | 가짜 장치로: 장치가 알린 크기로 전달, 없는 장치와 범위 밖의 번호, 쓸 수 없는 크기의 거절, 장치가 멈추거나 크기를 바꿀 때의 실패. OpenCV 로: BGR 에서 I420 변환, 없는 카메라 열기. ccap 으로: 없는 카메라 열기. 줄 채움과 아래에서 위로 오는 그림의 정리 (`packBgrRows`): 채움 제거, 뒤집기, 맞지 않는 크기와 길이의 거절 |
 | `NetworkStreamVideoSource` (통합) | 루프백의 HTTP 서버가 내주는 HLS 와 MP4 로: 주소 검사, 없는 스트림의 첫 열기 실패와 그 시간, 스트림이 끝난 뒤의 재접속, 서버가 내려간 동안의 `retry` 와 재시도 간격, 서버가 돌아온 뒤의 복구 |
 
 실행 파일 전체의 통합 시험은 `tools/run_integration_test.sh` 다. 샘플 영상 4 채널과 샘플 센서 CSV 로 수집기를 15 초 돌린 뒤 종료 코드, 모든 묶음의 통과, 최악 차이, 간격별 영상 파일과 인덱스, 센서 파일의 머리 행과 이어지는 번호, 큐의 버림을 검사하고, ffprobe 가 있으면 저장된 영상을 디코딩해 인덱스의 수와 맞춰 본다. 검사 17 개가 통과한다 (`docs/experiments/integration_test.txt`).
@@ -882,6 +884,7 @@ collection-system/
 | --- | --- |
 | 영상 입력 `IVideoSource` 와 파일 구현 `FileVideoSource` (FFmpeg 8.0.1) | 구현됨 |
 | 영상 입력의 웹캠 구현 (`WebcamVideoSource`, OpenCV VideoCapture) | 구현됨. USB 카메라 한 대를 네 채널 중 하나로 두고 확인함 (2026-12-01). 카메라가 25 fps 만 내서 `capture.fps` 를 25 로 맞춰야 탈락이 없다. 여러 대는 시험하지 않음 (B.3) |
+| ccap 으로 읽는 웹캠 (`CcapCameraDevice`, `capture.channels[].backend`) | 구현됨. Windows 에서 시험과 60 초 실행. 가진 카메라에서 ccap 은 초당 15 장만 주어 30 fps 에서 묶음의 절반이 탈락한다 (`docs/experiments` 18 절). 이유는 확인하지 못함. Linux 빌드와 실행은 하지 않음 |
 | 영상 입력의 네트워크 구현 (`NetworkStreamVideoSource`, RTSP 와 HTTP 위의 HLS) | 구현됨. HLS 는 자동 시험, RTSP 는 공개 스트림 네 개를 네 채널로 받아 확인함 (`docs/experiments` 7 절). https 는 받지 않음. FFmpeg 를 TLS 없이 빌드했다 |
 | libx264 인코더 `X264Encoder` (`IEncoder`) | 구현됨 |
 | 캡처, 인코딩, 저장 단계 스레드와 `std::future` 종료 전파 (`CapturePipeline`) | 구현됨 |

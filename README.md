@@ -290,7 +290,7 @@ Each channel names its input in `capture.channels[]`.
 | `type` | `path` | Implementation | Verified by |
 |---|---|---|---|
 | `file` | a file path | `FileVideoSource`, FFmpeg | unit tests and every measurement in this document |
-| `webcam` | a device index, 0 to 63 | `WebcamVideoSource`, OpenCV `VideoCapture` | unit tests against a fake device and the colour conversion; one real USB camera as one of four channels (section 10) |
+| `webcam` | a device index, 0 to 63 | `WebcamVideoSource`, OpenCV `VideoCapture`, or ccap with `"backend": "ccap"` on the channel | unit tests against a fake device and the colour conversion; one real USB camera as one of four channels (section 10) |
 | `network` | `rtsp://...` or `http://...` | `NetworkStreamVideoSource`, FFmpeg | HLS over HTTP, including a lost and restored server; RTSP against four public traffic camera streams at once (section 9). `https` is refused |
 
 | `sensor.type` | Implementation | |
@@ -465,7 +465,7 @@ outside its range is refused with the reason, and the collector does not start.
 
 | Section | Keys |
 |---|---|
-| `capture` | `fps` (20 to 30), `channels[]` (3 or 4), `decoder_threads`, `release_wait_ms`, `read_ahead_frames` (4; 0 turns it off), `jitter_buffer_frames` (3; 0 turns it off) |
+| `capture` | `fps` (20 to 30), `channels[]` (3 or 4; a webcam channel may name its library with `backend`: `opencv` or `ccap`), `decoder_threads`, `release_wait_ms`, `read_ahead_frames` (4; 0 turns it off), `jitter_buffer_frames` (3; 0 turns it off) |
 | `encoder` | `preset`, `zerolatency`, `threads` |
 | `storage` | `output_dir`, `segment_seconds` (180), `cut_mode` |
 | `queue` | `frame_sets`, `packets` |
@@ -680,6 +680,7 @@ tools/           integration test, test video generator, convention check
 | x264 | stable b35605ac | H.264 encoding | GPL-2.0-or-later |
 | FFmpeg | 8.0.1 | demuxing and decoding files and streams; no encoders and no GPL parts built | LGPL-2.1-or-later |
 | OpenCV | 4.14.0 | webcam; `core`, `imgproc`, `videoio` only | Apache-2.0 |
+| ccap | 1.7.4 | second camera library of the webcam (`backend`: `ccap`) | MIT |
 | Eclipse Paho MQTT C | 1.3.16 | MQTT client | EPL-2.0 or EDL-1.0 |
 | OpenSSL | 3.5.9 | TLS for HTTP and MQTT. Built from the archive on Windows, the system's on Linux | Apache-2.0 |
 | cpp-httplib | 0.67.0 | HTTP client and server | MIT |
