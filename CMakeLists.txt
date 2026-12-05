@@ -357,6 +357,7 @@ add_library(collector_core STATIC
   src/source/ReadAheadVideoSource.cpp
   src/source/WebcamVideoSource.cpp
   # encoder
+  src/encoder/FfmpegEncoder.cpp
   src/encoder/X264Encoder.cpp
   # storage
   src/storage/IndexFile.cpp
@@ -434,6 +435,7 @@ add_executable(collector_tests
   tests/UvLoopTest.cpp
   tests/WebcamVideoSourceTest.cpp
   tests/X264EncoderTest.cpp
+  tests/FfmpegEncoderTest.cpp
 )
 target_link_libraries(collector_tests PRIVATE collector_core status_server_core Catch2::Catch2WithMain)
 target_compile_definitions(collector_tests PRIVATE TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
