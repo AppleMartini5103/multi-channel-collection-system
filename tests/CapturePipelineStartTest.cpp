@@ -213,10 +213,11 @@ TEST_CASE("CapturePipeline reads a live source on while another channel is still
     REQUIRE(run.result.ok);
     REQUIRE(run.status.sync.rejectedTotal == 0);
     // the live channel was read all through the wait and those pictures were dropped: far more
-    // pictures left the source than frames were captured
+    // pictures left the source than frames were captured. a sleep of 5 ms lasts up to 16 ms where the
+    // timer of the system is coarse, so 600 ms hold at least 37 reads: 20 is asked for
     const uint64_t liveRead = run.counters[0]->pictureTotal.load();
     const uint64_t liveCaptured = run.status.channels[0].capturedTotal;
-    REQUIRE(liveRead >= liveCaptured + 40);
+    REQUIRE(liveRead >= liveCaptured + 20);
     // a source that is not live is not read on: nothing of a file is thrown away.
     // one picture may be in hand beyond the captured ones when the run stops
     const uint64_t fileRead = run.counters[1]->pictureTotal.load();
