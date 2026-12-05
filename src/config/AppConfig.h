@@ -32,7 +32,9 @@ struct channel_config {
 struct app_config {
     std::string collectorId = "collector01";
     int fps = 30;
-    int decoderThreads = 8;                         // starting value for 1080p, to be settled by measurement
+    // one thread decodes 1080p at 440 frames a second and kept up with three 1080p RTSP streams;
+    // more threads changed neither the CPU nor the misses and cost memory (docs/experiments 16)
+    int decoderThreads = 1;
     std::chrono::milliseconds releaseWaitLimit{8};  // the release of a tick waits this long for a late channel
     // pictures a file channel decodes ahead of its ticks. 0 reads at the tick as before (user decision 2026-12-01)
     size_t readAheadFrames = 4;

@@ -38,7 +38,7 @@ TEST_CASE("AppConfig keeps the defaults for every key that is absent") {
 
     REQUIRE(config.collectorId == "collector01");
     REQUIRE(config.fps == 30);
-    REQUIRE(config.decoderThreads == 8);
+    REQUIRE(config.decoderThreads == 1);
     REQUIRE(config.channels.size() == 3);
     REQUIRE(config.channels[0].type == channel_source_type::file);
     REQUIRE(config.channels[0].path == "ch0.mp4");
