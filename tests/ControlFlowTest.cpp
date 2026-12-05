@@ -1,0 +1,229 @@
+#include <cstddef>
+
+#include <string>
+#include <vector>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "app/ControlDispatcher.h"
+#include "app/ControlFlow.h"
+
+namespace {
+
+control_state makeState(bool running, size_t channelCount, size_t configuredChannels = 4) {
+    control_state state;
+    state.running = running;
+    state.channelCount = channelCount;
+    state.configuredChannels = configuredChannels;
+    return state;
+}
+
+control_action makeAction(control_action_type type, size_t channelCount = 0) {
+    control_action action;
+    action.type = type;
+    action.channelCount = channelCount;
+    return action;
+}
+
+std::vector<control_effect_type> typesOf(const std::vector<control_effect>& effects) {
+    std::vector<control_effect_type> types;
+    for (const control_effect& effect : effects) {
+        types.push_back(effect.type);
+    }
+    return types;
+}
+
+// records what the dispatcher asks for, and can refuse to start
+class FakeTarget final : public IControlTarget {
+public:
+    bool start() override {
+        calls.push_back("start");
+        return startOk;
+    }
+
+    pipeline_result stop() override {
+        calls.push_back("stop");
+        return stopResult;
+    }
+
+    bool set_channelCount(size_t count) override {
+        calls.push_back("count=" + std::to_string(count));
+        return true;
+    }
+
+    std::vector<std::string> calls;
+    bool startOk = true;
+    pipeline_result stopResult{true, ""};
+};
+
+}  // namespace
+
+TEST_CASE("reduceControl starts a stopped collector", "[control]") {
+    const control_reduction reduction = reduceControl(makeState(false, 4), makeAction(control_action_type::start));
+    REQUIRE(reduction.state.running);
+    REQUIRE_FALSE(reduction.state.finished);
+    REQUIRE(typesOf(reduction.effects) == std::vector<control_effect_type>{control_effect_type::start_pipeline});
+    REQUIRE(reduction.refusal.empty());
+}
+
+TEST_CASE("reduceControl refuses to start a running collector", "[control]") {
+    const control_reduction reduction = reduceControl(makeState(true, 4), makeAction(control_action_type::start));
+    REQUIRE(reduction.state.running);
+    REQUIRE(reduction.effects.empty());
+    REQUIRE(reduction.refusal == "already_running");
+}
+
+TEST_CASE("reduceControl stops a running collector and leaves a stopped one alone", "[control]") {
+    control_reduction reduction = reduceControl(makeState(true, 4), makeAction(control_action_type::stop));
+    REQUIRE_FALSE(reduction.state.running);
+    REQUIRE_FALSE(reduction.state.finished);
+    REQUIRE(typesOf(reduction.effects) == std::vector<control_effect_type>{control_effect_type::stop_pipeline});
+
+    reduction = reduceControl(makeState(false, 4), makeAction(control_action_type::stop));
+    REQUIRE_FALSE(reduction.state.running);
+    REQUIRE(reduction.effects.empty());
+    REQUIRE(reduction.refusal.empty());
+}
+
+TEST_CASE("reduceControl restarts a running collector when the channel count changes", "[control]") {
+    const control_reduction reduction =
+        reduceControl(makeState(true, 4), makeAction(control_action_type::set_channels, 3));
+    REQUIRE(reduction.state.running);
+    REQUIRE(reduction.state.channelCount == 3);
+    REQUIRE(typesOf(reduction.effects) == std::vector<control_effect_type>{control_effect_type::stop_pipeline,
+                                                                           control_effect_type::set_channel_count,
+                                                                           control_effect_type::start_pipeline});
+    REQUIRE(reduction.effects[1].channelCount == 3);
+}
+
+TEST_CASE("reduceControl keeps a stopped collector stopped when the channel count changes", "[control]") {
+    const control_reduction reduction =
+        reduceControl(makeState(false, 4), makeAction(control_action_type::set_channels, 3));
+    REQUIRE_FALSE(reduction.state.running);
+    REQUIRE(reduction.state.channelCount == 3);
+    REQUIRE(typesOf(reduction.effects) == std::vector<control_effect_type>{control_effect_type::set_channel_count});
+}
+
+TEST_CASE("reduceControl does nothing for the channel count it already has", "[control]") {
+    const control_reduction reduction =
+        reduceControl(makeState(true, 3), makeAction(control_action_type::set_channels, 3));
+    REQUIRE(reduction.state.running);
+    REQUIRE(reduction.state.channelCount == 3);
+    REQUIRE(reduction.effects.empty());
+    REQUIRE(reduction.refusal.empty());
+}
+
+TEST_CASE("reduceControl refuses a channel count outside the limits or above the settings", "[control]") {
+    // 3 channels configured: 4 is inside the limits of the assignment but is not there
+    for (const size_t count : {size_t{0}, size_t{2}, size_t{5}, size_t{4}}) {
+        const control_reduction reduction =
+            reduceControl(makeState(true, 3, 3), makeAction(control_action_type::set_channels, count));
+        REQUIRE(reduction.state.channelCount == 3);
+        REQUIRE(reduction.state.running);
+        REQUIRE(reduction.effects.empty());
+        REQUIRE(reduction.refusal == "more_than_configured");
+    }
+}
+
+TEST_CASE("reduceControl finishes when the pipeline ended by itself or the program is told to end", "[control]") {
+    control_reduction reduction = reduceControl(makeState(true, 4), makeAction(control_action_type::pipeline_ended));
+    REQUIRE_FALSE(reduction.state.running);
+    REQUIRE(reduction.state.finished);
+    // the stop collects how the run ended
+    REQUIRE(typesOf(reduction.effects) == std::vector<control_effect_type>{control_effect_type::stop_pipeline});
+
+    reduction = reduceControl(makeState(true, 4), makeAction(control_action_type::shutdown));
+    REQUIRE_FALSE(reduction.state.running);
+    REQUIRE(reduction.state.finished);
+    REQUIRE(typesOf(reduction.effects) == std::vector<control_effect_type>{control_effect_type::stop_pipeline});
+
+    reduction = reduceControl(makeState(false, 4), makeAction(control_action_type::shutdown));
+    REQUIRE(reduction.state.finished);
+    REQUIRE(reduction.effects.empty());
+}
+
+TEST_CASE("reduceControl takes a failed start back", "[control]") {
+    const control_reduction reduction =
+        reduceControl(makeState(true, 4), makeAction(control_action_type::start_failed));
+    REQUIRE_FALSE(reduction.state.running);
+    REQUIRE(reduction.effects.empty());
+}
+
+TEST_CASE("reduceControl changes nothing once the program is to end", "[control]") {
+    control_state state = makeState(false, 4);
+    state.finished = true;
+    for (const control_action_type type : {control_action_type::start, control_action_type::stop,
+                                           control_action_type::set_channels, control_action_type::pipeline_ended}) {
+        const control_reduction reduction = reduceControl(state, makeAction(type, 3));
+        REQUIRE(reduction.state.finished);
+        REQUIRE_FALSE(reduction.state.running);
+        REQUIRE(reduction.state.channelCount == 4);
+        REQUIRE(reduction.effects.empty());
+        REQUIRE(reduction.refusal == "finished");
+    }
+}
+
+TEST_CASE("ControlDispatcher carries the effects out in order", "[control]") {
+    FakeTarget target;
+    ControlDispatcher dispatcher(target, 4, 4);
+    REQUIRE_FALSE(dispatcher.get_state().running);
+    REQUIRE(dispatcher.get_lastResult().ok);
+
+    dispatcher.dispatch(makeAction(control_action_type::start));
+    REQUIRE(dispatcher.get_state().running);
+    dispatcher.dispatch(makeAction(control_action_type::set_channels, 3));
+    REQUIRE(dispatcher.get_state().running);
+    REQUIRE(dispatcher.get_state().channelCount == 3);
+    dispatcher.dispatch(makeAction(control_action_type::stop));
+    REQUIRE_FALSE(dispatcher.get_state().running);
+
+    REQUIRE(target.calls == std::vector<std::string>{"start", "stop", "count=3", "start", "stop"});
+}
+
+TEST_CASE("ControlDispatcher leaves the target alone for a refused action", "[control]") {
+    FakeTarget target;
+    ControlDispatcher dispatcher(target, 4, 4);
+    dispatcher.dispatch(makeAction(control_action_type::start));
+    dispatcher.dispatch(makeAction(control_action_type::start));
+    dispatcher.dispatch(makeAction(control_action_type::set_channels, 7));
+    REQUIRE(target.calls == std::vector<std::string>{"start"});
+    REQUIRE(dispatcher.get_state().running);
+    REQUIRE(dispatcher.get_state().channelCount == 4);
+}
+
+TEST_CASE("ControlDispatcher is stopped after a start that failed", "[control]") {
+    FakeTarget target;
+    target.startOk = false;
+    ControlDispatcher dispatcher(target, 4, 4);
+    dispatcher.dispatch(makeAction(control_action_type::start));
+    REQUIRE_FALSE(dispatcher.get_state().running);
+
+    // a later start is tried again, not refused as already running
+    target.startOk = true;
+    dispatcher.dispatch(makeAction(control_action_type::start));
+    REQUIRE(dispatcher.get_state().running);
+    REQUIRE(target.calls == std::vector<std::string>{"start", "start"});
+}
+
+TEST_CASE("ControlDispatcher is stopped when the restart for a new channel count failed", "[control]") {
+    FakeTarget target;
+    ControlDispatcher dispatcher(target, 4, 4);
+    dispatcher.dispatch(makeAction(control_action_type::start));
+    target.startOk = false;
+    dispatcher.dispatch(makeAction(control_action_type::set_channels, 3));
+    REQUIRE_FALSE(dispatcher.get_state().running);
+    REQUIRE(dispatcher.get_state().channelCount == 3);
+    REQUIRE_FALSE(dispatcher.get_state().finished);
+}
+
+TEST_CASE("ControlDispatcher keeps how the stopped run ended", "[control]") {
+    FakeTarget target;
+    target.stopResult = pipeline_result{false, "store failed"};
+    ControlDispatcher dispatcher(target, 4, 4);
+    dispatcher.dispatch(makeAction(control_action_type::start));
+    dispatcher.dispatch(makeAction(control_action_type::pipeline_ended));
+    REQUIRE(dispatcher.get_state().finished);
+    REQUIRE_FALSE(dispatcher.get_lastResult().ok);
+    REQUIRE(dispatcher.get_lastResult().error == "store failed");
+    REQUIRE(target.calls == std::vector<std::string>{"start", "stop"});
+}
