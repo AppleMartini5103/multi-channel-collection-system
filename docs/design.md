@@ -93,7 +93,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 
 | 계층 | 디렉터리 | 내용 |
 | --- | --- | --- |
-| app | `src/app` | 수집기의 조립 루트 `main`, 파이프라인을 세우고 내리는 `CollectorController` |
+| app | `src/app` | 수집기의 조립 루트 `main`, 제어 경로의 `ControlDispatcher` 와 `reduceControl`, 파이프라인을 세우고 내리는 `CollectorController` |
 | server | `src/server` | 상태 서버의 조립 루트 `main`, `StatusServer`, `StatusStore`, `IStatusHistory` 와 SQLite 구현, `IControlPublisher` 와 MQTT 구현 |
 | component | `src/component` | 스레드도 락도 없는 순수 로직. `StatusBuilder` |
 | sensor | `src/sensor` | 센서를 주기마다 읽는 스레드 `SensorCollector` |
@@ -112,6 +112,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 
 | 구성 요소 | 스레드 | 주기 | 하는 일 |
 | --- | --- | --- | --- |
+| `ControlDispatcher` | 주 스레드 | 명령, 파이프라인의 끝, 프로그램의 끝이 있을 때 | 액션을 받아 `reduceControl` 로 다음 상태와 할 일을 구하고, 할 일을 `IControlTarget` 에 차례로 시킨다 |
 | `CollectorController` | 주 스레드 | 명령이 올 때 | start, stop, 채널 수 변경으로 파이프라인과 센서 수집을 세우고 내린다 |
 | `CapturePipeline` | 캡처 N 개, 신호 1 개, 인코딩 1 개, 저장 1 개 | 1 / fps | 공통 눈금에 프레임을 만들고, 묶어 검증하고, 인코딩해 간격별 파일로 쓴다 |
 | `SensorCollector` | 1 개 | 100 ms | 센서를 읽어 최신 값을 보관하고 간격별 CSV 로 쓴다 |
@@ -167,7 +168,8 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 ```text
  POST /control (status_server) -> check -> MQTT video/control (QoS 1)
    -> MqttClient of the collector -> check -> command queue -> main thread
-   -> CollectorController: stop / start / set_channels
+   -> ControlDispatcher: action -> reduceControl -> effects
+   -> CollectorController (IControlTarget): stop / start / set_channelCount
 ```
 
 상태 경로:
@@ -275,6 +277,20 @@ classDiagram
     class StatusBuilder {
         +build(status_input) collector_status
     }
+    class IControlTarget {
+        <<interface>>
+        +start() bool
+        +stop() pipeline_result
+        +set_channelCount(count) bool
+    }
+    class ControlDispatcher {
+        +dispatch(action)
+        +get_state() control_state
+        +get_lastResult() pipeline_result
+    }
+    ControlDispatcher o-- IControlTarget
+    ControlDispatcher ..> ControlFlow : reduceControl
+    IControlTarget <|.. CollectorController
     CollectorController *-- CapturePipeline
     CollectorController *-- SensorCollector
     CapturePipeline o-- IVideoSource
@@ -508,6 +524,18 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 명령은 MQTT 라이브러리의 스레드에서 형식만 검사하고 상한이 있는 큐로 주 스레드에 넘긴다. 파이프라인을 멈추고 시작하는 일은 주 스레드 하나만 한다 (`CollectorController`). `stop` 은 남은 것을 저장하는 동안 주 스레드를 붙잡는다. 그 시간은 정지 허용 시간 (기본 30 초) 을 넘지 않는다.
 파이프라인이 다시 시작하면 누적값 (`rejected_sets`, `dropped_frames`, `dropped_packets`) 과 `stored_files` 는 새 실행의 것으로 바뀐다.
 소스가 끝나거나 단계가 실패해 파이프라인이 스스로 끝나면 프로그램도 그 결과로 끝난다. `--duration` 과 Ctrl+C 도 프로그램을 끝낸다.
+
+제어 경로의 모든 변화는 한 길로 들어온다 (사용자 결정 2026-12-06). 프로그램의 시작, 브로커의 명령 셋, 파이프라인이 스스로 끝남, 프로그램의 끝은 모두 액션이고 `ControlDispatcher::dispatch` 로만 들어온다.
+
+| 단계 | 하는 일 |
+| --- | --- |
+| 액션 | `start`, `stop`, `set_channels`, `pipeline_ended`, `shutdown`, `start_failed` |
+| `reduceControl(state, action)` | 다음 상태 (`running`, `finished`, `channelCount`) 와 할 일의 목록, 또는 거절 사유를 답한다. 입출력도 시계도 없는 순수 함수다 |
+| 할 일 (effect) | `start_pipeline`, `stop_pipeline`, `set_channel_count`. 디스패처가 순서대로 `IControlTarget` (`CollectorController`) 에 시킨다 |
+
+- 실행 중의 채널 수 변경은 할 일 셋 (정지, 채널 수, 시작) 이 된다. 같은 채널 수는 할 일이 없다. 범위 밖이거나 설정한 채널보다 많으면 거절한다.
+- 시작이 실패하면 디스패처가 `start_failed` 액션을 다시 넣어 상태를 정지로 되돌린다.
+- 규칙이 순수 함수에 모여 있어 파이프라인 없이 시험한다. 밖에서 본 동작은 바꾸지 않았다. 로그의 줄만 `command ...` 에서 `action action=...` 으로 바뀌었다.
 
 ### 4.11 모든 채널은 신호 하나에 함께 깨어난다
 
@@ -780,6 +808,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `StatusReporter` | 주기마다 새 상태 하나, 실패 뒤 재시도 한 번과 그 시각, 재시도도 실패하면 다음 주기까지 보내지 않음, 던지는 전송기에서 생존, 주기를 기다리지 않는 정지 |
 | `HttpStatusSender` + `StatusServer` (통합) | 실제 소켓으로 보낸 상태가 `GET /status` 로 나옴, 받기 전의 404, 읽을 수 없는 상태의 400 과 기존 상태 유지, 크기 초과 본문, 없는 서버, 명령의 200, 400, 503 과 발행된 내용 |
 | `MqttClient` | 잘못된 설정의 거절, 브로커가 없을 때의 재시도와 발행 실패, 재접속 대기를 기다리지 않는 정지. 실제 브로커로: 발행한 것이 구독자에게 도착, 크기 초과 메시지는 넘기지 않음 |
+| `reduceControl`, `ControlDispatcher` | 액션마다의 다음 상태와 할 일, 실행 중 시작의 거절, 채널 수의 변경과 같은 값과 범위 밖, 스스로 끝남과 프로그램의 끝, 끝난 뒤의 액션 거절. 디스패처: 할 일의 순서, 거절된 액션은 대상을 건드리지 않음, 실패한 시작과 실패한 재시작 뒤의 정지 상태, 정지한 실행의 결과 보관 |
 | `CollectorController` (통합) | 시작 전의 정지 상태 보고, 정지 뒤 새 세션 폴더로 재시작, 채널 수 변경과 범위 밖의 거절, 스스로 끝난 파이프라인의 감지, 열 수 없는 소스 |
 | `TickTrigger` | 기다리던 스레드 넷이 같은 눈금에 풀림, 눈금보다 먼저 풀리지 않음, 공통 눈금의 9 할 이상이 2 ms 안, 늦게 온 스레드는 지나간 눈금이 아니라 다음 눈금을 받음, 정지가 기다리던 스레드를 깨움 |
 | `SqliteStatusHistory`, `StatusServer` 의 이력 (통합) | 최신순, 빈 이력, 재시작 뒤에도 남음, 상한을 넘은 행의 삭제와 개수, 따옴표와 줄바꿈이 든 문자열, 열 수 없는 파일. 서버: 이력 없는 서버의 503, 받은 상태가 모두 기록됨, 거절된 상태는 기록되지 않음, `limit` 의 경계와 잘못된 값 7 가지, 쓰기와 읽기 실패의 500 |
@@ -805,7 +834,7 @@ collection-system/
 ├── docs/openapi.yaml             # API of the status server
 ├── docs/experiments/             # measurements the chosen values come from
 ├── src/
-│   ├── app/                      # collector executable (assembly root), CollectorController
+│   ├── app/                      # collector executable (assembly root), ControlDispatcher, CollectorController
 │   ├── component/                # StatusBuilder
 │   ├── config/                   # AppConfig
 │   ├── core/                     # BoundedQueue, IComponent, UvLoop, MessageBus, StateSlot

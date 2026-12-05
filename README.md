@@ -654,7 +654,7 @@ config/          example configuration
 docker/          Dockerfiles, broker configuration, image versions
 docs/            design document, OpenAPI specification, experiments
 src/
-  app/           collector entry point, CollectorController
+  app/           collector entry point, ControlDispatcher (actions, reducer, effects), CollectorController
   server/        status server entry point, StatusServer, StatusStore, control publisher
   pipeline/      CapturePipeline, TickTrigger, FrameClock, FrameSetAssembler, SyncVerifier, StageQueue
   source/        IVideoSource and ISensorSource with their implementations
