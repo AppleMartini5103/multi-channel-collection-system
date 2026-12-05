@@ -1,6 +1,9 @@
 #include <cstddef>
 #include <cstdint>
 
+#include <algorithm>
+#include <chrono>
+#include <iostream>
 #include <memory>
 #include <vector>
 
@@ -209,4 +212,84 @@ TEST_CASE("WebcamVideoSource is a live source") {
     const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
     WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
     REQUIRE(source.is_live());
+}
+
+TEST_CASE("packBgrRows drops the padding of the rows", "[ccap]") {
+    // 2 x 2 pixels, every row padded from 6 to 8 bytes
+    const std::vector<uint8_t> padded = {1, 2, 3, 4, 5, 6, 0xEE, 0xEE, 7, 8, 9, 10, 11, 12, 0xEE, 0xEE};
+    const std::optional<std::vector<uint8_t>> packed = packBgrRows(padded.data(), padded.size(), 8, 2, 2, false);
+    REQUIRE(packed.has_value());
+    REQUIRE(*packed == std::vector<uint8_t>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+
+    // the last row may end with its last pixel: the padding after it need not be there
+    const std::optional<std::vector<uint8_t>> shortTail = packBgrRows(padded.data(), padded.size() - 2, 8, 2, 2, false);
+    REQUIRE(shortTail.has_value());
+    REQUIRE(*shortTail == *packed);
+}
+
+TEST_CASE("packBgrRows turns a picture that comes bottom row first", "[ccap]") {
+    const std::vector<uint8_t> bottomUp = {7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6};
+    const std::optional<std::vector<uint8_t>> packed = packBgrRows(bottomUp.data(), bottomUp.size(), 6, 2, 2, true);
+    REQUIRE(packed.has_value());
+    REQUIRE(*packed == std::vector<uint8_t>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+}
+
+TEST_CASE("packBgrRows refuses what does not fit together", "[ccap]") {
+    const std::vector<uint8_t> data(12, 0);
+    REQUIRE_FALSE(packBgrRows(nullptr, data.size(), 6, 2, 2, false).has_value());
+    REQUIRE_FALSE(packBgrRows(data.data(), data.size(), 6, 0, 2, false).has_value());
+    REQUIRE_FALSE(packBgrRows(data.data(), data.size(), 6, 2, -1, false).has_value());
+    // a stride shorter than a row
+    REQUIRE_FALSE(packBgrRows(data.data(), data.size(), 5, 2, 2, false).has_value());
+    // one byte short
+    REQUIRE_FALSE(packBgrRows(data.data(), data.size() - 1, 6, 2, 2, false).has_value());
+    // a size whose byte count would not fit the address space
+    REQUIRE_FALSE(packBgrRows(data.data(), data.size(), static_cast<size_t>(-1) / 2, 2, 2, false).has_value());
+    REQUIRE_FALSE(packBgrRows(data.data(), data.size(), 6, 2000000000, 2000000000, false).has_value());
+}
+
+TEST_CASE("WebcamVideoSource reports a camera that does not exist through the ccap device", "[ccap]") {
+    camera_request request = makeRequest();
+    request.deviceIndex = 63;  // no computer this runs on has 64 cameras
+    WebcamVideoSource source(request, makeCcapCameraDevice());
+    REQUIRE_FALSE(source.open());
+    REQUIRE(source.read().status == video_read_status::failed);
+}
+
+// not a check: prints how fast the camera of this computer delivers through each library.
+// run with "[experiment]"; it needs a camera at index 0
+TEST_CASE("the two camera libraries, time between pictures", "[.][experiment][ccap]") {
+    constexpr int PICTURES = 150;
+    camera_request request;
+    request.deviceIndex = 0;
+    request.width = 1920;
+    request.height = 1080;
+    request.fps = 30;
+    for (int round = 0; round < 2; ++round) {
+        std::unique_ptr<ICameraDevice> device = round == 0 ? makeCcapCameraDevice() : makeOpenCvCameraDevice();
+        const std::chrono::steady_clock::time_point beforeOpen = std::chrono::steady_clock::now();
+        REQUIRE(device->open(request));
+        const std::chrono::nanoseconds openTook = std::chrono::steady_clock::now() - beforeOpen;
+        const video_source_info info = device->get_info();
+        std::vector<int64_t> gapsUs;
+        const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+        std::chrono::steady_clock::time_point previous = started;
+        for (int index = 0; index < PICTURES; ++index) {
+            decoded_picture picture;
+            REQUIRE(device->read(picture));
+            const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+            gapsUs.push_back(std::chrono::duration_cast<std::chrono::microseconds>(now - previous).count());
+            previous = now;
+        }
+        const std::chrono::nanoseconds total = previous - started;
+        device->close();
+        std::sort(gapsUs.begin(), gapsUs.end());
+        std::cout << "[experiment] library=" << (round == 0 ? "ccap" : "opencv") << " size=" << info.width << "x"
+                  << info.height << " reported_fps=" << info.nominalFps
+                  << " open_ms=" << std::chrono::duration_cast<std::chrono::milliseconds>(openTook).count()
+                  << " pictures_per_s="
+                  << PICTURES * 1000000.0 /
+                         static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(total).count())
+                  << " gap_us_median=" << gapsUs[gapsUs.size() / 2] << " gap_us_worst=" << gapsUs.back() << std::endl;
+    }
 }

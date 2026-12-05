@@ -1,0 +1,70 @@
+[I][06:20:04.297][25632] [config ][CFG ] loaded collector_id=collector01 channels=4 fps=30 preset=veryfast zerolatency=false segment_s=180 cut_mode=force_keyframe queue_frame_sets=8 queue_packets=64
+[I][06:20:04.297][25632] [app    ][CMD ] action action=start count=0 running=false effects=1
+[I][06:20:04.297][25632] [app    ][LIFE] pipeline started channels=4 fps=30 segment_s=180 cut_mode=force_keyframe
+[I][06:20:04.297][25632] [sensor ][LIFE] opened source=simulated_sensor seed=1
+[I][06:20:04.297][25632] [sensor ][LIFE] sensor collector started source=simulated_sensor period_ms=100
+[I][06:20:04.297][25632] [app    ][LIFE] collection started channels=4
+[I][06:20:04.299][25632] [mqtt   ][LIFE] mqtt client started broker=tcp://127.0.0.1:1883 client_id=collector01
+[I][06:20:04.300][25632] [status ][CFG ] http client sender=http_status_sender
+[I][06:20:04.300][25632] [status ][LIFE] status reporter started senders=2 period_ms=20000 retry_delay_ms=10000
+[I][06:20:04.301][24960] [mqtt   ][NET ] connected broker=tcp://127.0.0.1:1883 client_id=collector01
+[I][06:20:04.301][24960] [mqtt   ][NET ] subscribed topic=video/control qos=1
+[I][06:20:04.305][9536] [capture][LIFE] opened url=output/testvideo/ch1_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][06:20:04.305][9536] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][06:20:04.305][6000] [capture][LIFE] opened url=output/testvideo/ch3_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][06:20:04.305][6000] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][06:20:04.305][20044] [capture][LIFE] opened url=output/testvideo/ch2_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][06:20:04.305][20044] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][06:20:04.722][10540] [capture][LIFE] opened source=webcam_video device=0 width=1920 height=1080 fps=30.000 asked=1920x1080@30
+[I][06:20:04.722][10540] [capture][LIFE] jitter buffer started source=webcam_video depth=3
+[I][06:20:05.507][20044] [capture][LIFE] first picture channel=2 first_read_ms=11 dropped_before_start=0
+[I][06:20:05.507][10540] [capture][LIFE] first picture channel=0 first_read_ms=784 dropped_before_start=0
+[I][06:20:05.507][6000] [capture][LIFE] first picture channel=3 first_read_ms=12 dropped_before_start=0
+[I][06:20:05.507][9536] [capture][LIFE] first picture channel=1 first_read_ms=11 dropped_before_start=0
+[I][06:20:05.509][10492] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][06:20:05.511][10492] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][06:20:05.513][10492] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][06:20:05.515][10492] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][06:20:06.576][25208] [store  ][LIFE] segment opened channel=0 segment=0 file=ch0_20261206_062005.h264 keyframe=true
+[I][06:20:06.578][25208] [store  ][LIFE] segment opened channel=1 segment=0 file=ch1_20261206_062005.h264 keyframe=true
+[I][06:20:06.581][25208] [store  ][LIFE] segment opened channel=2 segment=0 file=ch2_20261206_062005.h264 keyframe=true
+[I][06:20:06.582][25208] [store  ][LIFE] segment opened channel=3 segment=0 file=ch3_20261206_062005.h264 keyframe=true
+[I][06:20:24.321][25632] [app    ][STAT] channel id=0 fps=30.00 captured=559 queue_length=0 skipped_ticks=0 worst_read_us=9 worst_lateness_us=403
+[I][06:20:24.321][25632] [app    ][STAT] channel id=1 fps=30.00 captured=559 queue_length=0 skipped_ticks=0 worst_read_us=10 worst_lateness_us=403
+[I][06:20:24.321][25632] [app    ][STAT] channel id=2 fps=30.00 captured=559 queue_length=0 skipped_ticks=0 worst_read_us=10 worst_lateness_us=403
+[I][06:20:24.321][25632] [app    ][STAT] channel id=3 fps=30.00 captured=559 queue_length=0 skipped_ticks=0 worst_read_us=13 worst_lateness_us=403
+[I][06:20:24.321][25632] [app    ][STAT] sync verified=559 locked=559 rejected=0 last_offset_us=15 worst_offset_us=64 last_locked=true
+[I][06:20:24.321][25632] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][06:20:24.321][25632] [app    ][STAT] trigger delayed_ticks=2 unwaited_ticks=0
+[I][06:20:24.321][25632] [app    ][STAT] output encoded_sets=559 stored_packets=2132 write_failures=0 discarded_at_stop=0 directory=output/ccap_check/out_opencv\collector01_20261206_062005
+[I][06:20:44.324][25632] [app    ][STAT] channel id=0 fps=30.00 captured=1159 queue_length=0 skipped_ticks=0 worst_read_us=9 worst_lateness_us=403
+[I][06:20:44.324][25632] [app    ][STAT] channel id=1 fps=30.00 captured=1159 queue_length=0 skipped_ticks=0 worst_read_us=12 worst_lateness_us=403
+[I][06:20:44.324][25632] [app    ][STAT] channel id=2 fps=30.00 captured=1159 queue_length=0 skipped_ticks=0 worst_read_us=12 worst_lateness_us=403
+[I][06:20:44.324][25632] [app    ][STAT] channel id=3 fps=30.00 captured=1159 queue_length=0 skipped_ticks=0 worst_read_us=13 worst_lateness_us=403
+[I][06:20:44.325][25632] [app    ][STAT] sync verified=1159 locked=1159 rejected=0 last_offset_us=0 worst_offset_us=64 last_locked=true
+[I][06:20:44.325][25632] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][06:20:44.325][25632] [app    ][STAT] trigger delayed_ticks=6 unwaited_ticks=0
+[I][06:20:44.325][25632] [app    ][STAT] output encoded_sets=1159 stored_packets=4532 write_failures=0 discarded_at_stop=0 directory=output/ccap_check/out_opencv\collector01_20261206_062005
+[I][06:21:04.334][25632] [app    ][CMD ] action action=shutdown count=0 running=true effects=1
+[I][06:21:04.334][25632] [app    ][LIFE] pipeline stop requested
+[I][06:21:06.794][10540] [capture][LIFE] jitter buffer stopped source=webcam_video refill_total=0
+[I][06:21:06.816][25208] [app    ][LIFE] drain started stage=store queued=26
+[I][06:21:06.915][10492] [encode ][STAT] encode stage ended complete_sets=1759 incomplete_sets=0 late_frames=0 discarded=0
+[I][06:21:06.915][25208] [store  ][LIFE] segment closed channel=0 segment=0 file=ch0_20261206_062005.h264 packets=1759 bytes=4633298
+[I][06:21:06.916][25208] [store  ][LIFE] segment closed channel=1 segment=0 file=ch1_20261206_062005.h264 packets=1759 bytes=33746811
+[I][06:21:06.916][25208] [store  ][LIFE] segment closed channel=2 segment=0 file=ch2_20261206_062005.h264 packets=1759 bytes=33746811
+[I][06:21:06.916][25208] [store  ][LIFE] segment closed channel=3 segment=0 file=ch3_20261206_062005.h264 packets=1759 bytes=33746811
+[I][06:21:06.916][25208] [store  ][STAT] store stage ended segments=4 discarded=0 index_failures=0 directory=output/ccap_check/out_opencv\collector01_20261206_062005
+[I][06:21:06.916][20904] [app    ][LIFE] pipeline ended ok=true error=none
+[I][06:21:06.916][25632] [sensor ][LIFE] sensor collector stopped read_total=627 written_total=615 write_failures=0 unsaved_total=12
+[I][06:21:06.916][25632] [app    ][LIFE] collection stopped ok=true reason=none
+[I][06:21:06.916][25632] [status ][LIFE] status reporter stopped sent_total=6 failed_total=0 retry_total=0
+[I][06:21:07.032][25632] [mqtt   ][LIFE] mqtt client stopped connect_total=1 lost_total=0 published_total=3 received_total=0
+[I][06:21:07.032][25632] [app    ][STAT] channel id=0 fps=30.00 captured=1759 queue_length=0 skipped_ticks=0 worst_read_us=16 worst_lateness_us=411
+[I][06:21:07.032][25632] [app    ][STAT] channel id=1 fps=30.00 captured=1759 queue_length=0 skipped_ticks=0 worst_read_us=12 worst_lateness_us=411
+[I][06:21:07.032][25632] [app    ][STAT] channel id=2 fps=30.00 captured=1759 queue_length=0 skipped_ticks=0 worst_read_us=12 worst_lateness_us=411
+[I][06:21:07.032][25632] [app    ][STAT] channel id=3 fps=30.00 captured=1759 queue_length=0 skipped_ticks=0 worst_read_us=15 worst_lateness_us=411
+[I][06:21:07.032][25632] [app    ][STAT] sync verified=1759 locked=1759 rejected=0 last_offset_us=0 worst_offset_us=101 last_locked=true
+[I][06:21:07.032][25632] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=26 packet_dropped=0
+[I][06:21:07.032][25632] [app    ][STAT] trigger delayed_ticks=7 unwaited_ticks=0
+[I][06:21:07.032][25632] [app    ][STAT] output encoded_sets=1759 stored_packets=7036 write_failures=0 discarded_at_stop=0 directory=output/ccap_check/out_opencv\collector01_20261206_062005

@@ -51,6 +51,23 @@ public:
 std::unique_ptr<ICameraDevice> makeOpenCvCameraDevice();
 
 /**
+ * @brief a camera through ccap (user decision 2026-12-06). chosen by capture.channels[].backend
+ */
+std::unique_ptr<ICameraDevice> makeCcapCameraDevice();
+
+/**
+ * @brief the rows of a BGR picture as a device hands them out, as packed BGR from the top row down
+ *
+ * a device may pad every row up to a stride and may deliver the bottom row first. nothing the
+ * device says is trusted (P3)
+ * @param stride bytes from one row to the next, at least width * 3
+ * @param bottomUp the first row of the data is the bottom row of the picture
+ * @return nothing when the size is not positive, the stride is shorter than a row or the data is too short
+ */
+std::optional<std::vector<uint8_t>> packBgrRows(const uint8_t* data, size_t byteCount, size_t stride, int width,
+                                                int height, bool bottomUp);
+
+/**
  * @brief packed BGR, 3 bytes per pixel and no padding, to planar I420 through OpenCV
  * @return nothing when the size is not positive and even or the data is too short
  */

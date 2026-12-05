@@ -62,6 +62,17 @@ bool parseSourceType(const std::string& text, channel_source_type& type) {
     return true;
 }
 
+bool parseCameraBackend(const std::string& text, camera_backend& backend) {
+    if (text == "opencv") {
+        backend = camera_backend::opencv;
+    } else if (text == "ccap") {
+        backend = camera_backend::ccap;
+    } else {
+        return false;
+    }
+    return true;
+}
+
 bool parseCutMode(const std::string& text, segment_cut_mode& mode) {
     if (text == "force_keyframe") {
         mode = segment_cut_mode::force_keyframe;
@@ -170,6 +181,15 @@ config_load_result parseAppConfig(const std::string& text) {
             }
             if (channel.type == channel_source_type::webcam && !parseWebcamIndex(channel.path).has_value()) {
                 return refuse("capture.channels[].path of a webcam must be a device index between 0 and 63");
+            }
+            if (entry.contains("backend")) {
+                if (channel.type != channel_source_type::webcam) {
+                    return refuse("capture.channels[].backend is a setting of a webcam channel");
+                }
+                if (!entry.at("backend").is_string() ||
+                    !parseCameraBackend(entry.at("backend").get<std::string>(), channel.backend)) {
+                    return refuse("capture.channels[].backend must be opencv or ccap");
+                }
             }
             channel.loop = entry.value("loop", false);
             config.channels.push_back(channel);

@@ -234,6 +234,34 @@ set(CURL_CA_PATH none CACHE STRING "" FORCE)
 add_subdirectory(${CURL_SOURCE_DIR} ${CMAKE_BINARY_DIR}/3rdparty/curl EXCLUDE_FROM_ALL)
 unset(CMAKE_DISABLE_FIND_PACKAGE_Perl)
 
+# ccap, the second camera library of the collector (capture.channels[].backend). unpacked and
+# built like the two above: the camera only, without its file playback, writer, tools and tests
+set(CCAP_NAME CameraCapture-1.7.4)
+set(CCAP_ARCHIVE ${CMAKE_SOURCE_DIR}/3rdparty/ccap/ccap-1.7.4.tar.gz)
+if(NOT EXISTS ${CCAP_ARCHIVE})
+  message(FATAL_ERROR "third-party file is missing: ${CCAP_ARCHIVE}")
+endif()
+set(CCAP_UNPACK_DIR ${CMAKE_BINARY_DIR}/3rdparty/ccap-src)
+set(CCAP_SOURCE_DIR ${CCAP_UNPACK_DIR}/${CCAP_NAME})
+if(NOT EXISTS ${CCAP_SOURCE_DIR}/include/ccap.h)
+  file(ARCHIVE_EXTRACT INPUT ${CCAP_ARCHIVE} DESTINATION ${CCAP_UNPACK_DIR}
+    PATTERNS
+      ${CCAP_NAME}/CMakeLists.txt
+      ${CCAP_NAME}/include/*
+      ${CCAP_NAME}/src/*
+      ${CCAP_NAME}/LICENSE
+  )
+endif()
+set(CCAP_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(CCAP_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(CCAP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(CCAP_BUILD_CLI OFF CACHE BOOL "" FORCE)
+set(CCAP_BUILD_CLI_STANDALONE OFF CACHE BOOL "" FORCE)
+set(CCAP_INSTALL OFF CACHE BOOL "" FORCE)
+set(CCAP_ENABLE_FILE_PLAYBACK OFF CACHE BOOL "" FORCE)
+set(CCAP_ENABLE_VIDEO_WRITER OFF CACHE BOOL "" FORCE)
+add_subdirectory(${CCAP_SOURCE_DIR} ${CMAKE_BINARY_DIR}/3rdparty/ccap EXCLUDE_FROM_ALL)
+
 foreach(required ${LIBUV_DIR}/CMakeLists.txt ${CATCH2_DIR}/CMakeLists.txt)
   if(NOT EXISTS ${required})
     message(FATAL_ERROR "third-party file is missing: ${required}")
@@ -319,6 +347,7 @@ add_library(collector_core STATIC
   src/sensor/SensorCollector.cpp
   # source
   src/source/SimulatedSensorSource.cpp
+  src/source/CcapCameraDevice.cpp
   src/source/CsvSensorSource.cpp
   src/source/FfmpegReader.cpp
   src/source/FileVideoSource.cpp
@@ -337,6 +366,7 @@ add_library(collector_core STATIC
 target_include_directories(collector_core SYSTEM PUBLIC
   ${LIBUV_DIR}/include
   ${CURL_SOURCE_DIR}/include
+  ${CCAP_SOURCE_DIR}/include
   ${THIRD_PARTY_INSTALL_DIR}/include
 )
 # LINK_ONLY: take the library and its system libraries, but keep its headers SYSTEM (above)
@@ -344,6 +374,7 @@ target_link_libraries(collector_core PUBLIC
   collector_common
   $<LINK_ONLY:uv_a>
   $<LINK_ONLY:libcurl_static>
+  $<LINK_ONLY:ccap>
   ${FFMPEG_LIBRARIES}
   ${X264_LIBRARY}
   ${OPENCV_LIBRARIES}
