@@ -210,3 +210,45 @@ TEST_CASE("WebcamVideoSource is a live source") {
     WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
     REQUIRE(source.is_live());
 }
+
+TEST_CASE("packBgrRows drops the padding of the rows", "[ccap]") {
+    // 2 x 2 pixels, every row padded from 6 to 8 bytes
+    const std::vector<uint8_t> padded = {1, 2, 3, 4, 5, 6, 0xEE, 0xEE, 7, 8, 9, 10, 11, 12, 0xEE, 0xEE};
+    const std::optional<std::vector<uint8_t>> packed = packBgrRows(padded.data(), padded.size(), 8, 2, 2, false);
+    REQUIRE(packed.has_value());
+    REQUIRE(*packed == std::vector<uint8_t>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+
+    // the last row may end with its last pixel: the padding after it need not be there
+    const std::optional<std::vector<uint8_t>> shortTail = packBgrRows(padded.data(), padded.size() - 2, 8, 2, 2, false);
+    REQUIRE(shortTail.has_value());
+    REQUIRE(*shortTail == *packed);
+}
+
+TEST_CASE("packBgrRows turns a picture that comes bottom row first", "[ccap]") {
+    const std::vector<uint8_t> bottomUp = {7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6};
+    const std::optional<std::vector<uint8_t>> packed = packBgrRows(bottomUp.data(), bottomUp.size(), 6, 2, 2, true);
+    REQUIRE(packed.has_value());
+    REQUIRE(*packed == std::vector<uint8_t>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+}
+
+TEST_CASE("packBgrRows refuses what does not fit together", "[ccap]") {
+    const std::vector<uint8_t> data(12, 0);
+    REQUIRE_FALSE(packBgrRows(nullptr, data.size(), 6, 2, 2, false).has_value());
+    REQUIRE_FALSE(packBgrRows(data.data(), data.size(), 6, 0, 2, false).has_value());
+    REQUIRE_FALSE(packBgrRows(data.data(), data.size(), 6, 2, -1, false).has_value());
+    // a stride shorter than a row
+    REQUIRE_FALSE(packBgrRows(data.data(), data.size(), 5, 2, 2, false).has_value());
+    // one byte short
+    REQUIRE_FALSE(packBgrRows(data.data(), data.size() - 1, 6, 2, 2, false).has_value());
+    // a size whose byte count would not fit the address space
+    REQUIRE_FALSE(packBgrRows(data.data(), data.size(), static_cast<size_t>(-1) / 2, 2, 2, false).has_value());
+    REQUIRE_FALSE(packBgrRows(data.data(), data.size(), 6, 2000000000, 2000000000, false).has_value());
+}
+
+TEST_CASE("WebcamVideoSource reports a camera that does not exist through the ccap device", "[ccap]") {
+    camera_request request = makeRequest();
+    request.deviceIndex = 63;  // no computer this runs on has 64 cameras
+    WebcamVideoSource source(request, makeCcapCameraDevice());
+    REQUIRE_FALSE(source.open());
+    REQUIRE(source.read().status == video_read_status::failed);
+}
