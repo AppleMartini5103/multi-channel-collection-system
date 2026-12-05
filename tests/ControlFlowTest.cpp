@@ -137,9 +137,10 @@ TEST_CASE("reduceControl finishes when the pipeline ended by itself or the progr
     REQUIRE(reduction.state.finished);
     REQUIRE(typesOf(reduction.effects) == std::vector<control_effect_type>{control_effect_type::stop_pipeline});
 
+    // a stopped collector is stopped once more: that stop answers ok, which is the result of the program
     reduction = reduceControl(makeState(false, 4), makeAction(control_action_type::shutdown));
     REQUIRE(reduction.state.finished);
-    REQUIRE(reduction.effects.empty());
+    REQUIRE(typesOf(reduction.effects) == std::vector<control_effect_type>{control_effect_type::stop_pipeline});
 }
 
 TEST_CASE("reduceControl takes a failed start back", "[control]") {

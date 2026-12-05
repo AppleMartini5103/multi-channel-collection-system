@@ -65,9 +65,8 @@ control_reduction reduceControl(const control_state& state, const control_action
             reduction.effects.push_back(makeEffect(control_effect_type::stop_pipeline));
             break;
         case control_action_type::shutdown:
-            if (state.running) {
-                reduction.effects.push_back(makeEffect(control_effect_type::stop_pipeline));
-            }
+            // also when nothing runs: the stop of a stopped pipeline answers ok, and that is how the program ends
+            reduction.effects.push_back(makeEffect(control_effect_type::stop_pipeline));
             reduction.state.running = false;
             reduction.state.finished = true;
             break;

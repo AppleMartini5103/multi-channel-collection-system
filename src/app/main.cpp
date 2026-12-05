@@ -15,6 +15,8 @@
 #include <vector>
 
 #include "app/CollectorController.h"
+#include "app/ControlDispatcher.h"
+#include "app/ControlFlow.h"
 #include "component/StatusBuilder.h"
 #include "config/AppConfig.h"
 #include "network/HttpStatusSender.h"
@@ -182,32 +184,29 @@ std::unique_ptr<StatusReporter> makeReporter(const app_config& config, Collector
     return reporter;
 }
 
-// carries out one command on the main thread. stop() blocks until the queued data is saved
-void handleCommand(const control_command& command, CollectorController& controller) {
+// a command of the broker as an action of the control path. the dispatcher carries it out on the
+// main thread; a stop blocks until the queued data is saved
+control_action toAction(const control_command& command) {
+    control_action action;
     switch (command.type) {
         case control_command_type::start:
-            LOG_INFO(app, cmd, "command start");
-            controller.start();
+            action.type = control_action_type::start;
             break;
         case control_command_type::stop:
-            LOG_INFO(app, cmd, "command stop running={}", controller.isRunning());
-            controller.stop();
+            action.type = control_action_type::stop;
             break;
-        case control_command_type::set_channels: {
-            const size_t before = controller.get_channelCount();
-            if (!controller.set_channelCount(command.channelCount)) {
-                LOG_WARN(app, cmd, "command set_channels refused reason=more_than_configured count={}",
-                         command.channelCount);
-                break;
-            }
-            LOG_INFO(app, cmd, "command set_channels count={} before={}", command.channelCount, before);
-            if (before != command.channelCount && controller.isRunning()) {
-                controller.stop();
-                controller.start();
-            }
+        case control_command_type::set_channels:
+            action.type = control_action_type::set_channels;
+            action.channelCount = command.channelCount;
             break;
-        }
     }
+    return action;
+}
+
+control_action makeAction(control_action_type type) {
+    control_action action;
+    action.type = type;
+    return action;
 }
 
 // the program itself. main() only keeps an exception from leaving the process without a word
@@ -243,7 +242,11 @@ int run(int argc, char** argv) {
     // the collector starts collecting at once; start and stop commands act from then on
     // (user decision 2026-11-29)
     CollectorController controller(config);
-    if (!controller.start()) {
+    // every change of the control path goes through the dispatcher: the start of the program, the
+    // commands of the broker, the end of the pipeline and the end of the program (user decision 2026-12-06)
+    ControlDispatcher dispatcher(controller, controller.get_channelCount(), config.channels.size());
+    dispatcher.dispatch(makeAction(control_action_type::start));
+    if (!dispatcher.get_state().running) {
         Logger::shutdown();
         return EXIT_FAILURE;
     }
@@ -264,17 +267,19 @@ int run(int argc, char** argv) {
         const bool durationOver =
             arguments.durationSeconds > 0 && now - started >= std::chrono::seconds(arguments.durationSeconds);
         if (stopSignal().load() || durationOver) {
-            result = controller.stop();
+            dispatcher.dispatch(makeAction(control_action_type::shutdown));
+            result = dispatcher.get_lastResult();
             break;
         }
         // a source ended or a stage failed: nothing asked for it, so the program ends with the result
         if (controller.hasEnded()) {
-            result = controller.stop();
+            dispatcher.dispatch(makeAction(control_action_type::pipeline_ended));
+            result = dispatcher.get_lastResult();
             break;
         }
         for (std::optional<control_command> command = commands.tryPop(); command.has_value();
              command = commands.tryPop()) {
-            handleCommand(*command, controller);
+            dispatcher.dispatch(toAction(*command));
         }
         if (now - lastStatus >= STATUS_LOG_PERIOD) {
             lastStatus = now;
