@@ -4,8 +4,11 @@
 
 #include <chrono>
 #include <exception>
+#include <optional>
+#include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include <httplib.h>
 #include <nlohmann/json.hpp>
@@ -19,7 +22,9 @@
 namespace {
 
 constexpr const char* STATUS_PATH = "/status";
+constexpr const char* HISTORY_PATH = "/status/history";
 constexpr const char* CONTROL_PATH = "/control";
+constexpr const char* LIMIT_PARAMETER = "limit";
 constexpr const char* JSON_CONTENT_TYPE = "application/json";
 
 constexpr int HTTP_OK = 200;
@@ -30,6 +35,32 @@ constexpr int HTTP_UNAVAILABLE = 503;
 
 // a bound chosen by the implementation: a status is under 1 KiB
 constexpr size_t MAX_BODY_BYTES = static_cast<size_t>(64) * 1024;
+
+// statuses handed out by one GET /status/history: without a limit, and at most. chosen by the
+// implementation. the size and the time of the largest answer are in docs/experiments, section 14
+constexpr size_t DEFAULT_HISTORY_LIMIT = 20;
+constexpr size_t MAX_HISTORY_LIMIT = 1000;
+// digits of MAX_HISTORY_LIMIT: a longer text cannot be a valid limit and is not converted at all
+constexpr size_t MAX_LIMIT_DIGITS = 4;
+
+// the limit of a history request: digits only, 1 to MAX_HISTORY_LIMIT. the text comes from the
+// network (P3)
+std::optional<size_t> parseHistoryLimit(const std::string& text) {
+    if (text.empty() || text.size() > MAX_LIMIT_DIGITS) {
+        return std::nullopt;
+    }
+    size_t value = 0;
+    for (const char letter : text) {
+        if (letter < '0' || letter > '9') {
+            return std::nullopt;
+        }
+        value = value * 10 + static_cast<size_t>(letter - '0');
+    }
+    if (value < 1 || value > MAX_HISTORY_LIMIT) {
+        return std::nullopt;
+    }
+    return value;
+}
 
 std::string errorBody(const std::string& reason) {
     nlohmann::ordered_json document;
@@ -48,6 +79,7 @@ std::string resultBody(const char* result) {
 struct StatusServer::impl {
     status_server_config config;
     std::shared_ptr<IControlPublisher> publisher;
+    std::shared_ptr<IStatusHistory> history;
     std::unique_ptr<httplib::Server> serverOwner;
     httplib::Server& server;
     StatusStore store;
@@ -71,7 +103,21 @@ void StatusServer::impl::addRoutes() {
             response.set_content(errorBody(parsed.error), JSON_CONTENT_TYPE);
             return;
         }
-        store.put(*parsed.status, formatMilliTime(std::chrono::system_clock::now()));
+        const std::string receivedAt = formatMilliTime(std::chrono::system_clock::now());
+        store.put(*parsed.status, receivedAt);
+        if (history != nullptr) {
+            history_record record;
+            record.receivedAt = receivedAt;
+            record.collectorId = parsed.status->collectorId;
+            record.body = toStatusJson(*parsed.status, receivedAt);
+            if (!history->add(record)) {
+                // the latest status is kept; the sender learns that the history has a gap (P4)
+                LOG_ERROR(server, rx, "status not recorded collector_id={}", parsed.status->collectorId);
+                response.status = HTTP_INTERNAL_ERROR;
+                response.set_content(errorBody("history write failed"), JSON_CONTENT_TYPE);
+                return;
+            }
+        }
         LOG_INFO(server, rx, "status stored collector_id={} state={} max_offset_ms={:.2f} locked={}",
                  parsed.status->collectorId, toText(parsed.status->state), parsed.status->maxOffsetMs,
                  parsed.status->locked);
@@ -88,6 +134,49 @@ void StatusServer::impl::addRoutes() {
         }
         response.status = HTTP_OK;
         response.set_content(toStatusJson(latest->status, latest->receivedAt), JSON_CONTENT_TYPE);
+    });
+
+    server.Get(HISTORY_PATH, [this](const httplib::Request& request, httplib::Response& response) {
+        if (history == nullptr) {
+            response.status = HTTP_UNAVAILABLE;
+            response.set_content(errorBody("history is not enabled"), JSON_CONTENT_TYPE);
+            return;
+        }
+        size_t limit = DEFAULT_HISTORY_LIMIT;
+        if (request.has_param(LIMIT_PARAMETER)) {
+            const std::optional<size_t> asked = parseHistoryLimit(request.get_param_value(LIMIT_PARAMETER));
+            if (!asked.has_value()) {
+                response.status = HTTP_BAD_REQUEST;
+                response.set_content(errorBody("limit must be between 1 and 1000"), JSON_CONTENT_TYPE);
+                return;
+            }
+            limit = *asked;
+        }
+        const std::optional<std::vector<history_record>> records = history->get_latest(limit);
+        nlohmann::ordered_json statuses = nlohmann::ordered_json::array();
+        bool readable = records.has_value();
+        if (readable) {
+            for (const history_record& record : *records) {
+                // the server wrote this text itself; a row that does not parse means a damaged file
+                nlohmann::ordered_json status = nlohmann::ordered_json::parse(record.body, nullptr, false);
+                if (status.is_discarded()) {
+                    readable = false;
+                    break;
+                }
+                statuses.push_back(std::move(status));
+            }
+        }
+        if (!readable) {
+            LOG_ERROR(server, sys, "history not handed out limit={}", limit);
+            response.status = HTTP_INTERNAL_ERROR;
+            response.set_content(errorBody("history read failed"), JSON_CONTENT_TYPE);
+            return;
+        }
+        nlohmann::ordered_json document;
+        document["count"] = statuses.size();
+        document["statuses"] = std::move(statuses);
+        response.status = HTTP_OK;
+        response.set_content(document.dump(), JSON_CONTENT_TYPE);
     });
 
     server.Post(CONTROL_PATH, [this](const httplib::Request& request, httplib::Response& response) {
@@ -137,10 +226,12 @@ std::unique_ptr<httplib::Server> makeHttpServer(const status_server_config& conf
 
 }  // namespace
 
-StatusServer::StatusServer(const status_server_config& config, std::shared_ptr<IControlPublisher> publisher)
+StatusServer::StatusServer(const status_server_config& config, std::shared_ptr<IControlPublisher> publisher,
+                           std::shared_ptr<IStatusHistory> history)
     : _impl(std::make_unique<impl>(makeHttpServer(config))) {
     _impl->config = config;
     _impl->publisher = std::move(publisher);
+    _impl->history = std::move(history);
     _impl->server.set_payload_max_length(MAX_BODY_BYTES);
     // zero would mean "no limit" to the library: at least one thread and one waiting place
     const size_t workers = config.workerThreads > 0 ? config.workerThreads : 1;

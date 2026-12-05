@@ -4,7 +4,8 @@ info:
   version: 0.1.0
   description: >
     Receives the status of the collector, hands out the latest one, and passes control
-    commands on to the collector through the MQTT topic video/control.
+    commands on to the collector through the MQTT topic video/control. Started with --db it
+    also keeps every status in a database and hands the history out.
 servers:
   - url: http://localhost:8080
 paths:
@@ -35,6 +36,16 @@ paths:
                 $ref: '#/components/schemas/Error'
         '413':
           description: The body is larger than 64 KiB
+        '500':
+          description: >
+            The server keeps a history and could not write this status into it. The status is
+            still the latest one that GET /status hands out
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: history write failed
     get:
       summary: Read the latest status the server received
       operationId: getStatus
@@ -53,6 +64,54 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 error: no status yet
+  /status/history:
+    get:
+      summary: Read the statuses the server received, newest first
+      description: >
+        Only a server started with --db keeps a history. It keeps the newest 100,000 statuses;
+        older ones are deleted.
+      operationId: getStatusHistory
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: The most statuses wanted
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 20
+      responses:
+        '200':
+          description: The newest statuses, newest first. An empty list when none has arrived yet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusHistory'
+        '400':
+          description: The limit is not a whole number from 1 to 1000
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: limit must be between 1 and 1000
+        '500':
+          description: The history could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: history read failed
+        '503':
+          description: The server was started without --db and keeps no history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: history is not enabled
   /control:
     post:
       summary: Send a command to the collector
@@ -183,6 +242,20 @@ components:
               type: string
               description: Local time of the server when the status arrived, YYYY-MM-DD HH:MM:SS.mmm
               example: '2026-11-29 02:10:05.200'
+    StatusHistory:
+      type: object
+      required:
+        - count
+        - statuses
+      properties:
+        count:
+          type: integer
+          minimum: 0
+          description: Number of statuses in this answer
+        statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceivedStatus'
     ChannelStatus:
       type: object
       required: [id, fps, queue_length]

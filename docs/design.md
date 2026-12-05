@@ -50,7 +50,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 ```text
    +--------------+   REST    +----------------------+
    |  operator    |---------->|  status server       |
-   |  (HTTP)      |<----------|  GET /status         |
+   |  (HTTP)      |<----------|  GET /status(/history)|
    +--------------+           |  POST /control       |
                               +---+--------------+---+
                  HTTP POST /status ^              | MQTT video/control
@@ -94,7 +94,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | 계층 | 디렉터리 | 내용 |
 | --- | --- | --- |
 | app | `src/app` | 수집기의 조립 루트 `main`, 파이프라인을 세우고 내리는 `CollectorController` |
-| server | `src/server` | 상태 서버의 조립 루트 `main`, `StatusServer`, `StatusStore`, `IControlPublisher` 와 MQTT 구현 |
+| server | `src/server` | 상태 서버의 조립 루트 `main`, `StatusServer`, `StatusStore`, `IStatusHistory` 와 SQLite 구현, `IControlPublisher` 와 MQTT 구현 |
 | component | `src/component` | 스레드도 락도 없는 순수 로직. `StatusBuilder` |
 | sensor | `src/sensor` | 센서를 주기마다 읽는 스레드 `SensorCollector` |
 | pipeline | `src/pipeline` | 캡처, 인코딩, 저장 단계와 그 사이의 큐, 공통 눈금, 동기 판정 |
@@ -147,7 +147,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 - 신호 스레드 하나가 눈금마다 모든 캡처 스레드를 함께 푼다 (4.11 절).
 - 블로킹 호출은 그 일을 맡은 스레드 안에만 있다 (P2). 영상 읽기는 캡처 스레드, 인코딩과 파일 쓰기는 각 단계 스레드, HTTP 와 MQTT 발행은 상태 전송 스레드, 센서 읽기와 센서 파일은 센서 스레드다.
 - 주 스레드로 들어오는 길은 명령 큐 하나뿐이다. MQTT 라이브러리의 스레드는 명령의 형식만 검사해 큐에 넣는다.
-- 상태 서버는 별도의 실행 파일 `status_server` 다. 연결 하나를 작업 스레드 하나가 맡고, 공유하는 것은 뮤텍스로 지키는 `StatusStore` 하나다.
+- 상태 서버는 별도의 실행 파일 `status_server` 다. 연결 하나를 작업 스레드 하나가 맡고, 공유하는 것은 뮤텍스로 지키는 `StatusStore` 와, `--db` 로 시작했을 때의 상태 이력 (`SqliteStatusHistory`, 연결 하나를 뮤텍스로 지킴) 이다. 이력의 파일 I/O 는 요청을 맡은 작업 스레드에서 일어난다.
 
 ### 3.5 메시지 흐름
 
@@ -309,7 +309,14 @@ classDiagram
         +put(status, receivedAt)
         +get_latest() stored_status
     }
+    class IStatusHistory {
+        <<interface>>
+        +add(record) bool
+        +get_latest(limit) records
+    }
     StatusServer *-- StatusStore
+    StatusServer o-- IStatusHistory
+    IStatusHistory <|.. SqliteStatusHistory
     StatusServer o-- IControlPublisher
     IControlPublisher <|.. MqttControlPublisher
     MqttControlPublisher o-- MqttClient
@@ -476,6 +483,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | 패킷 큐 (인코딩 -> 저장) | `queue.packets`. 기본 64 | 가장 오래된 패킷을 버림 | 큐의 `droppedTotal` |
 | 미리 읽은 프레임 (파일 채널마다, `ReadAheadVideoSource`) | `capture.read_ahead_frames`. 기본 4 장 | 읽는 스레드가 자리가 날 때까지 기다림. 버리지 않음 | `get_high_water` |
 | 쥐고 있는 프레임 (웹캠과 스트림 채널마다, `JitterBufferVideoSource`) | `capture.jitter_buffer_frames` + 1. 기본 4 장 | 읽는 스레드가 자리가 날 때까지 기다림. 버리지 않음. 비면 다시 찰 때까지 그 채널의 눈금에 프레임이 없음 | `get_refillTotal`, 로그 `jitter buffer empty` |
+| 상태 이력의 행 (상태 서버, `--db`) | 100,000. 구현이 정한 값. 파일 59 MB (`docs/experiments` 14 절) | 저장마다 가장 오래된 행을 지움 | `get_trimmedTotal` |
 | 기다리는 묶음 (인코딩 스레드 안) | 4 | 가장 오래된 묶음을 불완전으로 넘김 | 조립기의 `incompleteTotal` |
 | 상태 전송 | 큐 없음. 전송 중인 상태는 많아야 하나 | 전달하지 못한 상태는 새 상태로 대신함 | `StatusReporter` 의 `failedTotal` 과 로그 |
 | 상태 서버의 대기 연결 | 10. 작업 스레드 4 개, keep-alive 2 초. 실험으로 정한 값 (`docs/experiments`) | 넘는 연결은 즉시 닫음 | 수집기 쪽에서 전송 실패로 기록되고 10 초 뒤 재시도 |
@@ -598,9 +606,12 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 
 | 요청 | 응답 |
 | --- | --- |
-| `POST /status` | 200 `{"result":"ok"}`. 형식 오류는 400 `{"error":"..."}` |
+| `POST /status` | 200 `{"result":"ok"}`. 형식 오류는 400 `{"error":"..."}`. 이력에 쓰지 못하면 500 `{"error":"history write failed"}` |
 | `GET /status` | 200 과 마지막으로 받은 상태에 `received_at` 을 더한 것. 받은 적이 없으면 404 |
+| `GET /status/history?limit=N` | 200 `{"count":n,"statuses":[...]}`. 최신순이고 항목은 `GET /status` 의 형식과 같다. 받은 적이 없으면 빈 목록. `limit` 는 1~1000, 없으면 20 이고 벗어나면 400. `--db` 없이 시작한 서버는 503. 읽지 못하면 500 |
 | `POST /control` | 200 `{"result":"published"}`. 형식 오류는 400. 브로커에 발행하지 못하면 503 |
+
+상태 이력은 사용자 결정 2026-12-06 이다. 받은 상태를 모두 남기고, `GET /status` 는 그대로 두고, 조회는 새 경로로 내준다. 이력을 켜는 것은 서버의 실행 인자 `--db <file>` 이고, 없으면 지금까지처럼 마지막 상태만 메모리에 둔다. `limit` 의 기본값 20 과 최대 1000, 행의 상한 100,000 은 구현이 정한 값이다.
 
 ## 7. Failure Detection and Recovery
 
@@ -608,6 +619,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | --- | --- | --- | --- |
 | 네트워크 스트림 | 열기 5 초, 읽기 3 초, 프레임 정지 3 초 (사용자 결정 2026-11-11). 스트림의 끝도 끊김으로 본다 | 연결을 닫고 2 초 뒤 재접속. 그동안 `read()` 는 `retry` 로 답하고 실행은 계속된다. 그 채널이 빠진 묶음은 `incomplete_set` 으로 탈락. 처음 열 때의 실패는 설정 오류로 보고 실행을 끝낸다. 돌아온 스트림의 크기가 처음과 다르면 받지 않고 다시 시도한다 | 구현됨 |
 | 상태 서버 | 연결 3 초, 응답 3 초 안에 200 이 오지 않음 (사용자 결정 2026-11-28) | 10 초 뒤에 최신 상태로 한 번 재시도. 그 뒤에는 정상 주기. 전송마다 새 연결을 열므로 서버가 돌아오면 다음 전송부터 닿음 | 구현됨 |
+| 상태 이력의 파일 (서버) | 시작할 때 열지 못함. 실행 중에 쓰기나 읽기가 실패함. 다른 프로세스가 잠근 파일은 2 초까지 기다린다 (구현이 정한 값) | 열지 못하면 서버가 시작하지 않는다. 쓰지 못한 상태는 마지막 상태로는 보관하고 보낸 쪽에 500 으로 답한다. 수집기는 실패로 세고 10 초 뒤에 최신 상태로 다시 보낸다. 읽지 못한 조회는 500 | 구현됨 |
 | 수집기 (서버 쪽에서) | 읽을 수 없는 상태나 명령 | 400 으로 거절하고 이유를 기록. 가지고 있던 상태는 유지 | 구현됨 |
 | MQTT 브로커 | 연결 시도가 3 초 안에 끝나지 않음, keepalive 20 초 (사용자 결정 2026-11-29) | 다시 연결한다. 기다림은 2 초에서 시작해 실패할 때마다 두 배, 최대 30 초. 연결되면 2 초로 돌아간다. 연결될 때마다 구독을 다시 건다. 끊긴 동안의 발행은 바로 실패한다 | 구현됨 |
 | 브로커의 응답 | 발행 뒤 3 초 안에 확인이 오지 않음 (구현의 가정. HTTP 응답 제한과 같은 값) | 수집기는 10 초 뒤 재시도 한 번, 서버는 503 응답 | 구현됨 |
@@ -698,6 +710,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | 묶음이 없던 주기의 `sync_status` | 0.00 과 false | 사용자 결정 2026-11-29 |
 | 시각 문자열 (`timestamp`, `received_at`, 센서 CSV 의 시각) | 현지 시각 `YYYY-MM-DD HH:MM:SS.mmm` | 사용자 결정 2026-11-29 |
 | 상태 서버의 포트와 실행 인자 | 8080, `status_server --port <port>` | 사용자 결정 2026-11-29 |
+| 상태 이력의 파일 | 서버의 실행 인자 `--db <file>`. 없으면 이력 없음. `compose.yaml` 은 볼륨 `server-data` 의 `/data/status_history.db` | 사용자 결정 2026-12-06 |
 | 서버의 응답 코드와 본문 | 6 절의 표 | 사용자 결정 2026-11-29 |
 | MQTT 설정 키 (`mqtt.*`). 토픽도 설정으로 | 위의 표 | 사용자 결정 2026-11-29 |
 | MQTT 상태 발행 | HTTP 와 같은 주기에 같은 상태, QoS 1 | 사용자 결정 2026-11-29 |
@@ -737,7 +750,7 @@ build_project_window.bat rebuild    REM wipe build\ first
 | cpp-httplib | 0.67.0 | HTTP 클라이언트와 서버 (헤더만) | 사용 중 |
 | Eclipse Paho MQTT C | 1.3.16 | MQTT 클라이언트. 압축 파일을 빌드 폴더에 풀어 프로젝트와 함께 빌드 | 사용 중 |
 
-상태 서버는 영상 라이브러리 없이 빌드된다. CMake 옵션 `BUILD_COLLECTOR=OFF` 가 수집기와 시험을 빼고 `status_server` 만 남긴다. Docker 이미지는 둘이다. 빌드 환경을 담은 base 와, 그 위에서 빌드한 서버다. 이미지의 버전은 `docker/versions.env` 한 곳에만 적는다. 서버의 Dockerfile 은 `VERSION` 의 기본값을 두지 않아서, 인자를 빠뜨린 빌드는 옛 base 를 집는 대신 멈춘다. 브로커와 서버는 `compose.yaml` 로 함께 띄우고 내린다. Docker 는 전부 명령으로 쓴다.
+상태 서버는 영상 라이브러리 없이 빌드된다. CMake 옵션 `BUILD_COLLECTOR=OFF` 가 수집기와 시험을 빼고 `status_server` 만 남긴다. Docker 이미지는 둘이다. 빌드 환경을 담은 base 와, 그 위에서 빌드한 서버다. 이미지의 버전은 `docker/versions.env` 한 곳에만 적는다. 서버의 Dockerfile 은 `VERSION` 의 기본값을 두지 않아서, 인자를 빠뜨린 빌드는 옛 base 를 집는 대신 멈춘다. 서버는 SQLite 를 정적으로 포함한다 (`3rdparty/sqlite` 의 amalgamation 3.54.1, 소스 두 파일). 이미지의 `/data` 는 서버 사용자가 쓸 수 있는 폴더이고 `compose.yaml` 이 볼륨을 붙여 이력이 컨테이너를 새로 만들어도 남는다. 브로커와 서버는 `compose.yaml` 로 함께 띄우고 내린다. Docker 는 전부 명령으로 쓴다.
 
 ```bat
 build_docker_window.bat                                      REM base image, then the server image
@@ -767,6 +780,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `MqttClient` | 잘못된 설정의 거절, 브로커가 없을 때의 재시도와 발행 실패, 재접속 대기를 기다리지 않는 정지. 실제 브로커로: 발행한 것이 구독자에게 도착, 크기 초과 메시지는 넘기지 않음 |
 | `CollectorController` (통합) | 시작 전의 정지 상태 보고, 정지 뒤 새 세션 폴더로 재시작, 채널 수 변경과 범위 밖의 거절, 스스로 끝난 파이프라인의 감지, 열 수 없는 소스 |
 | `TickTrigger` | 기다리던 스레드 넷이 같은 눈금에 풀림, 눈금보다 먼저 풀리지 않음, 공통 눈금의 9 할 이상이 2 ms 안, 늦게 온 스레드는 지나간 눈금이 아니라 다음 눈금을 받음, 정지가 기다리던 스레드를 깨움 |
+| `SqliteStatusHistory`, `StatusServer` 의 이력 (통합) | 최신순, 빈 이력, 재시작 뒤에도 남음, 상한을 넘은 행의 삭제와 개수, 따옴표와 줄바꿈이 든 문자열, 열 수 없는 파일. 서버: 이력 없는 서버의 503, 받은 상태가 모두 기록됨, 거절된 상태는 기록되지 않음, `limit` 의 경계와 잘못된 값 7 가지, 쓰기와 읽기 실패의 500 |
 | `StatusServer` 의 부하 (통합) | 명령이 브로커를 기다리는 동안의 상태 수신, 스레드가 모두 바쁠 때 기다렸다 처리됨, 스레드와 대기 자리가 모두 찼을 때 즉시 끊김, 쉬는 keep-alive 클라이언트가 스레드를 쥐는 시간. 값을 정한 실험은 `[experiment]` 태그로 따로 돌린다 |
 | TLS (통합) | 시험 안에서 만든 CA 와 인증서로: HTTPS 로 보낸 상태가 저장됨, 다른 CA 의 인증서를 가진 서버에는 보내지 않음, 다른 호스트 이름의 인증서를 가진 서버에는 보내지 않음, 평문과 TLS 를 섞으면 실패, 읽을 수 없는 인증서나 맞지 않는 키로는 서버가 시작하지 않음 |
 | `CapturePipeline` 의 정지 | 인코더가 밀린 상태에서 정지: 한도가 없으면 밀린 것을 전부 저장, 한도가 지나면 남은 것을 버리고 수를 기록하며 한도 근처에서 끝남 |
@@ -799,7 +813,7 @@ collection-system/
 │   ├── pipeline/                 # CapturePipeline, TickTrigger, StageQueue, FrameClock, FrameSetAssembler, SyncVerifier
 │   ├── protocol/                 # StatusJson, ControlCommand
 │   ├── sensor/                   # SensorCollector
-│   ├── server/                   # status_server executable, StatusServer, StatusStore, IControlPublisher
+│   ├── server/                   # status_server executable, StatusServer, StatusStore, IStatusHistory, IControlPublisher
 │   ├── source/                   # IVideoSource and ISensorSource with their sources
 │   ├── storage/                  # SegmentWriter, IndexFile, SensorFileWriter
 │   └── util/                     # Logger, TickWaiter, TimeText
@@ -841,6 +855,7 @@ collection-system/
 | HTTP 상태 전송 (`StatusBuilder`, `StatusReporter`, `HttpStatusSender`) | 구현됨. `sensor_status` 는 센서 값이 없으면 null |
 | MQTT 상태 발행과 제어 (`MqttClient`, `MqttStatusSender`, `MqttControlPublisher`, `CollectorController`) | 구현됨 |
 | 상태 서버 (`status_server`), OpenAPI 스펙 (`docs/openapi.yaml`), Dockerfile (base, server) | 구현됨. `--mqtt-broker` 가 없으면 `POST /control` 은 503 |
+| 상태 이력 (`--db`, `GET /status/history`) | 구현됨. Windows 와 컨테이너에서 확인. 이력을 지우거나 기간으로 고르는 조회는 없음 |
 | compose (브로커와 서버), Docker 빌드 스크립트 | 구현됨. 수집기의 Dockerfile 은 없음. 과제 3.6 의 대상은 서버다 |
 | 프로세스를 다시 띄우지 않는 채널 수 변경 | 구현됨. 파이프라인은 다시 시작한다 (4.10 절) |
 | 로그 파일 | 구현됨. 크기로 돌려 쓰는 파일 3 개 (8 절) |

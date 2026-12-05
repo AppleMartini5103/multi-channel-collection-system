@@ -9,3 +9,5 @@ output
 3rdparty/**/*.zip
 # the status server is built with the MQTT client, which is committed as an archive
 !3rdparty/paho.mqtt.c/*.tar.gz
+# and with SQLite, which keeps the status history
+!3rdparty/sqlite/*.zip
