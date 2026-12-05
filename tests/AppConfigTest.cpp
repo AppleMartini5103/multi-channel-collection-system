@@ -319,3 +319,11 @@ TEST_CASE("AppConfig asks for the CA file as soon as an address is encrypted") {
     // a CA file without an encrypted address is allowed: it is simply not used
     REQUIRE(parseAppConfig(withSection(R"("tls": { "ca_file": "certs/ca.crt" })")).config.has_value());
 }
+
+TEST_CASE("the jitter buffer of a live channel is a setting between 0 and 8", "[config]") {
+    REQUIRE(parseAppConfig(MINIMAL_CONFIG).config->jitterBufferFrames == 3);
+    REQUIRE(parseAppConfig(withCapture(R"("jitter_buffer_frames": 0)")).config->jitterBufferFrames == 0);
+    REQUIRE(parseAppConfig(withCapture(R"("jitter_buffer_frames": 8)")).config->jitterBufferFrames == 8);
+    REQUIRE_FALSE(parseAppConfig(withCapture(R"("jitter_buffer_frames": -1)")).config.has_value());
+    REQUIRE_FALSE(parseAppConfig(withCapture(R"("jitter_buffer_frames": 9)")).config.has_value());
+}
