@@ -48,6 +48,15 @@ public:
     virtual const char* get_name() const = 0;
 
     /**
+     * @return true for a source that delivers at its own pace and cannot be read later, a camera or
+     *         a stream. such a source is read on while a run waits for its start, so that it stays
+     *         at the present. a file is not live: what is not read now is still there afterwards
+     */
+    virtual bool is_live() const {
+        return false;
+    }
+
+    /**
      * @return false when the source cannot be used. the reason is logged
      */
     virtual bool open() = 0;

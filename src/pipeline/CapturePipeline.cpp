@@ -279,22 +279,59 @@ bool CapturePipeline::isDrainOver() const {
     return elapsed > std::chrono::duration_cast<std::chrono::nanoseconds>(_config.drainLimit).count();
 }
 
+void CapturePipeline::failGate() {
+    {
+        const std::lock_guard<std::mutex> lock(_gate.mutex);
+        _gate.failed = true;
+    }
+    _gate.changed.notify_all();
+}
+
+bool CapturePipeline::isGateSettled() {
+    const std::lock_guard<std::mutex> lock(_gate.mutex);
+    return _gate.open || _gate.failed || _stopRequested.load();
+}
+
 void CapturePipeline::runCapture(size_t channel) {
     IVideoSource& source = *_sources[channel];
     if (!source.open()) {
-        {
-            const std::lock_guard<std::mutex> lock(_gate.mutex);
-            _gate.failed = true;
-        }
-        _gate.changed.notify_all();
+        failGate();
         throw std::runtime_error("video source open failed channel=" + std::to_string(channel));
     }
     const std::optional<video_source_info> info = source.get_info();
+    if (!info.has_value()) {
+        failGate();
+        source.close();
+        throw std::runtime_error("video source gave no picture size channel=" + std::to_string(channel));
+    }
+
+    // the first picture is fetched before this channel counts as ready. a camera takes hundreds of
+    // milliseconds over it, and ticks that start earlier would pass without a frame of this channel
+    capture_clock_t::time_point readStart = capture_clock_t::now();
+    video_read_result next;
+    try {
+        next = source.read();
+        while (next.status == video_read_status::retry && !_stopRequested.load()) {
+            next = source.read();
+        }
+    } catch (...) {
+        // the other channels wait for a start that will not come: let them go before the exception leaves
+        failGate();
+        throw;
+    }
+    if (_stopRequested.load()) {
+        source.close();
+        return;
+    }
+    if (next.status != video_read_status::ok) {
+        failGate();
+        source.close();
+        throw std::runtime_error("video source gave no first picture channel=" + std::to_string(channel));
+    }
+    const std::chrono::nanoseconds firstReadTime = capture_clock_t::now() - readStart;
     {
         const std::lock_guard<std::mutex> lock(_gate.mutex);
-        if (info.has_value()) {
-            _gate.infos[channel] = *info;
-        }
+        _gate.infos[channel] = *info;
         _gate.readyCount += 1;
         if (_gate.readyCount == _channelCount && !_gate.failed) {
             _gate.clock.emplace(capture_clock_t::now() + START_LEAD, _config.fps);
@@ -305,9 +342,22 @@ void CapturePipeline::runCapture(size_t channel) {
         }
     }
     _gate.changed.notify_all();
-    if (!info.has_value()) {
-        source.close();
-        throw std::runtime_error("video source gave no picture size channel=" + std::to_string(channel));
+
+    // until the last channel is ready a live source is read on and the older picture is dropped:
+    // a stream left unread falls behind the present and stalls later, and its first frame would be
+    // as old as the wait was long. a file is left alone, nothing of it may be skipped
+    uint64_t droppedBeforeStart = 0;
+    if (source.is_live()) {
+        while (!isGateSettled()) {
+            video_read_result newer = source.read();
+            if (newer.status == video_read_status::ok) {
+                next = std::move(newer);
+                droppedBeforeStart += 1;
+            } else if (newer.status != video_read_status::retry) {
+                // lost while waiting: the picture in hand is used, the capture loop meets the failure next
+                break;
+            }
+        }
     }
     if (!waitForGate()) {
         source.close();
@@ -315,6 +365,8 @@ void CapturePipeline::runCapture(size_t channel) {
     }
     const FrameClock clock = *_gate.clock;
     TickTrigger& trigger = *_gate.trigger;
+    LOG_INFO(capture, life, "first picture channel={} first_read_ms={} dropped_before_start={}", channel,
+             std::chrono::duration_cast<std::chrono::milliseconds>(firstReadTime).count(), droppedBeforeStart);
 
     const TimerResolutionGuard timerResolution;
     if (!raiseCurrentThreadPriority()) {
@@ -324,10 +376,10 @@ void CapturePipeline::runCapture(size_t channel) {
     uint64_t windowCount = 0;
     capture_clock_t::time_point windowStart = capture_clock_t::now();
 
-    // the picture is decoded before its tick, so that at the tick only the stamp is left to do
-    capture_clock_t::time_point readStart = capture_clock_t::now();
-    video_read_result next = source.read();
-    std::chrono::nanoseconds readTime = capture_clock_t::now() - readStart;
+    // the picture is decoded before its tick, so that at the tick only the stamp is left to do.
+    // the time of the first read is not counted as a read of the run: no tick was waiting for it
+    readStart = capture_clock_t::now();
+    std::chrono::nanoseconds readTime{0};
     capture_clock_t::time_point previousStamp = readStart;
     while (!_stopRequested.load()) {
         if (next.status == video_read_status::retry) {

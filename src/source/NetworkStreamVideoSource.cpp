@@ -43,6 +43,11 @@ const char* NetworkStreamVideoSource::get_name() const {
     return "network_stream_video";
 }
 
+bool NetworkStreamVideoSource::is_live() const {
+    // a stream delivers at its own pace
+    return true;
+}
+
 bool NetworkStreamVideoSource::open() {
     close();
     if (!isValidStreamUrl(_config.url)) {

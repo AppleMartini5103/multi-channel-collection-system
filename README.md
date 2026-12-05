@@ -497,7 +497,7 @@ The tables are in [docs/experiments/README.md](docs/experiments/README.md), and
 build\collector_tests.exe
 ```
 
-191 test cases, 9,223 assertions (Windows x64, `Release`); the same tests pass on Ubuntu 24.04 with GCC. Four need a real broker and are skipped
+200 test cases, 9,248 assertions (Windows x64, `Release`). The 191 tests before the last change were also run on Ubuntu 24.04 with GCC and pass there; the nine added since were run on Windows only. Four need a real broker and are skipped
 unless it is named: `MQTT_TEST_BROKER=tcp://127.0.0.1:1883` for two, and
 `MQTT_TEST_TLS_BROKER=ssl://127.0.0.1:8883` with `MQTT_TEST_CA_FILE=certs/ca.crt` for the two over TLS.
 
@@ -519,6 +519,7 @@ configuration key against its range.
 | Smoke, Windows | `tools/run_integration_test.sh`; then the containers, the collector for 60 s, `GET /status`, `stop` and `start` through `POST /control` | 17 of 17 checks; status 200; the collector stopped and started again on the commands. [smoke_windows.txt](docs/experiments/smoke_windows.txt) |
 | Smoke, Linux | `build_project_linux.sh`, `build_docker_linux.sh`, `tools/run_integration_test.sh` | built, images built, 17 of 17 checks, worst offset 0.019 ms |
 | Soak, Windows, 1 hour | collector, status server and broker; 4 channels 1920x1080 30 fps made from a camera recording; the process sampled every minute | see below |
+| A webcam and three RTSP streams | a USB camera (1920x1080, 30 fps) as channel 0 and three public traffic camera streams as channels 1 to 3, 140 s | 4,209 sets, 4,203 within 2 ms, 6 rejected, worst offset 0.164 ms; see below. [run_webcam_rtsp_after.txt](docs/experiments/run_webcam_rtsp_after.txt) |
 | RTSP | four public traffic camera streams (640x480 and 720x480) as the four channels, 120 s | 3,525 sets, all within 2 ms, worst offset 0.099 ms. [run_rtsp_4ch_120s.txt](docs/experiments/run_rtsp_4ch_120s.txt) |
 
 The soak, 3,600 s:
@@ -539,13 +540,29 @@ in [run_soak_windows_3600s.txt](docs/experiments/run_soak_windows_3600s.txt). Th
 than the test pattern of section 6 (a real scene, 8.6 Mbit/s per channel against 4.6), which is why
 the CPU is higher here. A soak on Linux was not run.
 
+### Starting with live inputs
+
+The first run of a webcam with three streams lost 58 of 2,478 sets, all of them in the first 45
+seconds. The records of the missed ticks and two more runs showed two causes, both in how a run
+started, and both are gone.
+
+| Cause | What happened | What was changed |
+|---|---|---|
+| The ticks started before the first picture was there | every channel counted as ready once it was open, and the clock started 200 ms later. The first read of the camera took 600 ms, so the first 13 sets had no camera frame | a channel is ready only when it holds its first picture |
+| Streams were left unread while the camera opened | the camera took 35 s to open. The three streams were open and unread all that time, started 35 s behind the present, and stalled for up to 870 ms six seconds into the run | while a run waits for its last channel, a live source (camera, stream) is read on and the older picture is dropped. In the next run each stream dropped about 1,000 pictures that way. A file is not read on: nothing of it may be skipped |
+
+After the change the same inputs lost 6 of 4,209 sets, spread over the run and none at the start.
+Each of the six is one frame of a camera or a stream that arrived 44 to 74 ms after the one before,
+later than the 33 ms of a tick plus the 8 ms the trigger waits. That is the pace of the device, and
+the collector records it and goes on. A live input cannot be read ahead the way a file is.
+
 ---
 
 ## 10. Not verified
 
 | | |
 |---|---|
-| Several webcams at once | on Windows one USB camera was at hand. As channel 0 next to three files it opened at 1920x1080 and delivered 25 fps although 30 was asked. At `capture.fps` 25: 60 s, 1,448 sets, 1 rejected, worst offset 0.265 ms. At 30 the camera has no frame for one tick in six and those sets are rejected (145 of 833 in 30 s). Logs: `docs/experiments/run_webcam_*.txt` |
+| Several webcams at once | on Windows one USB camera at a time was at hand. As channel 0 next to three files it opened at 1920x1080 and delivered 25 fps although 30 was asked. At `capture.fps` 25: 60 s, 1,448 sets, 1 rejected, worst offset 0.265 ms. At 30 the camera has no frame for one tick in six and those sets are rejected (145 of 833 in 30 s). Logs: `docs/experiments/run_webcam_*.txt` |
 | Webcams on Linux | a laptop camera and the USB camera were opened together as two of four channels and both were stored (1280x720 and 1920x1080, Motion-JPEG). The laptop camera reported 30 fps and delivered about 10; the cause was not looked into. No measurement beyond one 60 s run |
 | The assignment's condition on Linux | the machine at hand is a laptop with 4 cores (i7-1165G7). Without real-time priority, 120 s lost 668 of 3,597 sets and the worst offset was 12.7 ms; the record of the missed ticks showed threads that were waiting and not woken. With the priority: no missed tick, no rejected set, worst offset 0.004 ms, but the encoder could not keep up and the frame queue dropped 1,160 frames, so 3,305 sets were stored. The synchronization holds there; four 1080p channels at 30 fps are more than that CPU encodes. Lighter conditions and a soak were not measured |
 | TLS beyond the test setup | server certificates from a self-signed test CA are verified; there are no client certificates and no accounts |

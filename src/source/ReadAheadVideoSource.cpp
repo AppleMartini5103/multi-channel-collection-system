@@ -32,6 +32,10 @@ const char* ReadAheadVideoSource::get_name() const {
     return _inner->get_name();
 }
 
+bool ReadAheadVideoSource::is_live() const {
+    return _inner->is_live();
+}
+
 bool ReadAheadVideoSource::open() {
     close();
     if (!_inner->open()) {

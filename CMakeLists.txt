@@ -276,6 +276,7 @@ add_executable(collector_tests
   tests/AppConfigTest.cpp
   tests/BoundedQueueTest.cpp
   tests/CapturePipelineTest.cpp
+  tests/CapturePipelineStartTest.cpp
   tests/CollectorControllerTest.cpp
   tests/ControlCommandTest.cpp
   tests/CsvSensorSourceTest.cpp

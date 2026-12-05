@@ -1,0 +1,126 @@
+[I][22:50:16.373][20948] [config ][CFG ] loaded collector_id=collector01 channels=4 fps=30 preset=veryfast zerolatency=false segment_s=180 cut_mode=force_keyframe queue_frame_sets=8 queue_packets=64
+[I][22:50:16.373][20948] [app    ][LIFE] pipeline started channels=4 fps=30 segment_s=180 cut_mode=force_keyframe
+[I][22:50:16.373][20948] [sensor ][LIFE] opened source=simulated_sensor seed=1
+[I][22:50:16.373][20948] [sensor ][LIFE] sensor collector started source=simulated_sensor period_ms=100
+[I][22:50:16.374][20948] [app    ][LIFE] collection started channels=4
+[I][22:50:16.374][20948] [app    ][CFG ] mqtt disabled reason=no_broker_url
+[I][22:50:16.374][20948] [app    ][CFG ] status report disabled reason=no_server_url_and_no_broker_url
+[I][22:50:17.683][21268] [capture][LIFE] opened url=rtsp://210.99.70.120:1935/live/cctv001.stream codec=h264 width=640 height=480 fps=0.000 threads=8
+[I][22:50:21.008][20016] [capture][LIFE] opened url=rtsp://210.99.70.120:1935/live/cctv002.stream codec=h264 width=720 height=480 fps=0.000 threads=8
+[I][22:50:21.412][20028] [capture][LIFE] opened url=rtsp://210.99.70.120:1935/live/cctv003.stream codec=h264 width=640 height=480 fps=0.000 threads=8
+[rtsp @ 00000239F4C4FBC0] CSeq 4 expected, 0 received.
+[I][22:50:36.450][20948] [app    ][STAT] channel id=0 fps=0.00 captured=0 queue_length=0 skipped_ticks=0 worst_read_us=0 worst_lateness_us=0
+[I][22:50:36.450][20948] [app    ][STAT] channel id=1 fps=0.00 captured=0 queue_length=0 skipped_ticks=0 worst_read_us=0 worst_lateness_us=0
+[I][22:50:36.450][20948] [app    ][STAT] channel id=2 fps=0.00 captured=0 queue_length=0 skipped_ticks=0 worst_read_us=0 worst_lateness_us=0
+[I][22:50:36.450][20948] [app    ][STAT] channel id=3 fps=0.00 captured=0 queue_length=0 skipped_ticks=0 worst_read_us=0 worst_lateness_us=0
+[I][22:50:36.450][20948] [app    ][STAT] sync verified=0 locked=0 rejected=0 last_offset_us=0 worst_offset_us=0 last_locked=false
+[I][22:50:36.450][20948] [app    ][STAT] queues frame_size=0 frame_high=0 frame_dropped=0 packet_size=0 packet_high=0 packet_dropped=0
+[I][22:50:36.450][20948] [app    ][STAT] trigger delayed_ticks=0 unwaited_ticks=0
+[I][22:50:36.450][20948] [app    ][STAT] output encoded_sets=0 stored_packets=0 write_failures=0 discarded_at_stop=0 directory=
+[I][22:50:55.308][5080] [capture][LIFE] opened source=webcam_video device=0 width=1920 height=1080 fps=30.000 asked=1920x1080@30
+[I][22:50:55.902][5080] [capture][LIFE] first picture channel=0 first_read_ms=594 dropped_before_start=0
+[I][22:50:55.904][2584] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][22:50:55.905][2584] [encode ][LIFE] opened encoder=x264 width=640 height=480 fps=30 preset=veryfast zerolatency=false threads=0
+[I][22:50:55.906][2584] [encode ][LIFE] opened encoder=x264 width=720 height=480 fps=30 preset=veryfast zerolatency=false threads=0
+[I][22:50:55.908][2584] [encode ][LIFE] opened encoder=x264 width=640 height=480 fps=30 preset=veryfast zerolatency=false threads=0
+[I][22:50:55.908][21268] [capture][LIFE] first picture channel=1 first_read_ms=3 dropped_before_start=1165
+[I][22:50:55.910][20016] [capture][LIFE] first picture channel=2 first_read_ms=3 dropped_before_start=1067
+[I][22:50:55.917][20028] [capture][LIFE] first picture channel=3 first_read_ms=2039 dropped_before_start=972
+[I][22:50:56.514][20948] [app    ][STAT] channel id=0 fps=0.00 captured=13 queue_length=0 skipped_ticks=0 worst_read_us=8643 worst_lateness_us=264
+[I][22:50:56.514][20948] [app    ][STAT] channel id=1 fps=0.00 captured=13 queue_length=0 skipped_ticks=0 worst_read_us=222 worst_lateness_us=264
+[I][22:50:56.514][20948] [app    ][STAT] channel id=2 fps=0.00 captured=13 queue_length=0 skipped_ticks=0 worst_read_us=624 worst_lateness_us=264
+[I][22:50:56.514][20948] [app    ][STAT] channel id=3 fps=0.00 captured=13 queue_length=0 skipped_ticks=0 worst_read_us=460 worst_lateness_us=264
+[I][22:50:56.514][20948] [app    ][STAT] sync verified=13 locked=13 rejected=0 last_offset_us=5 worst_offset_us=9 last_locked=true
+[I][22:50:56.514][20948] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=0 packet_dropped=0
+[I][22:50:56.514][20948] [app    ][STAT] trigger delayed_ticks=0 unwaited_ticks=0
+[I][22:50:56.514][20948] [app    ][STAT] output encoded_sets=13 stored_packets=0 write_failures=0 discarded_at_stop=0 directory=output/mixed\collector01_20261205_225056
+[I][22:50:56.971][22924] [store  ][LIFE] segment opened channel=0 segment=0 file=ch0_20261205_225056.h264 keyframe=true
+[I][22:50:56.972][22924] [store  ][LIFE] segment opened channel=1 segment=0 file=ch1_20261205_225056.h264 keyframe=true
+[I][22:50:56.972][22924] [store  ][LIFE] segment opened channel=2 segment=0 file=ch2_20261205_225056.h264 keyframe=true
+[I][22:50:56.973][22924] [store  ][LIFE] segment opened channel=3 segment=0 file=ch3_20261205_225056.h264 keyframe=true
+[W][22:51:03.602][5080] [capture][STAT] tick missed channel=0 tick=224 skipped=1 previous_late_us=1571 before_read_us=3 read_us=47469 ready_after_tick_us=15711
+[W][22:51:03.602][2584] [sync   ][STAT] sync lost tick=224 frames=3 offset_us=0
+[I][22:51:03.602][2584] [sync   ][STAT] sync locked tick=225 offset_us=0
+[I][22:51:16.526][20948] [app    ][STAT] channel id=0 fps=30.00 captured=612 queue_length=0 skipped_ticks=1 worst_read_us=47469 worst_lateness_us=3037
+[I][22:51:16.526][20948] [app    ][STAT] channel id=1 fps=29.99 captured=613 queue_length=0 skipped_ticks=0 worst_read_us=558 worst_lateness_us=8000
+[I][22:51:16.526][20948] [app    ][STAT] channel id=2 fps=29.99 captured=613 queue_length=0 skipped_ticks=0 worst_read_us=34523 worst_lateness_us=8000
+[I][22:51:16.527][20948] [app    ][STAT] channel id=3 fps=30.00 captured=613 queue_length=0 skipped_ticks=0 worst_read_us=20439 worst_lateness_us=8000
+[I][22:51:16.527][20948] [app    ][STAT] sync verified=613 locked=612 rejected=1 last_offset_us=0 worst_offset_us=151 last_locked=true
+[I][22:51:16.527][20948] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][22:51:16.527][20948] [app    ][STAT] trigger delayed_ticks=7 unwaited_ticks=1
+[I][22:51:16.527][20948] [app    ][STAT] output encoded_sets=612 stored_packets=2344 write_failures=0 discarded_at_stop=0 directory=output/mixed\collector01_20261205_225056
+[W][22:51:17.505][20016] [capture][STAT] tick missed channel=2 tick=641 skipped=1 previous_late_us=0 before_read_us=3 read_us=64339 ready_after_tick_us=31011
+[W][22:51:17.505][2584] [sync   ][STAT] sync lost tick=641 frames=3 offset_us=0
+[I][22:51:17.505][2584] [sync   ][STAT] sync locked tick=642 offset_us=0
+[I][22:51:36.543][20948] [app    ][STAT] channel id=0 fps=30.00 captured=1213 queue_length=0 skipped_ticks=1 worst_read_us=47469 worst_lateness_us=8000
+[I][22:51:36.543][20948] [app    ][STAT] channel id=1 fps=29.89 captured=1214 queue_length=0 skipped_ticks=0 worst_read_us=29884 worst_lateness_us=8000
+[I][22:51:36.543][20948] [app    ][STAT] channel id=2 fps=29.89 captured=1213 queue_length=0 skipped_ticks=1 worst_read_us=64339 worst_lateness_us=8000
+[I][22:51:36.543][20948] [app    ][STAT] channel id=3 fps=30.00 captured=1214 queue_length=0 skipped_ticks=0 worst_read_us=27863 worst_lateness_us=8000
+[I][22:51:36.543][20948] [app    ][STAT] sync verified=1214 locked=1212 rejected=2 last_offset_us=0 worst_offset_us=153 last_locked=true
+[I][22:51:36.543][20948] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][22:51:36.543][20948] [app    ][STAT] trigger delayed_ticks=25 unwaited_ticks=2
+[I][22:51:36.543][20948] [app    ][STAT] output encoded_sets=1212 stored_packets=4744 write_failures=0 discarded_at_stop=0 directory=output/mixed\collector01_20261205_225056
+[W][22:51:43.602][20028] [capture][STAT] tick missed channel=3 tick=1424 skipped=1 previous_late_us=0 before_read_us=4 read_us=44514 ready_after_tick_us=11186
+[W][22:51:43.602][21268] [capture][STAT] tick missed channel=1 tick=1424 skipped=1 previous_late_us=0 before_read_us=1 read_us=48328 ready_after_tick_us=14996
+[W][22:51:43.602][2584] [sync   ][STAT] sync lost tick=1424 frames=2 offset_us=0
+[I][22:51:43.602][2584] [sync   ][STAT] sync locked tick=1425 offset_us=0
+[W][22:51:45.936][5080] [capture][STAT] tick missed channel=0 tick=1494 skipped=1 previous_late_us=0 before_read_us=1 read_us=44251 ready_after_tick_us=10920
+[W][22:51:45.936][2584] [sync   ][STAT] sync lost tick=1494 frames=3 offset_us=0
+[I][22:51:45.936][2584] [sync   ][STAT] sync locked tick=1495 offset_us=0
+[I][22:51:56.578][20948] [app    ][STAT] channel id=0 fps=30.00 captured=1813 queue_length=0 skipped_ticks=2 worst_read_us=47469 worst_lateness_us=8000
+[I][22:51:56.578][20948] [app    ][STAT] channel id=1 fps=30.00 captured=1814 queue_length=0 skipped_ticks=1 worst_read_us=48328 worst_lateness_us=8000
+[I][22:51:56.578][20948] [app    ][STAT] channel id=2 fps=30.00 captured=1814 queue_length=0 skipped_ticks=1 worst_read_us=64339 worst_lateness_us=8000
+[I][22:51:56.578][20948] [app    ][STAT] channel id=3 fps=30.00 captured=1814 queue_length=0 skipped_ticks=1 worst_read_us=44514 worst_lateness_us=8000
+[I][22:51:56.578][20948] [app    ][STAT] sync verified=1815 locked=1811 rejected=4 last_offset_us=0 worst_offset_us=153 last_locked=true
+[I][22:51:56.578][20948] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][22:51:56.578][20948] [app    ][STAT] trigger delayed_ticks=31 unwaited_ticks=4
+[I][22:51:56.578][20948] [app    ][STAT] output encoded_sets=1811 stored_packets=7140 write_failures=0 discarded_at_stop=0 directory=output/mixed\collector01_20261205_225056
+[W][22:52:08.510][20016] [capture][STAT] tick missed channel=2 tick=2171 skipped=1 previous_late_us=0 before_read_us=0 read_us=74277 ready_after_tick_us=40945
+[W][22:52:08.510][2584] [sync   ][STAT] sync lost tick=2171 frames=3 offset_us=0
+[I][22:52:08.510][2584] [sync   ][STAT] sync locked tick=2172 offset_us=0
+[I][22:52:16.633][20948] [app    ][STAT] channel id=0 fps=30.00 captured=2414 queue_length=0 skipped_ticks=2 worst_read_us=47469 worst_lateness_us=8000
+[I][22:52:16.633][20948] [app    ][STAT] channel id=1 fps=30.00 captured=2415 queue_length=0 skipped_ticks=1 worst_read_us=48328 worst_lateness_us=8000
+[I][22:52:16.633][20948] [app    ][STAT] channel id=2 fps=30.00 captured=2414 queue_length=0 skipped_ticks=2 worst_read_us=74277 worst_lateness_us=8000
+[I][22:52:16.633][20948] [app    ][STAT] channel id=3 fps=30.00 captured=2415 queue_length=0 skipped_ticks=1 worst_read_us=44514 worst_lateness_us=8000
+[I][22:52:16.633][20948] [app    ][STAT] sync verified=2416 locked=2411 rejected=5 last_offset_us=0 worst_offset_us=153 last_locked=true
+[I][22:52:16.633][20948] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][22:52:16.633][20948] [app    ][STAT] trigger delayed_ticks=34 unwaited_ticks=5
+[I][22:52:16.633][20948] [app    ][STAT] output encoded_sets=2411 stored_packets=9540 write_failures=0 discarded_at_stop=0 directory=output/mixed\collector01_20261205_225056
+[I][22:52:36.665][20948] [app    ][STAT] channel id=0 fps=30.00 captured=3015 queue_length=0 skipped_ticks=2 worst_read_us=47469 worst_lateness_us=8000
+[I][22:52:36.665][20948] [app    ][STAT] channel id=1 fps=30.00 captured=3016 queue_length=0 skipped_ticks=1 worst_read_us=48328 worst_lateness_us=8000
+[I][22:52:36.665][20948] [app    ][STAT] channel id=2 fps=30.00 captured=3015 queue_length=0 skipped_ticks=2 worst_read_us=74277 worst_lateness_us=8000
+[I][22:52:36.665][20948] [app    ][STAT] channel id=3 fps=30.00 captured=3016 queue_length=0 skipped_ticks=1 worst_read_us=44514 worst_lateness_us=8000
+[I][22:52:36.665][20948] [app    ][STAT] sync verified=3017 locked=3012 rejected=5 last_offset_us=0 worst_offset_us=164 last_locked=true
+[I][22:52:36.665][20948] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][22:52:36.665][20948] [app    ][STAT] trigger delayed_ticks=43 unwaited_ticks=5
+[I][22:52:36.665][20948] [app    ][STAT] output encoded_sets=3012 stored_packets=11944 write_failures=0 discarded_at_stop=0 directory=output/mixed\collector01_20261205_225056
+[I][22:52:56.670][20948] [app    ][STAT] channel id=0 fps=30.00 captured=3616 queue_length=0 skipped_ticks=2 worst_read_us=47469 worst_lateness_us=8000
+[I][22:52:56.670][20948] [app    ][STAT] channel id=1 fps=30.00 captured=3617 queue_length=0 skipped_ticks=1 worst_read_us=48328 worst_lateness_us=8000
+[I][22:52:56.670][20948] [app    ][STAT] channel id=2 fps=30.00 captured=3616 queue_length=0 skipped_ticks=2 worst_read_us=74277 worst_lateness_us=8000
+[I][22:52:56.670][20948] [app    ][STAT] channel id=3 fps=30.00 captured=3617 queue_length=0 skipped_ticks=1 worst_read_us=44514 worst_lateness_us=8000
+[I][22:52:56.670][20948] [app    ][STAT] sync verified=3618 locked=3613 rejected=5 last_offset_us=0 worst_offset_us=164 last_locked=true
+[I][22:52:56.670][20948] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][22:52:56.670][20948] [app    ][STAT] trigger delayed_ticks=45 unwaited_ticks=5
+[I][22:52:56.670][20948] [app    ][STAT] output encoded_sets=3612 stored_packets=14344 write_failures=0 discarded_at_stop=0 directory=output/mixed\collector01_20261205_225056
+[W][22:53:12.669][20016] [capture][STAT] tick missed channel=2 tick=4096 skipped=1 previous_late_us=0 before_read_us=1 read_us=55432 ready_after_tick_us=22100
+[W][22:53:12.669][2584] [sync   ][STAT] sync lost tick=4096 frames=3 offset_us=0
+[I][22:53:12.669][2584] [sync   ][STAT] sync locked tick=4097 offset_us=1
+[I][22:53:16.385][20948] [app    ][LIFE] pipeline stop requested
+[I][22:53:18.428][22924] [app    ][LIFE] drain started stage=store queued=26
+[I][22:53:18.475][2584] [encode ][STAT] encode stage ended complete_sets=4203 incomplete_sets=6 late_frames=0 discarded=0
+[I][22:53:18.475][22924] [store  ][LIFE] segment closed channel=0 segment=0 file=ch0_20261205_225056.h264 packets=4203 bytes=5017124
+[I][22:53:18.476][22924] [store  ][LIFE] segment closed channel=1 segment=0 file=ch1_20261205_225056.h264 packets=4203 bytes=3959908
+[I][22:53:18.476][22924] [store  ][LIFE] segment closed channel=2 segment=0 file=ch2_20261205_225056.h264 packets=4203 bytes=6926155
+[I][22:53:18.476][22924] [store  ][LIFE] segment closed channel=3 segment=0 file=ch3_20261205_225056.h264 packets=4203 bytes=5488444
+[I][22:53:18.476][22924] [store  ][STAT] store stage ended segments=4 discarded=0 index_failures=0 directory=output/mixed\collector01_20261205_225056
+[I][22:53:18.477][8464] [app    ][LIFE] pipeline ended ok=true error=none
+[I][22:53:18.481][20948] [sensor ][LIFE] sensor collector stopped read_total=1822 written_total=1426 write_failures=0 unsaved_total=396
+[I][22:53:18.482][20948] [app    ][LIFE] collection stopped ok=true reason=none
+[I][22:53:18.482][20948] [app    ][STAT] channel id=0 fps=30.00 captured=4207 queue_length=0 skipped_ticks=2 worst_read_us=47469 worst_lateness_us=8051
+[I][22:53:18.482][20948] [app    ][STAT] channel id=1 fps=30.00 captured=4208 queue_length=0 skipped_ticks=1 worst_read_us=48328 worst_lateness_us=8051
+[I][22:53:18.482][20948] [app    ][STAT] channel id=2 fps=30.00 captured=4206 queue_length=0 skipped_ticks=3 worst_read_us=74277 worst_lateness_us=8000
+[I][22:53:18.482][20948] [app    ][STAT] channel id=3 fps=30.00 captured=4208 queue_length=0 skipped_ticks=1 worst_read_us=44514 worst_lateness_us=8051
+[I][22:53:18.482][20948] [app    ][STAT] sync verified=4209 locked=4203 rejected=6 last_offset_us=0 worst_offset_us=164 last_locked=true
+[I][22:53:18.482][20948] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=26 packet_dropped=0
+[I][22:53:18.482][20948] [app    ][STAT] trigger delayed_ticks=56 unwaited_ticks=6
+[I][22:53:18.482][20948] [app    ][STAT] output encoded_sets=4203 stored_packets=16812 write_failures=0 discarded_at_stop=0 directory=output/mixed\collector01_20261205_225056
