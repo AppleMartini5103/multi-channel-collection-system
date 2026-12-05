@@ -242,6 +242,8 @@ add_library(collector_core STATIC
   src/util/time/TickWaiter.cpp
   # app
   src/app/CollectorController.cpp
+  src/app/ControlDispatcher.cpp
+  src/app/ControlFlow.cpp
   # config
   src/config/AppConfig.cpp
   # component
@@ -311,6 +313,7 @@ add_executable(collector_tests
   tests/CapturePipelineStartTest.cpp
   tests/CollectorControllerTest.cpp
   tests/ControlCommandTest.cpp
+  tests/ControlFlowTest.cpp
   tests/CsvSensorSourceTest.cpp
   tests/FileVideoSourceTest.cpp
   tests/FrameClockTest.cpp
