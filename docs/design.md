@@ -237,6 +237,8 @@ classDiagram
     IVideoSource <|.. NetworkStreamVideoSource
     IVideoSource <|.. ReadAheadVideoSource
     ReadAheadVideoSource o-- IVideoSource
+    IVideoSource <|.. JitterBufferVideoSource
+    JitterBufferVideoSource o-- IVideoSource
     FileVideoSource *-- FfmpegReader
     NetworkStreamVideoSource *-- FfmpegReader
     WebcamVideoSource o-- ICameraDevice
@@ -473,6 +475,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | 프레임 큐 (캡처 -> 인코딩) | `queue.frame_sets` * 채널 수. 기본 8 묶음 | 가장 오래된 프레임을 버림. 그 눈금의 묶음은 불완전으로 탈락 | 큐의 `droppedTotal`, 검증의 `rejectedTotal` |
 | 패킷 큐 (인코딩 -> 저장) | `queue.packets`. 기본 64 | 가장 오래된 패킷을 버림 | 큐의 `droppedTotal` |
 | 미리 읽은 프레임 (파일 채널마다, `ReadAheadVideoSource`) | `capture.read_ahead_frames`. 기본 4 장 | 읽는 스레드가 자리가 날 때까지 기다림. 버리지 않음 | `get_high_water` |
+| 쥐고 있는 프레임 (웹캠과 스트림 채널마다, `JitterBufferVideoSource`) | `capture.jitter_buffer_frames` + 1. 기본 4 장 | 읽는 스레드가 자리가 날 때까지 기다림. 버리지 않음. 비면 다시 찰 때까지 그 채널의 눈금에 프레임이 없음 | `get_refillTotal`, 로그 `jitter buffer empty` |
 | 기다리는 묶음 (인코딩 스레드 안) | 4 | 가장 오래된 묶음을 불완전으로 넘김 | 조립기의 `incompleteTotal` |
 | 상태 전송 | 큐 없음. 전송 중인 상태는 많아야 하나 | 전달하지 못한 상태는 새 상태로 대신함 | `StatusReporter` 의 `failedTotal` 과 로그 |
 | 상태 서버의 대기 연결 | 10. 작업 스레드 4 개, keep-alive 2 초. 실험으로 정한 값 (`docs/experiments`) | 넘는 연결은 즉시 닫음 | 수집기 쪽에서 전송 실패로 기록되고 10 초 뒤 재시도 |
@@ -532,7 +535,23 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 
 마지막 채널을 기다리는 동안 실시간 입력 (`IVideoSource::is_live` 가 참: 웹캠, 네트워크 스트림) 은 계속 읽고 앞의 프레임을 버린다. 읽지 않고 두면 스트림이 현재보다 뒤처지고 나중에 멈춘다. 카메라가 여는 데 35 초 걸린 실행에서, 그동안 읽지 않은 스트림 셋이 실행 6 초 지점에 최대 870 ms 멈췄다. 파일은 실시간 입력이 아니므로 계속 읽지 않는다. 건너뛰면 그만큼의 내용이 저장되지 않기 때문이다.
 
-같은 입력 (웹캠 하나와 RTSP 스트림 셋) 에서 탈락이 2,478 묶음 중 58 개에서 4,209 묶음 중 6 개로 줄었고, 시작 구간의 탈락은 없어졌다. 남은 6 건은 장치나 스트림의 프레임 하나가 앞 프레임보다 44~74 ms 뒤에 온 경우다 (`docs/experiments` 9 절).
+같은 입력 (웹캠 하나와 RTSP 스트림 셋) 에서 탈락이 2,478 묶음 중 58 개에서 4,209 묶음 중 6 개로 줄었고, 시작 구간의 탈락은 없어졌다. 남은 6 건은 장치나 스트림의 프레임 하나가 앞 프레임보다 44~74 ms 뒤에 온 경우다 (`docs/experiments` 9 절). 이 경우는 4.13 절의 버퍼가 맡는다.
+
+### 4.13 실시간 입력은 프레임 몇 장을 쥐고 있다가 내준다
+
+카메라와 스트림은 제 속도로 프레임을 준다. 프레임 하나가 눈금 간격 (33 ms) 과 대기 한도 (8 ms) 보다 늦게 오면 그 눈금에는 그 채널의 프레임이 없고 묶음이 탈락한다. 1 시간 실행에서 39 번 있었고 그중 31 번이 웹캠이었다.
+
+`JitterBufferVideoSource` 는 다른 `IVideoSource` 를 감싼다. 전용 스레드가 안쪽 입력을 읽어 상한 있는 큐에 넣고, 캡처 스레드는 큐에서 가장 오래된 프레임을 꺼낸다.
+
+- `capture.jitter_buffer_frames` 장 (기본 3) 이 모일 때까지는 내주지 않고 `retry` 를 답한다. 그 뒤로는 늦게 오는 프레임이 있어도 쥐고 있던 것으로 눈금을 채운다.
+- 큐는 그보다 한 장 더 담는다. 가득 차면 안쪽 입력을 읽지 않는다. 버리지 않는다. 처음에는 가장 오래된 것을 버리게 했는데, 프레임을 뭉쳐서 보내는 스트림에서 버퍼가 뭉치 사이마다 비어 120 초에 3,520 묶음 중 248 개가 탈락했다.
+- 큐가 비면 다시 그 장수가 모일 때까지 내주지 않는다. 한 장씩 바로 내주면 다음에 늦는 프레임이 다시 눈금을 놓치기 때문이다. 그동안의 눈금에는 프레임이 없다. 횟수를 세고 로그에 남긴다 (1 초에 한 줄까지).
+- 안쪽 입력의 끝과 실패는 그 앞의 프레임을 다 내준 뒤에 전한다.
+- `is_live` 는 안쪽 입력의 것을 그대로 답한다. 실행의 시작을 기다리는 동안 계속 읽히는 것은 감싸기 전과 같다 (4.12 절).
+
+대가는 지연이다. 그 채널의 영상은 쥐고 있는 장수만큼 늦게 저장된다. 타임스탬프는 눈금의 것이므로 채널 간 차이의 검증은 달라지지 않는다. 파일 채널에는 쓰지 않는다. 파일은 미리 읽기가 같은 일을 지연 없이 한다.
+
+1 시간 실행에서 웹캠의 늦은 프레임은 31 번에서 2 번으로 줄었다. 0.3 초 넘는 멈춤과 스트림의 끊김은 덮지 못한다 (`docs/experiments` 13 절).
 
 ## 5. Safety and Security Design
 
@@ -624,6 +643,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | `capture.decoder_threads` | 8 | 1~64 |
 | `capture.release_wait_ms` | 8 | 0~16. 눈금 시각에 준비되지 않은 채널을 기다리는 한도. 0 은 기다리지 않음 |
 | `capture.read_ahead_frames` | 4 | 0~8. 파일 채널이 눈금보다 앞서 해독해 두는 프레임 수. 0 은 미리 읽지 않음. 기본값은 사용자 결정 2026-12-01. 상한 8 은 사용자 결정 2026-12-06 이다. 처음에는 16 이었다. 메모리는 쟀다: 1080p 네 채널에서 한 장 늘릴 때마다 11.9 MB, 8 장이면 94 MB, 16 장이면 190 MB 가 는다 (`docs/experiments` 10 절). 파일 읽기에서 본 가장 긴 지연은 0.05 초로 두 장이 안 된다. 8 장 (0.27 초분) 을 넘겨야 할 측정이 없어서 내렸다 |
+| `capture.jitter_buffer_frames` | 3 | 0~8. 웹캠과 스트림 채널이 내주기 전에 쥐고 있는 프레임 수. 0 은 쥐지 않음. 기본값과 키는 사용자 결정 2026-12-06. 상한 8 은 미리 읽기의 상한과 맞춘 값이다. 한 장마다 그 채널의 영상이 한 눈금 늦게 저장된다 (4.13 절, `docs/experiments` 13 절) |
 | `capture.channels[]` | 없음. 필수 | 3~4 개 (과제 개요). `type` 은 `file`, `webcam`, `network`. `path` 필수. 웹캠의 `path` 는 장치 번호 0~63. 네트워크의 `path` 는 `rtsp://` 또는 `http://` 주소, 1024 자 이하. `loop` 는 파일 전용 |
 | `encoder.preset` | `veryfast` | x264 의 preset 이름 |
 | `encoder.zerolatency` | false | |
@@ -828,6 +848,7 @@ collection-system/
 | 수집기의 Linux 빌드 | 구현됨. `build_project_linux.sh`. Ubuntu 24.04, GCC 13.3 에서 빌드, 단위 시험, 통합 시험, Docker 이미지 빌드가 통과함. 캡처 스레드는 실시간 스케줄링 (`SCHED_FIFO` 의 가장 낮은 우선순위) 을 요청하고, 권한이 없으면 경고를 남기고 그대로 돈다. V4L2 카메라는 Motion-JPEG 로 읽는다 |
 | 파일 채널의 미리 읽기 (`ReadAheadVideoSource`) | 구현됨. 해독을 전용 스레드로 옮기고 상한 있는 큐로 넘긴다. 파일 채널의 읽기 최악값이 약 30 ms 에서 0.02 ms 로 내려감 |
 | 첫 프레임을 쥔 뒤에 눈금 시작, 대기 중 실시간 입력 계속 읽기 | 구현됨 (4.12 절). 가짜 입력으로 시험: 느린 첫 읽기, 느린 열기, `retry`, 첫 프레임 실패, 대기 중 정지 |
+| 실시간 입력의 지터 버퍼 (`JitterBufferVideoSource`) | 구현됨 (4.13 절). 가짜 입력으로 시험: 채우기 전에는 내주지 않음, 늦은 프레임을 덮음, 가득 차면 읽지 않음, 빈 뒤 다시 채움, 실패와 `retry` 의 전달, 닫고 다시 열기. 웹캠과 RTSP 스트림 셋으로 1 시간 실행 |
 | 놓친 눈금의 기록 (`tick missed`) | 구현됨. 직전 프레임 이후의 시간을 구간별로 남긴다. 긴 읽기와 늦은 깨우기를 구분한다 (4.11 절과 `docs/experiments` 6 절) |
 | TLS (HTTPS, MQTT over TLS) | 구현됨. 서버 쪽 인증. HTTPS 와 MQTT 모두 자동 시험과 실제 실행으로 확인. MQTT 의 TLS 시험은 TLS 브로커가 떠 있을 때만 돈다 |
 | clang-tidy | 제품 코드의 지적은 고침. 시험 코드의 지적 (이름 없는 숫자, 확인 뒤의 optional 접근) 은 남김 (사용자 결정 2026-11-30) |

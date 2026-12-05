@@ -444,7 +444,7 @@ outside its range is refused with the reason, and the collector does not start.
 
 | Section | Keys |
 |---|---|
-| `capture` | `fps` (20 to 30), `channels[]` (3 or 4), `decoder_threads`, `release_wait_ms`, `read_ahead_frames` (4; 0 turns it off) |
+| `capture` | `fps` (20 to 30), `channels[]` (3 or 4), `decoder_threads`, `release_wait_ms`, `read_ahead_frames` (4; 0 turns it off), `jitter_buffer_frames` (3; 0 turns it off) |
 | `encoder` | `preset`, `zerolatency`, `threads` |
 | `storage` | `output_dir`, `segment_seconds` (180), `cut_mode` |
 | `queue` | `frame_sets`, `packets` |
@@ -582,8 +582,33 @@ started, and both are gone.
 
 After the change the same inputs lost 6 of 4,209 sets, spread over the run and none at the start.
 Each of the six is one frame of a camera or a stream that arrived 44 to 74 ms after the one before,
-later than the 33 ms of a tick plus the 8 ms the trigger waits. That is the pace of the device, and
-the collector records it and goes on. A live input cannot be read ahead the way a file is.
+later than the 33 ms of a tick plus the 8 ms the trigger waits. That is the pace of the device. A live input cannot be read ahead the way a file is, but it can
+be held back.
+
+### A late frame of a live input
+
+A camera or a stream channel now holds three pictures back before it hands the first one out
+(`capture.jitter_buffer_frames`), so a picture that arrives late finds its tick already served.
+The price is that the video of that channel is stored about 0.1 s late.
+
+| One hour, a webcam and three 1080p RTSP streams | Without the buffer | Three pictures held |
+|---|---|---|
+| Sets, rejected | 107,921, 1,575 | 107,542, 1,752 |
+| A stream stood still for more than 1 s | 9 times, 1,505 sets | 4 times, 1,693 sets |
+| The webcam delivered one frame late | 31 times | 2 times |
+| The webcam delivered nothing for 0.3 to 0.6 s | never | 2 stretches, 41 sets |
+| A stream delivered late | 8 times, 15 sets | 9 times, 14 sets |
+| A late wake-up | 15 times | 2 times |
+
+The buffer does what it was built for with the webcam, does nothing measurable for the streams,
+and cannot cover a source that stands still for longer than it holds. The totals of the two runs
+cannot be compared: most of the loss is public streams standing still, which differs from hour
+to hour, and the runs were not side by side. The first version dropped the oldest picture when
+full; streams deliver in bursts, and that version lost 248 of 3,520 sets in two minutes. It now
+leaves the source unread instead. During the last 20 minutes of the second run a scheduler trace
+was being recorded on the machine; both late wake-ups fell into those minutes.
+[soak_webcam_rtsp_jitter_samples.csv](docs/experiments/soak_webcam_rtsp_jitter_samples.csv),
+[run_soak_webcam_rtsp_jitter_3600s.txt](docs/experiments/run_soak_webcam_rtsp_jitter_3600s.txt).
 
 ---
 
