@@ -44,7 +44,13 @@ TimerResolutionGuard::~TimerResolutionGuard() {
 
 bool raiseCurrentThreadPriority() {
 #ifdef _WIN32
-    return SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) != 0;
+    // the highest priority a thread of an ordinary process can have. "highest" was not enough: other
+    // threads of the system run above it, and a capture thread that had been signalled
+    // was at times not running 10 ms later. measured side by side for 30 minutes: 12 such misses at
+    // "highest", one at "time critical". a file channel only waits and stamps here, its decoding runs on
+    // the read-ahead thread and the encoding on its own threads, all at the ordinary priority. the
+    // colour conversion of a camera and the decoding of a stream do run on this thread
+    return SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL) != 0;
 #else
     // real-time scheduling at its lowest priority: that is already ahead of every ordinary thread,
     // which is all the capture threads need against the decoders and the encoders. threads started
