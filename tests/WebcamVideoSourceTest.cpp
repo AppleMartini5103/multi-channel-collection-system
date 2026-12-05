@@ -1,6 +1,9 @@
 #include <cstddef>
 #include <cstdint>
 
+#include <algorithm>
+#include <chrono>
+#include <iostream>
 #include <memory>
 #include <vector>
 
@@ -251,4 +254,42 @@ TEST_CASE("WebcamVideoSource reports a camera that does not exist through the cc
     WebcamVideoSource source(request, makeCcapCameraDevice());
     REQUIRE_FALSE(source.open());
     REQUIRE(source.read().status == video_read_status::failed);
+}
+
+// not a check: prints how fast the camera of this computer delivers through each library.
+// run with "[experiment]"; it needs a camera at index 0
+TEST_CASE("the two camera libraries, time between pictures", "[.][experiment][ccap]") {
+    constexpr int PICTURES = 150;
+    camera_request request;
+    request.deviceIndex = 0;
+    request.width = 1920;
+    request.height = 1080;
+    request.fps = 30;
+    for (int round = 0; round < 2; ++round) {
+        std::unique_ptr<ICameraDevice> device = round == 0 ? makeCcapCameraDevice() : makeOpenCvCameraDevice();
+        const std::chrono::steady_clock::time_point beforeOpen = std::chrono::steady_clock::now();
+        REQUIRE(device->open(request));
+        const std::chrono::nanoseconds openTook = std::chrono::steady_clock::now() - beforeOpen;
+        const video_source_info info = device->get_info();
+        std::vector<int64_t> gapsUs;
+        const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+        std::chrono::steady_clock::time_point previous = started;
+        for (int index = 0; index < PICTURES; ++index) {
+            decoded_picture picture;
+            REQUIRE(device->read(picture));
+            const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+            gapsUs.push_back(std::chrono::duration_cast<std::chrono::microseconds>(now - previous).count());
+            previous = now;
+        }
+        const std::chrono::nanoseconds total = previous - started;
+        device->close();
+        std::sort(gapsUs.begin(), gapsUs.end());
+        std::cout << "[experiment] library=" << (round == 0 ? "ccap" : "opencv") << " size=" << info.width << "x"
+                  << info.height << " reported_fps=" << info.nominalFps
+                  << " open_ms=" << std::chrono::duration_cast<std::chrono::milliseconds>(openTook).count()
+                  << " pictures_per_s="
+                  << PICTURES * 1000000.0 /
+                         static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(total).count())
+                  << " gap_us_median=" << gapsUs[gapsUs.size() / 2] << " gap_us_worst=" << gapsUs.back() << std::endl;
+    }
 }
