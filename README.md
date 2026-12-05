@@ -412,8 +412,14 @@ It showed two different causes.
   not bring a single one about in five minutes each. What did change it was the priority: two
   collectors run side by side for 30 minutes, one with its capture threads at
   `THREAD_PRIORITY_HIGHEST` and one at `THREAD_PRIORITY_TIME_CRITICAL`, had 12 late wake-ups and
-  one event of 3. The collector now uses the higher one. It is fewer, not none (section 9), and
-  which thread kept the capture thread off its core was not seen: that takes a scheduler trace.
+  one event of 3. The collector now uses the higher one. It is fewer, not none (section 9).
+  A scheduler trace of one such miss (`tools/trace_late_wakeup.ps1`, three RTSP streams decoded
+  in the capture threads) showed the signal arriving on time and the thread standing ready for
+  8.8 ms: all eight cores were busy, and on its own core another capture thread of the same
+  priority was decoding a stream. Capture threads cannot push each other aside. With the jitter
+  buffer the decoding happens in the thread of the buffer, at normal priority, and in the hour
+  with the buffer no stream channel was woken late (15 without it). One miss was traced, not all
+  of them; `docs/experiments` section 15 says what the trace could not show.
 
 On Linux the same record explained a much larger loss, and there the cause could be removed: see
 section 10.
