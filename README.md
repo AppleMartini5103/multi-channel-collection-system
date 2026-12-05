@@ -466,7 +466,7 @@ outside its range is refused with the reason, and the collector does not start.
 | Section | Keys |
 |---|---|
 | `capture` | `fps` (20 to 30), `channels[]` (3 or 4; a webcam channel may name its library with `backend`: `opencv` or `ccap`), `decoder_threads`, `release_wait_ms`, `read_ahead_frames` (4; 0 turns it off), `jitter_buffer_frames` (3; 0 turns it off) |
-| `encoder` | `preset`, `zerolatency`, `threads` |
+| `encoder` | `backend` (`x264`: libx264 called directly, or `ffmpeg`: the same libx264 through libavcodec), `preset`, `zerolatency`, `threads` |
 | `storage` | `output_dir`, `segment_seconds` (180), `cut_mode` |
 | `queue` | `frame_sets`, `packets` |
 | `status` | `server_url`, `http_client` (`httplib` or `curl`), `period_s` (20 to 30), timeouts, `retry_delay_s` |
@@ -658,7 +658,7 @@ src/
   server/        status server entry point, StatusServer, StatusStore, control publisher
   pipeline/      CapturePipeline, TickTrigger, FrameClock, FrameSetAssembler, SyncVerifier, StageQueue
   source/        IVideoSource and ISensorSource with their implementations
-  encoder/       IEncoder, X264Encoder
+  encoder/       IEncoder, X264Encoder, FfmpegEncoder
   storage/       SegmentWriter, IndexFile, SensorFileWriter
   sensor/        SensorCollector
   network/       StatusReporter, HTTP and MQTT status senders, MqttClient, address checks
@@ -678,7 +678,7 @@ tools/           integration test, test video generator, convention check
 | Library | Version | Used for | License |
 |---|---|---|---|
 | x264 | stable b35605ac | H.264 encoding | GPL-2.0-or-later |
-| FFmpeg | 8.0.1 | demuxing and decoding files and streams; no encoders and no GPL parts built | LGPL-2.1-or-later |
+| FFmpeg | 8.0.1 | demuxing and decoding files and streams; one encoder, libx264, for `encoder.backend`: `ffmpeg` | GPL-2.0-or-later as built here (`--enable-gpl --enable-libx264`) |
 | OpenCV | 4.14.0 | webcam; `core`, `imgproc`, `videoio` only | Apache-2.0 |
 | ccap | 1.7.4 | second camera library of the webcam (`backend`: `ccap`) | MIT |
 | Eclipse Paho MQTT C | 1.3.16 | MQTT client | EPL-2.0 or EDL-1.0 |
@@ -691,4 +691,4 @@ tools/           integration test, test video generator, convention check
 | Catch2 | 3.11.0 | tests | BSL-1.0 |
 | libuv | 1.51.0 | the event loop classes in `src/core`, which the executables do not use | MIT |
 
-x264 is linked statically, so the `collector` executable falls under the terms of the GPL.
+x264 is linked statically, so the `collector` executable falls under the terms of the GPL. FFmpeg is built with its libx264 encoder and is GPL in this build as well.
