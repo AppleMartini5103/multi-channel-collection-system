@@ -61,7 +61,7 @@ Three programs take part.
 | Pipeline | capture threads -> encode thread -> store thread over bounded queues; `std::future` carries the end and the exception of each thread |
 | Status | one status per 20 s, sent by HTTP POST and published to `video/status` |
 | Control | `video/control`: `start`, `stop`, `set_channels` |
-| Status server | `POST /status`, `GET /status`, `POST /control`, an OpenAPI specification and Dockerfiles |
+| Status server | `POST /status`, `GET /status`, `POST /control`, an OpenAPI specification and Dockerfiles; with `--db` every status is kept in a SQLite file and `GET /status/history` hands them out |
 
 ---
 
@@ -214,6 +214,21 @@ curl http://127.0.0.1:8080/status
 
 `fps`, `max_offset_ms` and `locked` describe the time since the previous status; the three counters
 at the end are totals since the start.
+
+The server of `compose.yaml` also keeps every status it received, in a SQLite file on the volume
+`server-data`, and hands the newest ones out, newest first:
+
+```bash
+curl "http://127.0.0.1:8080/status/history?limit=3"
+```
+
+```json
+{"count":3,"statuses":[{"collector_id":"collector01","timestamp":"...","received_at":"...", "...":"..."}]}
+```
+
+`limit` goes from 1 to 1000 and is 20 without it. The file keeps the newest 100,000 statuses, 23 days
+at one status every 20 s, and stays at 59 MB from then on. A native server keeps the history only
+when it is started with `--db <file>`; without it `GET /status/history` answers 503.
 
 ```bash
 curl -X POST -d '{"command":"stop"}' http://127.0.0.1:8080/control
