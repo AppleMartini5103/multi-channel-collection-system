@@ -1,0 +1,787 @@
+[I][06:19:01.490][12824] [config ][CFG ] loaded collector_id=collector01 channels=4 fps=30 preset=veryfast zerolatency=false segment_s=180 cut_mode=force_keyframe queue_frame_sets=8 queue_packets=64
+[I][06:19:01.490][12824] [app    ][CMD ] action action=start count=0 running=false effects=1
+[I][06:19:01.490][12824] [app    ][LIFE] pipeline started channels=4 fps=30 segment_s=180 cut_mode=force_keyframe
+[I][06:19:01.490][12824] [sensor ][LIFE] opened source=simulated_sensor seed=1
+[I][06:19:01.490][12824] [sensor ][LIFE] sensor collector started source=simulated_sensor period_ms=100
+[I][06:19:01.490][12824] [app    ][LIFE] collection started channels=4
+[I][06:19:01.493][12824] [mqtt   ][LIFE] mqtt client started broker=tcp://127.0.0.1:1883 client_id=collector01
+[I][06:19:01.493][12824] [status ][CFG ] http client sender=http_status_sender
+[I][06:19:01.493][12824] [status ][LIFE] status reporter started senders=2 period_ms=20000 retry_delay_ms=10000
+[I][06:19:01.495][1676] [mqtt   ][NET ] connected broker=tcp://127.0.0.1:1883 client_id=collector01
+[I][06:19:01.495][1676] [mqtt   ][NET ] subscribed topic=video/control qos=1
+[I][06:19:01.498][24944] [capture][LIFE] opened url=output/testvideo/ch3_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][06:19:01.498][14720] [capture][LIFE] opened url=output/testvideo/ch1_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][06:19:01.498][24944] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][06:19:01.498][14720] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][06:19:01.498][19928] [capture][LIFE] opened url=output/testvideo/ch2_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][06:19:01.498][19928] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][06:19:06.204][8104] [capture][LIFE] opened source=webcam_video device=0 width=1920 height=1080 fps=30.000 asked=1920x1080@30
+[I][06:19:06.204][8104] [capture][LIFE] jitter buffer started source=webcam_video depth=3
+[I][06:19:06.391][14720] [capture][LIFE] first picture channel=1 first_read_ms=11 dropped_before_start=0
+[I][06:19:06.391][24944] [capture][LIFE] first picture channel=3 first_read_ms=11 dropped_before_start=0
+[I][06:19:06.391][8104] [capture][LIFE] first picture channel=0 first_read_ms=186 dropped_before_start=0
+[I][06:19:06.391][19928] [capture][LIFE] first picture channel=2 first_read_ms=11 dropped_before_start=0
+[I][06:19:06.393][25492] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][06:19:06.395][25492] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][06:19:06.396][25492] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][06:19:06.398][25492] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[W][06:19:06.879][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=1
+[W][06:19:06.998][8104] [capture][STAT] tick missed channel=0 tick=9 skipped=3 previous_late_us=0 before_read_us=122429 read_us=18379 ready_after_tick_us=107476
+[W][06:19:06.998][25492] [sync   ][STAT] sync lost tick=9 frames=3 offset_us=0
+[I][06:19:06.999][25492] [sync   ][STAT] sync locked tick=12 offset_us=0
+[W][06:19:07.191][8104] [capture][STAT] tick missed channel=0 tick=15 skipped=3 previous_late_us=1 before_read_us=123048 read_us=9814 ready_after_tick_us=99530
+[W][06:19:07.191][25492] [sync   ][STAT] sync lost tick=15 frames=3 offset_us=0
+[I][06:19:07.191][25492] [sync   ][STAT] sync locked tick=18 offset_us=0
+[W][06:19:07.424][8104] [capture][STAT] tick missed channel=0 tick=21 skipped=4 previous_late_us=0 before_read_us=121577 read_us=19967 ready_after_tick_us=108212
+[W][06:19:07.424][25492] [sync   ][STAT] sync lost tick=21 frames=3 offset_us=0
+[I][06:19:07.425][25492] [sync   ][STAT] sync locked tick=25 offset_us=0
+[W][06:19:07.691][8104] [capture][STAT] tick missed channel=0 tick=29 skipped=4 previous_late_us=0 before_read_us=143623 read_us=2569 ready_after_tick_us=112860
+[W][06:19:07.691][25492] [sync   ][STAT] sync lost tick=29 frames=3 offset_us=0
+[I][06:19:07.691][25492] [sync   ][STAT] sync locked tick=33 offset_us=0
+[W][06:19:07.927][8104] [capture][STAT] tick missed channel=0 tick=37 skipped=3 previous_late_us=1 before_read_us=122940 read_us=12665 ready_after_tick_us=102273
+[W][06:19:07.927][25492] [sync   ][STAT] sync lost tick=37 frames=3 offset_us=0
+[I][06:19:07.927][25492] [sync   ][STAT] sync locked tick=40 offset_us=0
+[I][06:19:08.026][22940] [store  ][LIFE] segment opened channel=0 segment=0 file=ch0_20261206_061906.h264 keyframe=true
+[I][06:19:08.028][22940] [store  ][LIFE] segment opened channel=1 segment=0 file=ch1_20261206_061906.h264 keyframe=true
+[I][06:19:08.030][22940] [store  ][LIFE] segment opened channel=2 segment=0 file=ch2_20261206_061906.h264 keyframe=true
+[I][06:19:08.032][22940] [store  ][LIFE] segment opened channel=3 segment=0 file=ch3_20261206_061906.h264 keyframe=true
+[W][06:19:08.045][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=6
+[W][06:19:08.199][8104] [capture][STAT] tick missed channel=0 tick=44 skipped=4 previous_late_us=0 before_read_us=164339 read_us=9977 ready_after_tick_us=140983
+[W][06:19:08.199][25492] [sync   ][STAT] sync lost tick=44 frames=3 offset_us=0
+[I][06:19:08.199][25492] [sync   ][STAT] sync locked tick=48 offset_us=0
+[W][06:19:08.391][8104] [capture][STAT] tick missed channel=0 tick=51 skipped=3 previous_late_us=0 before_read_us=123548 read_us=9388 ready_after_tick_us=99604
+[W][06:19:08.391][25492] [sync   ][STAT] sync lost tick=51 frames=3 offset_us=0
+[I][06:19:08.391][25492] [sync   ][STAT] sync locked tick=54 offset_us=0
+[W][06:19:08.599][8104] [capture][STAT] tick missed channel=0 tick=57 skipped=3 previous_late_us=0 before_read_us=124362 read_us=16726 ready_after_tick_us=107756
+[W][06:19:08.599][25492] [sync   ][STAT] sync lost tick=57 frames=3 offset_us=0
+[I][06:19:08.599][25492] [sync   ][STAT] sync locked tick=60 offset_us=0
+[W][06:19:08.791][8104] [capture][STAT] tick missed channel=0 tick=63 skipped=3 previous_late_us=0 before_read_us=122259 read_us=10715 ready_after_tick_us=99642
+[W][06:19:08.791][25492] [sync   ][STAT] sync lost tick=63 frames=3 offset_us=0
+[I][06:19:08.791][25492] [sync   ][STAT] sync locked tick=66 offset_us=0
+[W][06:19:08.998][8104] [capture][STAT] tick missed channel=0 tick=69 skipped=3 previous_late_us=0 before_read_us=122624 read_us=17853 ready_after_tick_us=107145
+[W][06:19:08.998][25492] [sync   ][STAT] sync lost tick=69 frames=3 offset_us=0
+[I][06:19:08.998][25492] [sync   ][STAT] sync locked tick=72 offset_us=0
+[W][06:19:09.078][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=11
+[W][06:19:09.191][8104] [capture][STAT] tick missed channel=0 tick=75 skipped=3 previous_late_us=0 before_read_us=121115 read_us=11527 ready_after_tick_us=99310
+[W][06:19:09.191][25492] [sync   ][STAT] sync lost tick=75 frames=3 offset_us=0
+[I][06:19:09.191][25492] [sync   ][STAT] sync locked tick=78 offset_us=0
+[W][06:19:09.398][8104] [capture][STAT] tick missed channel=0 tick=81 skipped=3 previous_late_us=0 before_read_us=122591 read_us=18013 ready_after_tick_us=107271
+[W][06:19:09.398][25492] [sync   ][STAT] sync lost tick=81 frames=3 offset_us=0
+[I][06:19:09.398][25492] [sync   ][STAT] sync locked tick=84 offset_us=0
+[W][06:19:09.591][8104] [capture][STAT] tick missed channel=0 tick=87 skipped=3 previous_late_us=0 before_read_us=123121 read_us=10357 ready_after_tick_us=100146
+[W][06:19:09.591][25492] [sync   ][STAT] sync lost tick=87 frames=3 offset_us=0
+[I][06:19:09.591][25492] [sync   ][STAT] sync locked tick=90 offset_us=0
+[W][06:19:09.798][8104] [capture][STAT] tick missed channel=0 tick=93 skipped=3 previous_late_us=0 before_read_us=124493 read_us=15952 ready_after_tick_us=107112
+[W][06:19:09.798][25492] [sync   ][STAT] sync lost tick=93 frames=3 offset_us=0
+[I][06:19:09.798][25492] [sync   ][STAT] sync locked tick=96 offset_us=0
+[W][06:19:09.991][8104] [capture][STAT] tick missed channel=0 tick=99 skipped=3 previous_late_us=0 before_read_us=122652 read_us=9874 ready_after_tick_us=99194
+[W][06:19:09.991][25492] [sync   ][STAT] sync lost tick=99 frames=3 offset_us=0
+[I][06:19:09.991][25492] [sync   ][STAT] sync locked tick=102 offset_us=0
+[W][06:19:10.078][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=16
+[W][06:19:10.198][8104] [capture][STAT] tick missed channel=0 tick=105 skipped=3 previous_late_us=0 before_read_us=123295 read_us=17509 ready_after_tick_us=107472
+[W][06:19:10.198][25492] [sync   ][STAT] sync lost tick=105 frames=3 offset_us=0
+[I][06:19:10.199][25492] [sync   ][STAT] sync locked tick=108 offset_us=0
+[W][06:19:10.391][8104] [capture][STAT] tick missed channel=0 tick=111 skipped=3 previous_late_us=0 before_read_us=122179 read_us=10560 ready_after_tick_us=99406
+[W][06:19:10.391][25492] [sync   ][STAT] sync lost tick=111 frames=3 offset_us=0
+[I][06:19:10.391][25492] [sync   ][STAT] sync locked tick=114 offset_us=0
+[W][06:19:10.598][8104] [capture][STAT] tick missed channel=0 tick=117 skipped=3 previous_late_us=0 before_read_us=123249 read_us=17553 ready_after_tick_us=107470
+[W][06:19:10.598][25492] [sync   ][STAT] sync lost tick=117 frames=3 offset_us=0
+[I][06:19:10.599][25492] [sync   ][STAT] sync locked tick=120 offset_us=0
+[W][06:19:10.791][8104] [capture][STAT] tick missed channel=0 tick=123 skipped=3 previous_late_us=0 before_read_us=123195 read_us=9506 ready_after_tick_us=99369
+[W][06:19:10.791][25492] [sync   ][STAT] sync lost tick=123 frames=3 offset_us=0
+[I][06:19:10.791][25492] [sync   ][STAT] sync locked tick=126 offset_us=0
+[W][06:19:11.024][8104] [capture][STAT] tick missed channel=0 tick=129 skipped=4 previous_late_us=0 before_read_us=123674 read_us=17932 ready_after_tick_us=108274
+[W][06:19:11.024][25492] [sync   ][STAT] sync lost tick=129 frames=3 offset_us=0
+[I][06:19:11.025][25492] [sync   ][STAT] sync locked tick=133 offset_us=0
+[W][06:19:11.144][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=21
+[W][06:19:11.291][8104] [capture][STAT] tick missed channel=0 tick=137 skipped=4 previous_late_us=1 before_read_us=143483 read_us=3539 ready_after_tick_us=113691
+[W][06:19:11.291][25492] [sync   ][STAT] sync lost tick=137 frames=3 offset_us=0
+[I][06:19:11.291][25492] [sync   ][STAT] sync locked tick=141 offset_us=0
+[W][06:19:11.527][8104] [capture][STAT] tick missed channel=0 tick=145 skipped=3 previous_late_us=0 before_read_us=124233 read_us=12032 ready_after_tick_us=102933
+[W][06:19:11.527][25492] [sync   ][STAT] sync lost tick=145 frames=3 offset_us=0
+[I][06:19:11.527][25492] [sync   ][STAT] sync locked tick=148 offset_us=0
+[W][06:19:11.758][8104] [capture][STAT] tick missed channel=0 tick=151 skipped=4 previous_late_us=0 before_read_us=122841 read_us=20520 ready_after_tick_us=110028
+[W][06:19:11.758][25492] [sync   ][STAT] sync lost tick=151 frames=3 offset_us=0
+[I][06:19:11.758][25492] [sync   ][STAT] sync locked tick=155 offset_us=0
+[W][06:19:12.024][8104] [capture][STAT] tick missed channel=0 tick=159 skipped=4 previous_late_us=0 before_read_us=143074 read_us=7053 ready_after_tick_us=116795
+[W][06:19:12.024][25492] [sync   ][STAT] sync lost tick=159 frames=3 offset_us=0
+[I][06:19:12.025][25492] [sync   ][STAT] sync locked tick=163 offset_us=0
+[W][06:19:12.145][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=25
+[W][06:19:12.263][8104] [capture][STAT] tick missed channel=0 tick=167 skipped=3 previous_late_us=0 before_read_us=124560 read_us=14194 ready_after_tick_us=105422
+[W][06:19:12.263][25492] [sync   ][STAT] sync lost tick=167 frames=3 offset_us=0
+[I][06:19:12.263][25492] [sync   ][STAT] sync locked tick=170 offset_us=0
+[W][06:19:12.491][8104] [capture][STAT] tick missed channel=0 tick=173 skipped=4 previous_late_us=0 before_read_us=141638 read_us=4909 ready_after_tick_us=113214
+[W][06:19:12.491][25492] [sync   ][STAT] sync lost tick=173 frames=3 offset_us=0
+[I][06:19:12.491][25492] [sync   ][STAT] sync locked tick=177 offset_us=0
+[W][06:19:12.726][8104] [capture][STAT] tick missed channel=0 tick=181 skipped=3 previous_late_us=0 before_read_us=121991 read_us=13254 ready_after_tick_us=101913
+[W][06:19:12.726][25492] [sync   ][STAT] sync lost tick=181 frames=3 offset_us=0
+[I][06:19:12.726][25492] [sync   ][STAT] sync locked tick=184 offset_us=0
+[W][06:19:12.958][8104] [capture][STAT] tick missed channel=0 tick=187 skipped=4 previous_late_us=0 before_read_us=142180 read_us=1882 ready_after_tick_us=110730
+[W][06:19:12.958][25492] [sync   ][STAT] sync lost tick=187 frames=3 offset_us=0
+[I][06:19:12.958][25492] [sync   ][STAT] sync locked tick=191 offset_us=0
+[W][06:19:13.224][8104] [capture][STAT] tick missed channel=0 tick=195 skipped=4 previous_late_us=0 before_read_us=144744 read_us=5823 ready_after_tick_us=117234
+[W][06:19:13.224][25492] [sync   ][STAT] sync lost tick=195 frames=3 offset_us=0
+[I][06:19:13.225][25492] [sync   ][STAT] sync locked tick=199 offset_us=0
+[W][06:19:13.345][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=30
+[W][06:19:13.462][8104] [capture][STAT] tick missed channel=0 tick=203 skipped=3 previous_late_us=0 before_read_us=122975 read_us=15047 ready_after_tick_us=104689
+[W][06:19:13.462][25492] [sync   ][STAT] sync lost tick=203 frames=3 offset_us=0
+[I][06:19:13.462][25492] [sync   ][STAT] sync locked tick=206 offset_us=0
+[W][06:19:13.691][8104] [capture][STAT] tick missed channel=0 tick=209 skipped=4 previous_late_us=0 before_read_us=143167 read_us=2906 ready_after_tick_us=112742
+[W][06:19:13.691][25492] [sync   ][STAT] sync lost tick=209 frames=3 offset_us=0
+[I][06:19:13.691][25492] [sync   ][STAT] sync locked tick=213 offset_us=0
+[W][06:19:13.927][8104] [capture][STAT] tick missed channel=0 tick=217 skipped=3 previous_late_us=0 before_read_us=124476 read_us=11770 ready_after_tick_us=102914
+[W][06:19:13.927][25492] [sync   ][STAT] sync lost tick=217 frames=3 offset_us=0
+[I][06:19:13.927][25492] [sync   ][STAT] sync locked tick=220 offset_us=0
+[W][06:19:14.158][8104] [capture][STAT] tick missed channel=0 tick=223 skipped=4 previous_late_us=0 before_read_us=123247 read_us=20663 ready_after_tick_us=110577
+[W][06:19:14.158][25492] [sync   ][STAT] sync lost tick=223 frames=3 offset_us=0
+[I][06:19:14.158][25492] [sync   ][STAT] sync locked tick=227 offset_us=0
+[W][06:19:14.424][8104] [capture][STAT] tick missed channel=0 tick=231 skipped=4 previous_late_us=0 before_read_us=144883 read_us=5315 ready_after_tick_us=116866
+[W][06:19:14.424][25492] [sync   ][STAT] sync lost tick=231 frames=3 offset_us=0
+[I][06:19:14.425][25492] [sync   ][STAT] sync locked tick=235 offset_us=2
+[W][06:19:14.544][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=35
+[W][06:19:14.663][8104] [capture][STAT] tick missed channel=0 tick=239 skipped=3 previous_late_us=0 before_read_us=121306 read_us=16962 ready_after_tick_us=104936
+[W][06:19:14.663][25492] [sync   ][STAT] sync lost tick=239 frames=3 offset_us=0
+[I][06:19:14.663][25492] [sync   ][STAT] sync locked tick=242 offset_us=0
+[W][06:19:14.891][8104] [capture][STAT] tick missed channel=0 tick=245 skipped=4 previous_late_us=0 before_read_us=143431 read_us=4949 ready_after_tick_us=115047
+[W][06:19:14.891][25492] [sync   ][STAT] sync lost tick=245 frames=3 offset_us=0
+[I][06:19:14.891][25492] [sync   ][STAT] sync locked tick=249 offset_us=0
+[W][06:19:15.158][8104] [capture][STAT] tick missed channel=0 tick=253 skipped=4 previous_late_us=0 before_read_us=143973 read_us=8645 ready_after_tick_us=119286
+[W][06:19:15.158][25492] [sync   ][STAT] sync lost tick=253 frames=3 offset_us=0
+[I][06:19:15.158][25492] [sync   ][STAT] sync locked tick=257 offset_us=0
+[W][06:19:15.398][8104] [capture][STAT] tick missed channel=0 tick=261 skipped=3 previous_late_us=0 before_read_us=121609 read_us=19220 ready_after_tick_us=107496
+[W][06:19:15.398][25492] [sync   ][STAT] sync lost tick=261 frames=3 offset_us=0
+[I][06:19:15.399][25492] [sync   ][STAT] sync locked tick=264 offset_us=0
+[W][06:19:15.624][8104] [capture][STAT] tick missed channel=0 tick=267 skipped=4 previous_late_us=0 before_read_us=146385 read_us=3607 ready_after_tick_us=116660
+[W][06:19:15.624][25492] [sync   ][STAT] sync lost tick=267 frames=3 offset_us=0
+[I][06:19:15.625][25492] [sync   ][STAT] sync locked tick=271 offset_us=0
+[W][06:19:15.745][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=40
+[W][06:19:15.863][8104] [capture][STAT] tick missed channel=0 tick=275 skipped=3 previous_late_us=0 before_read_us=121940 read_us=16639 ready_after_tick_us=105247
+[W][06:19:15.863][25492] [sync   ][STAT] sync lost tick=275 frames=3 offset_us=0
+[I][06:19:15.863][25492] [sync   ][STAT] sync locked tick=278 offset_us=0
+[W][06:19:16.091][8104] [capture][STAT] tick missed channel=0 tick=281 skipped=4 previous_late_us=0 before_read_us=143505 read_us=2996 ready_after_tick_us=113169
+[W][06:19:16.091][25492] [sync   ][STAT] sync lost tick=281 frames=3 offset_us=0
+[I][06:19:16.091][25492] [sync   ][STAT] sync locked tick=285 offset_us=0
+[W][06:19:16.358][8104] [capture][STAT] tick missed channel=0 tick=289 skipped=4 previous_late_us=0 before_read_us=142533 read_us=9917 ready_after_tick_us=119118
+[W][06:19:16.358][25492] [sync   ][STAT] sync lost tick=289 frames=3 offset_us=0
+[I][06:19:16.358][25492] [sync   ][STAT] sync locked tick=293 offset_us=0
+[W][06:19:16.624][8104] [capture][STAT] tick missed channel=0 tick=297 skipped=4 previous_late_us=0 before_read_us=121594 read_us=19745 ready_after_tick_us=108007
+[W][06:19:16.624][25492] [sync   ][STAT] sync lost tick=297 frames=3 offset_us=0
+[I][06:19:16.625][25492] [sync   ][STAT] sync locked tick=301 offset_us=0
+[W][06:19:16.745][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=44
+[W][06:19:16.891][8104] [capture][STAT] tick missed channel=0 tick=305 skipped=4 previous_late_us=0 before_read_us=142136 read_us=4578 ready_after_tick_us=113381
+[W][06:19:16.891][25492] [sync   ][STAT] sync lost tick=305 frames=3 offset_us=0
+[I][06:19:16.891][25492] [sync   ][STAT] sync locked tick=309 offset_us=0
+[W][06:19:17.158][8104] [capture][STAT] tick missed channel=0 tick=313 skipped=4 previous_late_us=1 before_read_us=144085 read_us=8328 ready_after_tick_us=119082
+[W][06:19:17.158][25492] [sync   ][STAT] sync lost tick=313 frames=3 offset_us=0
+[I][06:19:17.158][25492] [sync   ][STAT] sync locked tick=317 offset_us=0
+[W][06:19:17.424][8104] [capture][STAT] tick missed channel=0 tick=321 skipped=4 previous_late_us=0 before_read_us=121534 read_us=20677 ready_after_tick_us=108879
+[W][06:19:17.424][25492] [sync   ][STAT] sync lost tick=321 frames=3 offset_us=0
+[I][06:19:17.425][25492] [sync   ][STAT] sync locked tick=325 offset_us=0
+[W][06:19:17.691][8104] [capture][STAT] tick missed channel=0 tick=329 skipped=4 previous_late_us=0 before_read_us=142983 read_us=4742 ready_after_tick_us=114393
+[W][06:19:17.691][25492] [sync   ][STAT] sync lost tick=329 frames=3 offset_us=0
+[I][06:19:17.691][25492] [sync   ][STAT] sync locked tick=333 offset_us=0
+[W][06:19:17.811][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=48
+[W][06:19:17.958][8104] [capture][STAT] tick missed channel=0 tick=337 skipped=4 previous_late_us=0 before_read_us=144233 read_us=9055 ready_after_tick_us=119955
+[W][06:19:17.958][25492] [sync   ][STAT] sync lost tick=337 frames=3 offset_us=0
+[I][06:19:17.958][25492] [sync   ][STAT] sync locked tick=341 offset_us=0
+[W][06:19:18.224][8104] [capture][STAT] tick missed channel=0 tick=345 skipped=4 previous_late_us=0 before_read_us=122406 read_us=18946 ready_after_tick_us=108020
+[W][06:19:18.224][25492] [sync   ][STAT] sync lost tick=345 frames=3 offset_us=0
+[I][06:19:18.225][25492] [sync   ][STAT] sync locked tick=349 offset_us=0
+[W][06:19:18.491][8104] [capture][STAT] tick missed channel=0 tick=353 skipped=4 previous_late_us=0 before_read_us=143965 read_us=2413 ready_after_tick_us=113046
+[W][06:19:18.491][25492] [sync   ][STAT] sync lost tick=353 frames=3 offset_us=0
+[I][06:19:18.491][25492] [sync   ][STAT] sync locked tick=357 offset_us=0
+[W][06:19:18.758][8104] [capture][STAT] tick missed channel=0 tick=361 skipped=4 previous_late_us=0 before_read_us=143499 read_us=9423 ready_after_tick_us=119590
+[W][06:19:18.758][25492] [sync   ][STAT] sync lost tick=361 frames=3 offset_us=0
+[I][06:19:18.758][25492] [sync   ][STAT] sync locked tick=365 offset_us=0
+[W][06:19:18.879][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=52
+[W][06:19:18.999][8104] [capture][STAT] tick missed channel=0 tick=369 skipped=3 previous_late_us=0 before_read_us=124024 read_us=17054 ready_after_tick_us=107746
+[W][06:19:18.999][25492] [sync   ][STAT] sync lost tick=369 frames=3 offset_us=0
+[I][06:19:18.999][25492] [sync   ][STAT] sync locked tick=372 offset_us=0
+[W][06:19:19.224][8104] [capture][STAT] tick missed channel=0 tick=375 skipped=4 previous_late_us=0 before_read_us=142410 read_us=8027 ready_after_tick_us=117105
+[W][06:19:19.224][25492] [sync   ][STAT] sync lost tick=375 frames=3 offset_us=0
+[I][06:19:19.225][25492] [sync   ][STAT] sync locked tick=379 offset_us=0
+[W][06:19:19.491][8104] [capture][STAT] tick missed channel=0 tick=383 skipped=4 previous_late_us=0 before_read_us=142100 read_us=12672 ready_after_tick_us=121440
+[W][06:19:19.491][25492] [sync   ][STAT] sync lost tick=383 frames=3 offset_us=0
+[I][06:19:19.491][25492] [sync   ][STAT] sync locked tick=387 offset_us=0
+[W][06:19:19.758][8104] [capture][STAT] tick missed channel=0 tick=391 skipped=4 previous_late_us=0 before_read_us=142418 read_us=1615 ready_after_tick_us=110701
+[W][06:19:19.758][25492] [sync   ][STAT] sync lost tick=391 frames=3 offset_us=0
+[I][06:19:19.758][25492] [sync   ][STAT] sync locked tick=395 offset_us=0
+[W][06:19:19.879][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=56
+[W][06:19:20.024][8104] [capture][STAT] tick missed channel=0 tick=399 skipped=4 previous_late_us=0 before_read_us=145111 read_us=4624 ready_after_tick_us=116403
+[W][06:19:20.024][25492] [sync   ][STAT] sync lost tick=399 frames=3 offset_us=0
+[I][06:19:20.025][25492] [sync   ][STAT] sync locked tick=403 offset_us=0
+[W][06:19:20.291][8104] [capture][STAT] tick missed channel=0 tick=407 skipped=4 previous_late_us=0 before_read_us=145730 read_us=9208 ready_after_tick_us=121606
+[W][06:19:20.291][25492] [sync   ][STAT] sync lost tick=407 frames=3 offset_us=0
+[I][06:19:20.291][25492] [sync   ][STAT] sync locked tick=411 offset_us=0
+[W][06:19:20.558][8104] [capture][STAT] tick missed channel=0 tick=415 skipped=4 previous_late_us=0 before_read_us=141130 read_us=3458 ready_after_tick_us=111255
+[W][06:19:20.558][25492] [sync   ][STAT] sync lost tick=415 frames=3 offset_us=0
+[I][06:19:20.558][25492] [sync   ][STAT] sync locked tick=419 offset_us=0
+[W][06:19:20.824][8104] [capture][STAT] tick missed channel=0 tick=423 skipped=4 previous_late_us=0 before_read_us=141875 read_us=8353 ready_after_tick_us=116896
+[W][06:19:20.824][25492] [sync   ][STAT] sync lost tick=423 frames=3 offset_us=0
+[I][06:19:20.825][25492] [sync   ][STAT] sync locked tick=427 offset_us=0
+[W][06:19:20.945][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=60
+[W][06:19:21.091][8104] [capture][STAT] tick missed channel=0 tick=431 skipped=4 previous_late_us=0 before_read_us=143253 read_us=12083 ready_after_tick_us=122004
+[W][06:19:21.091][25492] [sync   ][STAT] sync lost tick=431 frames=3 offset_us=0
+[I][06:19:21.091][25492] [sync   ][STAT] sync locked tick=435 offset_us=0
+[W][06:19:21.358][8104] [capture][STAT] tick missed channel=0 tick=439 skipped=4 previous_late_us=0 before_read_us=143966 read_us=777 ready_after_tick_us=111411
+[W][06:19:21.358][25492] [sync   ][STAT] sync lost tick=439 frames=3 offset_us=0
+[I][06:19:21.358][25492] [sync   ][STAT] sync locked tick=443 offset_us=0
+[I][06:19:21.584][12824] [app    ][STAT] channel id=0 fps=15.00 captured=228 queue_length=0 skipped_ticks=219 worst_read_us=20677 worst_lateness_us=7756
+[I][06:19:21.584][12824] [app    ][STAT] channel id=1 fps=30.00 captured=450 queue_length=0 skipped_ticks=0 worst_read_us=8 worst_lateness_us=8010
+[I][06:19:21.584][12824] [app    ][STAT] channel id=2 fps=30.00 captured=450 queue_length=0 skipped_ticks=0 worst_read_us=8 worst_lateness_us=8009
+[I][06:19:21.584][12824] [app    ][STAT] channel id=3 fps=30.00 captured=450 queue_length=0 skipped_ticks=0 worst_read_us=7 worst_lateness_us=8012
+[I][06:19:21.584][12824] [app    ][STAT] sync verified=447 locked=228 rejected=219 last_offset_us=0 worst_offset_us=223 last_locked=true
+[I][06:19:21.584][12824] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][06:19:21.584][12824] [app    ][STAT] trigger delayed_ticks=19 unwaited_ticks=222
+[I][06:19:21.584][12824] [app    ][STAT] output encoded_sets=228 stored_packets=808 write_failures=0 discarded_at_stop=0 directory=output/ccap_check/out_ccap\collector01_20261206_061906
+[W][06:19:21.624][8104] [capture][STAT] tick missed channel=0 tick=447 skipped=4 previous_late_us=0 before_read_us=143583 read_us=7100 ready_after_tick_us=117350
+[W][06:19:21.624][25492] [sync   ][STAT] sync lost tick=447 frames=3 offset_us=0
+[I][06:19:21.625][25492] [sync   ][STAT] sync locked tick=451 offset_us=0
+[W][06:19:21.891][8104] [capture][STAT] tick missed channel=0 tick=455 skipped=4 previous_late_us=0 before_read_us=143640 read_us=11434 ready_after_tick_us=121742
+[W][06:19:21.891][25492] [sync   ][STAT] sync lost tick=455 frames=3 offset_us=0
+[I][06:19:21.891][25492] [sync   ][STAT] sync locked tick=459 offset_us=0
+[W][06:19:22.012][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=64
+[W][06:19:22.158][8104] [capture][STAT] tick missed channel=0 tick=463 skipped=4 previous_late_us=1 before_read_us=142465 read_us=2059 ready_after_tick_us=111192
+[W][06:19:22.158][25492] [sync   ][STAT] sync lost tick=463 frames=3 offset_us=0
+[I][06:19:22.158][25492] [sync   ][STAT] sync locked tick=467 offset_us=0
+[W][06:19:22.424][8104] [capture][STAT] tick missed channel=0 tick=471 skipped=4 previous_late_us=0 before_read_us=144565 read_us=5714 ready_after_tick_us=116947
+[W][06:19:22.424][25492] [sync   ][STAT] sync lost tick=471 frames=3 offset_us=0
+[I][06:19:22.425][25492] [sync   ][STAT] sync locked tick=475 offset_us=0
+[W][06:19:22.691][8104] [capture][STAT] tick missed channel=0 tick=479 skipped=4 previous_late_us=0 before_read_us=143450 read_us=11602 ready_after_tick_us=121720
+[W][06:19:22.691][25492] [sync   ][STAT] sync lost tick=479 frames=3 offset_us=0
+[I][06:19:22.691][25492] [sync   ][STAT] sync locked tick=483 offset_us=0
+[W][06:19:22.958][8104] [capture][STAT] tick missed channel=0 tick=487 skipped=4 previous_late_us=0 before_read_us=143663 read_us=540 ready_after_tick_us=110871
+[W][06:19:22.958][25492] [sync   ][STAT] sync lost tick=487 frames=3 offset_us=0
+[I][06:19:22.958][25492] [sync   ][STAT] sync locked tick=491 offset_us=0
+[W][06:19:23.078][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=68
+[W][06:19:23.224][8104] [capture][STAT] tick missed channel=0 tick=495 skipped=4 previous_late_us=0 before_read_us=143598 read_us=6465 ready_after_tick_us=116731
+[W][06:19:23.224][25492] [sync   ][STAT] sync lost tick=495 frames=3 offset_us=0
+[I][06:19:23.225][25492] [sync   ][STAT] sync locked tick=499 offset_us=0
+[W][06:19:23.491][8104] [capture][STAT] tick missed channel=0 tick=503 skipped=4 previous_late_us=1 before_read_us=143954 read_us=11219 ready_after_tick_us=121841
+[W][06:19:23.491][25492] [sync   ][STAT] sync lost tick=503 frames=3 offset_us=0
+[I][06:19:23.491][25492] [sync   ][STAT] sync locked tick=507 offset_us=0
+[W][06:19:23.758][8104] [capture][STAT] tick missed channel=0 tick=511 skipped=4 previous_late_us=1 before_read_us=124241 read_us=19968 ready_after_tick_us=110878
+[W][06:19:23.758][25492] [sync   ][STAT] sync lost tick=511 frames=3 offset_us=0
+[I][06:19:23.758][25492] [sync   ][STAT] sync locked tick=515 offset_us=0
+[W][06:19:24.024][8104] [capture][STAT] tick missed channel=0 tick=519 skipped=4 previous_late_us=0 before_read_us=142581 read_us=7024 ready_after_tick_us=116273
+[W][06:19:24.024][25492] [sync   ][STAT] sync lost tick=519 frames=3 offset_us=0
+[I][06:19:24.025][25492] [sync   ][STAT] sync locked tick=523 offset_us=0
+[W][06:19:24.145][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=72
+[W][06:19:24.291][8104] [capture][STAT] tick missed channel=0 tick=527 skipped=4 previous_late_us=1 before_read_us=143721 read_us=12053 ready_after_tick_us=122443
+[W][06:19:24.291][25492] [sync   ][STAT] sync lost tick=527 frames=3 offset_us=0
+[I][06:19:24.291][25492] [sync   ][STAT] sync locked tick=531 offset_us=0
+[W][06:19:24.558][8104] [capture][STAT] tick missed channel=0 tick=535 skipped=4 previous_late_us=1 before_read_us=142292 read_us=2782 ready_after_tick_us=111742
+[W][06:19:24.558][25492] [sync   ][STAT] sync lost tick=535 frames=3 offset_us=0
+[I][06:19:24.558][25492] [sync   ][STAT] sync locked tick=539 offset_us=0
+[W][06:19:24.824][8104] [capture][STAT] tick missed channel=0 tick=543 skipped=4 previous_late_us=0 before_read_us=140840 read_us=8827 ready_after_tick_us=116335
+[W][06:19:24.824][25492] [sync   ][STAT] sync lost tick=543 frames=3 offset_us=0
+[I][06:19:24.825][25492] [sync   ][STAT] sync locked tick=547 offset_us=0
+[W][06:19:25.091][8104] [capture][STAT] tick missed channel=0 tick=551 skipped=4 previous_late_us=0 before_read_us=144056 read_us=11057 ready_after_tick_us=121781
+[W][06:19:25.091][25492] [sync   ][STAT] sync lost tick=551 frames=3 offset_us=0
+[I][06:19:25.091][25492] [sync   ][STAT] sync locked tick=555 offset_us=0
+[W][06:19:25.211][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=76
+[W][06:19:25.358][8104] [capture][STAT] tick missed channel=0 tick=559 skipped=4 previous_late_us=0 before_read_us=143377 read_us=16555 ready_after_tick_us=126600
+[W][06:19:25.358][25492] [sync   ][STAT] sync lost tick=559 frames=3 offset_us=0
+[I][06:19:25.358][25492] [sync   ][STAT] sync locked tick=563 offset_us=0
+[W][06:19:25.624][8104] [capture][STAT] tick missed channel=0 tick=567 skipped=4 previous_late_us=0 before_read_us=142884 read_us=7329 ready_after_tick_us=116880
+[W][06:19:25.624][25492] [sync   ][STAT] sync lost tick=567 frames=3 offset_us=0
+[I][06:19:25.625][25492] [sync   ][STAT] sync locked tick=571 offset_us=0
+[W][06:19:25.891][8104] [capture][STAT] tick missed channel=0 tick=575 skipped=4 previous_late_us=0 before_read_us=144166 read_us=11194 ready_after_tick_us=122028
+[W][06:19:25.891][25492] [sync   ][STAT] sync lost tick=575 frames=3 offset_us=0
+[I][06:19:25.891][25492] [sync   ][STAT] sync locked tick=579 offset_us=0
+[W][06:19:26.158][8104] [capture][STAT] tick missed channel=0 tick=583 skipped=4 previous_late_us=1 before_read_us=143084 read_us=16804 ready_after_tick_us=126557
+[W][06:19:26.158][25492] [sync   ][STAT] sync lost tick=583 frames=3 offset_us=0
+[I][06:19:26.158][25492] [sync   ][STAT] sync locked tick=587 offset_us=0
+[W][06:19:26.279][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=80
+[W][06:19:26.424][8104] [capture][STAT] tick missed channel=0 tick=591 skipped=4 previous_late_us=0 before_read_us=143770 read_us=6692 ready_after_tick_us=117130
+[W][06:19:26.424][25492] [sync   ][STAT] sync lost tick=591 frames=3 offset_us=0
+[I][06:19:26.425][25492] [sync   ][STAT] sync locked tick=595 offset_us=0
+[W][06:19:26.691][8104] [capture][STAT] tick missed channel=0 tick=599 skipped=4 previous_late_us=1 before_read_us=142562 read_us=12678 ready_after_tick_us=121909
+[W][06:19:26.691][25492] [sync   ][STAT] sync lost tick=599 frames=3 offset_us=0
+[I][06:19:26.691][25492] [sync   ][STAT] sync locked tick=603 offset_us=0
+[W][06:19:26.958][8104] [capture][STAT] tick missed channel=0 tick=607 skipped=4 previous_late_us=0 before_read_us=142356 read_us=18825 ready_after_tick_us=127849
+[W][06:19:26.958][25492] [sync   ][STAT] sync lost tick=607 frames=3 offset_us=0
+[I][06:19:26.958][25492] [sync   ][STAT] sync locked tick=611 offset_us=0
+[W][06:19:27.224][8104] [capture][STAT] tick missed channel=0 tick=615 skipped=4 previous_late_us=0 before_read_us=143020 read_us=7847 ready_after_tick_us=117535
+[W][06:19:27.224][25492] [sync   ][STAT] sync lost tick=615 frames=3 offset_us=0
+[I][06:19:27.225][25492] [sync   ][STAT] sync locked tick=619 offset_us=17
+[W][06:19:27.346][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=84
+[W][06:19:27.491][8104] [capture][STAT] tick missed channel=0 tick=623 skipped=4 previous_late_us=0 before_read_us=145429 read_us=10169 ready_after_tick_us=122266
+[W][06:19:27.491][25492] [sync   ][STAT] sync lost tick=623 frames=3 offset_us=0
+[I][06:19:27.491][25492] [sync   ][STAT] sync locked tick=627 offset_us=0
+[W][06:19:27.758][8104] [capture][STAT] tick missed channel=0 tick=631 skipped=4 previous_late_us=0 before_read_us=141961 read_us=18016 ready_after_tick_us=126645
+[W][06:19:27.758][25492] [sync   ][STAT] sync lost tick=631 frames=3 offset_us=0
+[I][06:19:27.758][25492] [sync   ][STAT] sync locked tick=635 offset_us=0
+[W][06:19:28.024][8104] [capture][STAT] tick missed channel=0 tick=639 skipped=4 previous_late_us=0 before_read_us=146304 read_us=4221 ready_after_tick_us=117193
+[W][06:19:28.024][25492] [sync   ][STAT] sync lost tick=639 frames=3 offset_us=0
+[I][06:19:28.025][25492] [sync   ][STAT] sync locked tick=643 offset_us=42
+[W][06:19:28.291][8104] [capture][STAT] tick missed channel=0 tick=647 skipped=4 previous_late_us=0 before_read_us=142949 read_us=12467 ready_after_tick_us=122084
+[W][06:19:28.291][25492] [sync   ][STAT] sync lost tick=647 frames=3 offset_us=0
+[I][06:19:28.291][25492] [sync   ][STAT] sync locked tick=651 offset_us=0
+[W][06:19:28.412][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=88
+[W][06:19:28.558][8104] [capture][STAT] tick missed channel=0 tick=655 skipped=4 previous_late_us=1 before_read_us=144826 read_us=15205 ready_after_tick_us=126700
+[W][06:19:28.558][25492] [sync   ][STAT] sync lost tick=655 frames=3 offset_us=0
+[I][06:19:28.558][25492] [sync   ][STAT] sync locked tick=659 offset_us=0
+[W][06:19:28.824][8104] [capture][STAT] tick missed channel=0 tick=663 skipped=4 previous_late_us=0 before_read_us=144574 read_us=6154 ready_after_tick_us=117395
+[W][06:19:28.824][25492] [sync   ][STAT] sync lost tick=663 frames=3 offset_us=0
+[I][06:19:28.825][25492] [sync   ][STAT] sync locked tick=667 offset_us=0
+[W][06:19:29.091][8104] [capture][STAT] tick missed channel=0 tick=671 skipped=4 previous_late_us=0 before_read_us=142050 read_us=13035 ready_after_tick_us=121752
+[W][06:19:29.091][25492] [sync   ][STAT] sync lost tick=671 frames=3 offset_us=0
+[I][06:19:29.091][25492] [sync   ][STAT] sync locked tick=675 offset_us=0
+[W][06:19:29.358][8104] [capture][STAT] tick missed channel=0 tick=679 skipped=4 previous_late_us=0 before_read_us=142433 read_us=17283 ready_after_tick_us=126384
+[W][06:19:29.358][25492] [sync   ][STAT] sync lost tick=679 frames=3 offset_us=0
+[I][06:19:29.358][25492] [sync   ][STAT] sync locked tick=683 offset_us=0
+[W][06:19:29.479][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=92
+[W][06:19:29.624][8104] [capture][STAT] tick missed channel=0 tick=687 skipped=4 previous_late_us=0 before_read_us=145083 read_us=4939 ready_after_tick_us=116690
+[W][06:19:29.624][25492] [sync   ][STAT] sync lost tick=687 frames=3 offset_us=0
+[I][06:19:29.625][25492] [sync   ][STAT] sync locked tick=691 offset_us=0
+[W][06:19:29.891][8104] [capture][STAT] tick missed channel=0 tick=695 skipped=4 previous_late_us=0 before_read_us=145954 read_us=9096 ready_after_tick_us=121718
+[W][06:19:29.891][25492] [sync   ][STAT] sync lost tick=695 frames=3 offset_us=0
+[I][06:19:29.891][25492] [sync   ][STAT] sync locked tick=699 offset_us=0
+[W][06:19:30.158][8104] [capture][STAT] tick missed channel=0 tick=703 skipped=4 previous_late_us=0 before_read_us=145639 read_us=15358 ready_after_tick_us=127665
+[W][06:19:30.158][25492] [sync   ][STAT] sync lost tick=703 frames=3 offset_us=0
+[I][06:19:30.158][25492] [sync   ][STAT] sync locked tick=707 offset_us=0
+[W][06:19:30.424][8104] [capture][STAT] tick missed channel=0 tick=711 skipped=4 previous_late_us=0 before_read_us=144135 read_us=5952 ready_after_tick_us=116754
+[W][06:19:30.424][25492] [sync   ][STAT] sync lost tick=711 frames=3 offset_us=0
+[I][06:19:30.425][25492] [sync   ][STAT] sync locked tick=715 offset_us=0
+[W][06:19:30.546][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=96
+[W][06:19:30.691][8104] [capture][STAT] tick missed channel=0 tick=719 skipped=4 previous_late_us=0 before_read_us=143223 read_us=12238 ready_after_tick_us=122129
+[W][06:19:30.691][25492] [sync   ][STAT] sync lost tick=719 frames=3 offset_us=0
+[I][06:19:30.691][25492] [sync   ][STAT] sync locked tick=723 offset_us=0
+[W][06:19:30.958][8104] [capture][STAT] tick missed channel=0 tick=727 skipped=4 previous_late_us=0 before_read_us=143837 read_us=16145 ready_after_tick_us=126649
+[W][06:19:30.958][25492] [sync   ][STAT] sync lost tick=727 frames=3 offset_us=0
+[I][06:19:30.958][25492] [sync   ][STAT] sync locked tick=731 offset_us=0
+[W][06:19:31.224][8104] [capture][STAT] tick missed channel=0 tick=735 skipped=4 previous_late_us=0 before_read_us=143912 read_us=6611 ready_after_tick_us=117191
+[W][06:19:31.224][25492] [sync   ][STAT] sync lost tick=735 frames=3 offset_us=0
+[I][06:19:31.225][25492] [sync   ][STAT] sync locked tick=739 offset_us=2
+[W][06:19:31.491][8104] [capture][STAT] tick missed channel=0 tick=743 skipped=4 previous_late_us=0 before_read_us=144210 read_us=11021 ready_after_tick_us=121899
+[W][06:19:31.491][25492] [sync   ][STAT] sync lost tick=743 frames=3 offset_us=0
+[I][06:19:31.491][25492] [sync   ][STAT] sync locked tick=747 offset_us=0
+[W][06:19:31.612][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=100
+[W][06:19:31.758][8104] [capture][STAT] tick missed channel=0 tick=751 skipped=4 previous_late_us=1 before_read_us=143954 read_us=16660 ready_after_tick_us=127283
+[W][06:19:31.758][25492] [sync   ][STAT] sync lost tick=751 frames=3 offset_us=0
+[I][06:19:31.758][25492] [sync   ][STAT] sync locked tick=755 offset_us=0
+[W][06:19:32.024][8104] [capture][STAT] tick missed channel=0 tick=759 skipped=4 previous_late_us=0 before_read_us=164052 read_us=1841 ready_after_tick_us=132561
+[W][06:19:32.024][25492] [sync   ][STAT] sync lost tick=759 frames=3 offset_us=0
+[I][06:19:32.025][25492] [sync   ][STAT] sync locked tick=763 offset_us=0
+[W][06:19:32.291][8104] [capture][STAT] tick missed channel=0 tick=767 skipped=4 previous_late_us=0 before_read_us=144043 read_us=11012 ready_after_tick_us=121724
+[W][06:19:32.291][25492] [sync   ][STAT] sync lost tick=767 frames=3 offset_us=0
+[I][06:19:32.291][25492] [sync   ][STAT] sync locked tick=771 offset_us=0
+[W][06:19:32.558][8104] [capture][STAT] tick missed channel=0 tick=775 skipped=4 previous_late_us=0 before_read_us=144339 read_us=15483 ready_after_tick_us=126490
+[W][06:19:32.558][25492] [sync   ][STAT] sync lost tick=775 frames=3 offset_us=0
+[I][06:19:32.558][25492] [sync   ][STAT] sync locked tick=779 offset_us=0
+[W][06:19:32.680][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=104
+[W][06:19:32.824][8104] [capture][STAT] tick missed channel=0 tick=783 skipped=4 previous_late_us=0 before_read_us=164836 read_us=586 ready_after_tick_us=132090
+[W][06:19:32.824][25492] [sync   ][STAT] sync lost tick=783 frames=3 offset_us=0
+[I][06:19:32.825][25492] [sync   ][STAT] sync locked tick=787 offset_us=0
+[W][06:19:33.091][8104] [capture][STAT] tick missed channel=0 tick=791 skipped=4 previous_late_us=0 before_read_us=143280 read_us=12079 ready_after_tick_us=122027
+[W][06:19:33.091][25492] [sync   ][STAT] sync lost tick=791 frames=3 offset_us=0
+[I][06:19:33.091][25492] [sync   ][STAT] sync locked tick=795 offset_us=0
+[W][06:19:33.358][8104] [capture][STAT] tick missed channel=0 tick=799 skipped=4 previous_late_us=0 before_read_us=143544 read_us=16580 ready_after_tick_us=126792
+[W][06:19:33.358][25492] [sync   ][STAT] sync lost tick=799 frames=3 offset_us=0
+[I][06:19:33.358][25492] [sync   ][STAT] sync locked tick=803 offset_us=0
+[W][06:19:33.624][8104] [capture][STAT] tick missed channel=0 tick=807 skipped=4 previous_late_us=0 before_read_us=161867 read_us=4536 ready_after_tick_us=133071
+[W][06:19:33.624][25492] [sync   ][STAT] sync lost tick=807 frames=3 offset_us=0
+[I][06:19:33.625][25492] [sync   ][STAT] sync locked tick=811 offset_us=0
+[W][06:19:33.746][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=108
+[W][06:19:33.891][8104] [capture][STAT] tick missed channel=0 tick=815 skipped=4 previous_late_us=1 before_read_us=143362 read_us=11683 ready_after_tick_us=121713
+[W][06:19:33.891][25492] [sync   ][STAT] sync lost tick=815 frames=3 offset_us=0
+[I][06:19:33.891][25492] [sync   ][STAT] sync locked tick=819 offset_us=0
+[W][06:19:34.158][8104] [capture][STAT] tick missed channel=0 tick=823 skipped=4 previous_late_us=1 before_read_us=142876 read_us=17704 ready_after_tick_us=127248
+[W][06:19:34.158][25492] [sync   ][STAT] sync lost tick=823 frames=3 offset_us=0
+[I][06:19:34.158][25492] [sync   ][STAT] sync locked tick=827 offset_us=0
+[W][06:19:34.424][8104] [capture][STAT] tick missed channel=0 tick=831 skipped=4 previous_late_us=0 before_read_us=164489 read_us=1931 ready_after_tick_us=133089
+[W][06:19:34.424][25492] [sync   ][STAT] sync lost tick=831 frames=3 offset_us=0
+[I][06:19:34.425][25492] [sync   ][STAT] sync locked tick=835 offset_us=0
+[W][06:19:34.691][8104] [capture][STAT] tick missed channel=0 tick=839 skipped=4 previous_late_us=0 before_read_us=142624 read_us=12831 ready_after_tick_us=122123
+[W][06:19:34.691][25492] [sync   ][STAT] sync lost tick=839 frames=3 offset_us=0
+[I][06:19:34.691][25492] [sync   ][STAT] sync locked tick=843 offset_us=0
+[W][06:19:34.813][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=112
+[W][06:19:34.958][8104] [capture][STAT] tick missed channel=0 tick=847 skipped=4 previous_late_us=0 before_read_us=146612 read_us=13493 ready_after_tick_us=126772
+[W][06:19:34.958][25492] [sync   ][STAT] sync lost tick=847 frames=3 offset_us=0
+[I][06:19:34.958][25492] [sync   ][STAT] sync locked tick=851 offset_us=0
+[W][06:19:35.224][8104] [capture][STAT] tick missed channel=0 tick=855 skipped=4 previous_late_us=0 before_read_us=162934 read_us=2573 ready_after_tick_us=132175
+[W][06:19:35.224][25492] [sync   ][STAT] sync lost tick=855 frames=3 offset_us=0
+[I][06:19:35.225][25492] [sync   ][STAT] sync locked tick=859 offset_us=0
+[W][06:19:35.491][8104] [capture][STAT] tick missed channel=0 tick=863 skipped=4 previous_late_us=0 before_read_us=144945 read_us=10072 ready_after_tick_us=121686
+[W][06:19:35.491][25492] [sync   ][STAT] sync lost tick=863 frames=3 offset_us=0
+[I][06:19:35.491][25492] [sync   ][STAT] sync locked tick=867 offset_us=0
+[W][06:19:35.691][8104] [capture][STAT] tick missed channel=0 tick=870 skipped=3 previous_late_us=1 before_read_us=123949 read_us=6026 ready_after_tick_us=96644
+[W][06:19:35.691][25492] [sync   ][STAT] sync lost tick=870 frames=3 offset_us=0
+[I][06:19:35.691][25492] [sync   ][STAT] sync locked tick=873 offset_us=0
+[W][06:19:35.959][8104] [capture][STAT] tick missed channel=0 tick=877 skipped=4 previous_late_us=0 before_read_us=163596 read_us=4881 ready_after_tick_us=135144
+[W][06:19:35.959][25492] [sync   ][STAT] sync lost tick=877 frames=3 offset_us=0
+[I][06:19:35.960][25492] [sync   ][STAT] sync locked tick=881 offset_us=0
+[W][06:19:36.079][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=117
+[W][06:19:36.224][8104] [capture][STAT] tick missed channel=0 tick=885 skipped=4 previous_late_us=0 before_read_us=144950 read_us=13167 ready_after_tick_us=124785
+[W][06:19:36.224][25492] [sync   ][STAT] sync lost tick=885 frames=3 offset_us=0
+[I][06:19:36.225][25492] [sync   ][STAT] sync locked tick=889 offset_us=0
+[W][06:19:36.491][8104] [capture][STAT] tick missed channel=0 tick=893 skipped=4 previous_late_us=0 before_read_us=163338 read_us=84 ready_after_tick_us=130089
+[W][06:19:36.491][25492] [sync   ][STAT] sync lost tick=893 frames=3 offset_us=0
+[I][06:19:36.491][25492] [sync   ][STAT] sync locked tick=897 offset_us=0
+[W][06:19:36.759][8104] [capture][STAT] tick missed channel=0 tick=901 skipped=4 previous_late_us=0 before_read_us=165419 read_us=2912 ready_after_tick_us=134998
+[W][06:19:36.759][25492] [sync   ][STAT] sync lost tick=901 frames=3 offset_us=0
+[I][06:19:36.760][25492] [sync   ][STAT] sync locked tick=905 offset_us=0
+[W][06:19:37.024][8104] [capture][STAT] tick missed channel=0 tick=909 skipped=4 previous_late_us=0 before_read_us=144027 read_us=13581 ready_after_tick_us=124276
+[W][06:19:37.024][25492] [sync   ][STAT] sync lost tick=909 frames=3 offset_us=0
+[I][06:19:37.025][25492] [sync   ][STAT] sync locked tick=913 offset_us=0
+[W][06:19:37.144][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=121
+[W][06:19:37.291][8104] [capture][STAT] tick missed channel=0 tick=917 skipped=4 previous_late_us=0 before_read_us=143576 read_us=19440 ready_after_tick_us=129684
+[W][06:19:37.291][25492] [sync   ][STAT] sync lost tick=917 frames=3 offset_us=0
+[I][06:19:37.291][25492] [sync   ][STAT] sync locked tick=921 offset_us=0
+[W][06:19:37.559][8104] [capture][STAT] tick missed channel=0 tick=925 skipped=4 previous_late_us=0 before_read_us=165652 read_us=2623 ready_after_tick_us=134943
+[W][06:19:37.559][25492] [sync   ][STAT] sync lost tick=925 frames=3 offset_us=0
+[I][06:19:37.560][25492] [sync   ][STAT] sync locked tick=929 offset_us=0
+[W][06:19:37.824][8104] [capture][STAT] tick missed channel=0 tick=933 skipped=4 previous_late_us=0 before_read_us=144451 read_us=13266 ready_after_tick_us=124385
+[W][06:19:37.824][25492] [sync   ][STAT] sync lost tick=933 frames=3 offset_us=0
+[I][06:19:37.825][25492] [sync   ][STAT] sync locked tick=937 offset_us=0
+[W][06:19:38.091][8104] [capture][STAT] tick missed channel=0 tick=941 skipped=4 previous_late_us=0 before_read_us=144120 read_us=19003 ready_after_tick_us=129791
+[W][06:19:38.091][25492] [sync   ][STAT] sync lost tick=941 frames=3 offset_us=0
+[I][06:19:38.091][25492] [sync   ][STAT] sync locked tick=945 offset_us=0
+[W][06:19:38.212][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=125
+[W][06:19:38.359][8104] [capture][STAT] tick missed channel=0 tick=949 skipped=4 previous_late_us=0 before_read_us=165437 read_us=3121 ready_after_tick_us=135226
+[W][06:19:38.359][25492] [sync   ][STAT] sync lost tick=949 frames=3 offset_us=0
+[I][06:19:38.360][25492] [sync   ][STAT] sync locked tick=953 offset_us=0
+[W][06:19:38.624][8104] [capture][STAT] tick missed channel=0 tick=957 skipped=4 previous_late_us=0 before_read_us=142617 read_us=15051 ready_after_tick_us=124336
+[W][06:19:38.624][25492] [sync   ][STAT] sync lost tick=957 frames=3 offset_us=0
+[I][06:19:38.625][25492] [sync   ][STAT] sync locked tick=961 offset_us=0
+[W][06:19:38.824][8104] [capture][STAT] tick missed channel=0 tick=964 skipped=3 previous_late_us=0 before_read_us=122174 read_us=10116 ready_after_tick_us=98957
+[W][06:19:38.824][25492] [sync   ][STAT] sync lost tick=964 frames=3 offset_us=0
+[I][06:19:38.824][25492] [sync   ][STAT] sync locked tick=967 offset_us=0
+[W][06:19:39.095][8104] [capture][STAT] tick missed channel=0 tick=971 skipped=4 previous_late_us=0 before_read_us=164902 read_us=6188 ready_after_tick_us=137758
+[W][06:19:39.095][25492] [sync   ][STAT] sync lost tick=971 frames=3 offset_us=0
+[I][06:19:39.096][25492] [sync   ][STAT] sync locked tick=975 offset_us=0
+[W][06:19:39.291][8104] [capture][STAT] tick missed channel=0 tick=978 skipped=3 previous_late_us=0 before_read_us=123036 read_us=6867 ready_after_tick_us=96571
+[W][06:19:39.291][25492] [sync   ][STAT] sync lost tick=978 frames=3 offset_us=0
+[I][06:19:39.291][25492] [sync   ][STAT] sync locked tick=981 offset_us=0
+[W][06:19:39.411][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=130
+[W][06:19:39.559][8104] [capture][STAT] tick missed channel=0 tick=985 skipped=4 previous_late_us=0 before_read_us=166202 read_us=2275 ready_after_tick_us=135145
+[W][06:19:39.559][25492] [sync   ][STAT] sync lost tick=985 frames=3 offset_us=0
+[I][06:19:39.560][25492] [sync   ][STAT] sync locked tick=989 offset_us=0
+[W][06:19:39.824][8104] [capture][STAT] tick missed channel=0 tick=993 skipped=4 previous_late_us=0 before_read_us=144147 read_us=14171 ready_after_tick_us=124985
+[W][06:19:39.824][25492] [sync   ][STAT] sync lost tick=993 frames=3 offset_us=0
+[I][06:19:39.825][25492] [sync   ][STAT] sync locked tick=997 offset_us=0
+[W][06:19:40.024][8104] [capture][STAT] tick missed channel=0 tick=1000 skipped=3 previous_late_us=0 before_read_us=123749 read_us=9366 ready_after_tick_us=99783
+[W][06:19:40.024][25492] [sync   ][STAT] sync lost tick=1000 frames=3 offset_us=0
+[I][06:19:40.024][25492] [sync   ][STAT] sync locked tick=1003 offset_us=0
+[W][06:19:40.295][8104] [capture][STAT] tick missed channel=0 tick=1007 skipped=4 previous_late_us=0 before_read_us=161401 read_us=9787 ready_after_tick_us=137856
+[W][06:19:40.295][25492] [sync   ][STAT] sync lost tick=1007 frames=3 offset_us=0
+[I][06:19:40.296][25492] [sync   ][STAT] sync locked tick=1011 offset_us=0
+[W][06:19:40.491][8104] [capture][STAT] tick missed channel=0 tick=1014 skipped=3 previous_late_us=0 before_read_us=125069 read_us=5165 ready_after_tick_us=96902
+[W][06:19:40.491][25492] [sync   ][STAT] sync lost tick=1014 frames=3 offset_us=0
+[I][06:19:40.491][25492] [sync   ][STAT] sync locked tick=1017 offset_us=0
+[W][06:19:40.613][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=135
+[W][06:19:40.760][8104] [capture][STAT] tick missed channel=0 tick=1021 skipped=4 previous_late_us=0 before_read_us=164680 read_us=4483 ready_after_tick_us=135830
+[W][06:19:40.760][25492] [sync   ][STAT] sync lost tick=1021 frames=3 offset_us=0
+[I][06:19:40.760][25492] [sync   ][STAT] sync locked tick=1025 offset_us=0
+[W][06:19:41.024][8104] [capture][STAT] tick missed channel=0 tick=1029 skipped=4 previous_late_us=0 before_read_us=145847 read_us=12198 ready_after_tick_us=124712
+[W][06:19:41.024][25492] [sync   ][STAT] sync lost tick=1029 frames=3 offset_us=0
+[I][06:19:41.025][25492] [sync   ][STAT] sync locked tick=1033 offset_us=0
+[W][06:19:41.224][8104] [capture][STAT] tick missed channel=0 tick=1036 skipped=3 previous_late_us=0 before_read_us=127205 read_us=5877 ready_after_tick_us=99751
+[W][06:19:41.224][25492] [sync   ][STAT] sync lost tick=1036 frames=3 offset_us=0
+[I][06:19:41.224][25492] [sync   ][STAT] sync locked tick=1039 offset_us=9
+[W][06:19:41.496][8104] [capture][STAT] tick missed channel=0 tick=1043 skipped=4 previous_late_us=0 before_read_us=164299 read_us=6987 ready_after_tick_us=137954
+[W][06:19:41.496][25492] [sync   ][STAT] sync lost tick=1043 frames=3 offset_us=0
+[I][06:19:41.496][25492] [sync   ][STAT] sync locked tick=1047 offset_us=0
+[I][06:19:41.681][12824] [app    ][STAT] channel id=0 fps=13.64 captured=529 queue_length=0 skipped_ticks=521 worst_read_us=20677 worst_lateness_us=7756
+[I][06:19:41.681][12824] [app    ][STAT] channel id=1 fps=30.23 captured=1053 queue_length=0 skipped_ticks=0 worst_read_us=43 worst_lateness_us=8168
+[I][06:19:41.681][12824] [app    ][STAT] channel id=2 fps=30.00 captured=1053 queue_length=0 skipped_ticks=0 worst_read_us=10 worst_lateness_us=8009
+[I][06:19:41.681][12824] [app    ][STAT] channel id=3 fps=30.00 captured=1053 queue_length=0 skipped_ticks=0 worst_read_us=11 worst_lateness_us=8208
+[I][06:19:41.681][12824] [app    ][STAT] sync verified=1050 locked=529 rejected=521 last_offset_us=0 worst_offset_us=223 last_locked=true
+[I][06:19:41.681][12824] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0
+[I][06:19:41.681][12824] [app    ][STAT] trigger delayed_ticks=29 unwaited_ticks=524
+[I][06:19:41.681][12824] [app    ][STAT] output encoded_sets=529 stored_packets=2012 write_failures=0 discarded_at_stop=0 directory=output/ccap_check/out_ccap\collector01_20261206_061906
+[W][06:19:41.691][8104] [capture][STAT] tick missed channel=0 tick=1050 skipped=3 previous_late_us=0 before_read_us=122148 read_us=8192 ready_after_tick_us=97007
+[W][06:19:41.691][25492] [sync   ][STAT] sync lost tick=1050 frames=3 offset_us=0
+[I][06:19:41.691][25492] [sync   ][STAT] sync locked tick=1053 offset_us=0
+[W][06:19:41.812][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=140
+[W][06:19:41.960][8104] [capture][STAT] tick missed channel=0 tick=1057 skipped=4 previous_late_us=0 before_read_us=164812 read_us=4056 ready_after_tick_us=135535
+[W][06:19:41.960][25492] [sync   ][STAT] sync lost tick=1057 frames=3 offset_us=0
+[I][06:19:41.960][25492] [sync   ][STAT] sync locked tick=1061 offset_us=0
+[W][06:19:42.232][8104] [capture][STAT] tick missed channel=0 tick=1065 skipped=4 previous_late_us=0 before_read_us=166137 read_us=7868 ready_after_tick_us=140673
+[W][06:19:42.232][25492] [sync   ][STAT] sync lost tick=1065 frames=3 offset_us=0
+[I][06:19:42.232][25492] [sync   ][STAT] sync locked tick=1069 offset_us=0
+[W][06:19:42.424][8104] [capture][STAT] tick missed channel=0 tick=1072 skipped=3 previous_late_us=0 before_read_us=123801 read_us=9412 ready_after_tick_us=99881
+[W][06:19:42.424][25492] [sync   ][STAT] sync lost tick=1072 frames=3 offset_us=0
+[I][06:19:42.424][25492] [sync   ][STAT] sync locked tick=1075 offset_us=0
+[W][06:19:42.696][8104] [capture][STAT] tick missed channel=0 tick=1079 skipped=4 previous_late_us=0 before_read_us=164501 read_us=7098 ready_after_tick_us=138267
+[W][06:19:42.696][25492] [sync   ][STAT] sync lost tick=1079 frames=3 offset_us=0
+[I][06:19:42.696][25492] [sync   ][STAT] sync locked tick=1083 offset_us=0
+[W][06:19:42.891][8104] [capture][STAT] tick missed channel=0 tick=1086 skipped=3 previous_late_us=0 before_read_us=122175 read_us=7801 ready_after_tick_us=96645
+[W][06:19:42.891][25492] [sync   ][STAT] sync lost tick=1086 frames=3 offset_us=0
+[I][06:19:42.891][25492] [sync   ][STAT] sync locked tick=1089 offset_us=0
+[W][06:19:43.011][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=145
+[W][06:19:43.160][8104] [capture][STAT] tick missed channel=0 tick=1093 skipped=4 previous_late_us=0 before_read_us=162817 read_us=6067 ready_after_tick_us=135551
+[W][06:19:43.160][25492] [sync   ][STAT] sync lost tick=1093 frames=3 offset_us=0
+[I][06:19:43.160][25492] [sync   ][STAT] sync locked tick=1097 offset_us=0
+[W][06:19:43.358][8104] [capture][STAT] tick missed channel=0 tick=1100 skipped=3 previous_late_us=0 before_read_us=122496 read_us=4692 ready_after_tick_us=93856
+[W][06:19:43.358][25492] [sync   ][STAT] sync lost tick=1100 frames=3 offset_us=0
+[I][06:19:43.358][25492] [sync   ][STAT] sync locked tick=1103 offset_us=0
+[W][06:19:43.560][8104] [capture][STAT] tick missed channel=0 tick=1106 skipped=3 previous_late_us=0 before_read_us=124073 read_us=11596 ready_after_tick_us=102337
+[W][06:19:43.560][25492] [sync   ][STAT] sync lost tick=1106 frames=3 offset_us=0
+[I][06:19:43.560][25492] [sync   ][STAT] sync locked tick=1109 offset_us=0
+[W][06:19:43.758][8104] [capture][STAT] tick missed channel=0 tick=1112 skipped=3 previous_late_us=0 before_read_us=122019 read_us=5130 ready_after_tick_us=93817
+[W][06:19:43.758][25492] [sync   ][STAT] sync lost tick=1112 frames=3 offset_us=0
+[I][06:19:43.758][25492] [sync   ][STAT] sync locked tick=1115 offset_us=0
+[W][06:19:43.960][8104] [capture][STAT] tick missed channel=0 tick=1118 skipped=3 previous_late_us=0 before_read_us=124538 read_us=11450 ready_after_tick_us=102657
+[W][06:19:43.960][25492] [sync   ][STAT] sync lost tick=1118 frames=3 offset_us=0
+[I][06:19:43.960][25492] [sync   ][STAT] sync locked tick=1121 offset_us=0
+[W][06:19:44.045][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=150
+[W][06:19:44.158][8104] [capture][STAT] tick missed channel=0 tick=1124 skipped=3 previous_late_us=0 before_read_us=123522 read_us=3801 ready_after_tick_us=93991
+[W][06:19:44.158][25492] [sync   ][STAT] sync lost tick=1124 frames=3 offset_us=0
+[I][06:19:44.158][25492] [sync   ][STAT] sync locked tick=1127 offset_us=0
+[W][06:19:44.360][8104] [capture][STAT] tick missed channel=0 tick=1130 skipped=3 previous_late_us=0 before_read_us=123547 read_us=11857 ready_after_tick_us=102073
+[W][06:19:44.360][25492] [sync   ][STAT] sync lost tick=1130 frames=3 offset_us=0
+[I][06:19:44.360][25492] [sync   ][STAT] sync locked tick=1133 offset_us=0
+[W][06:19:44.558][8104] [capture][STAT] tick missed channel=0 tick=1136 skipped=3 previous_late_us=0 before_read_us=121870 read_us=6211 ready_after_tick_us=94749
+[W][06:19:44.558][25492] [sync   ][STAT] sync lost tick=1136 frames=3 offset_us=0
+[I][06:19:44.558][25492] [sync   ][STAT] sync locked tick=1139 offset_us=0
+[W][06:19:44.761][8104] [capture][STAT] tick missed channel=0 tick=1142 skipped=3 previous_late_us=0 before_read_us=122883 read_us=13363 ready_after_tick_us=102913
+[W][06:19:44.761][25492] [sync   ][STAT] sync lost tick=1142 frames=3 offset_us=0
+[I][06:19:44.761][25492] [sync   ][STAT] sync locked tick=1145 offset_us=0
+[W][06:19:44.991][8104] [capture][STAT] tick missed channel=0 tick=1148 skipped=4 previous_late_us=0 before_read_us=123759 read_us=20743 ready_after_tick_us=111170
+[W][06:19:44.991][25492] [sync   ][STAT] sync lost tick=1148 frames=3 offset_us=0
+[I][06:19:44.993][25492] [sync   ][STAT] sync locked tick=1152 offset_us=0
+[W][06:19:45.111][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=155
+[W][06:19:45.224][8104] [capture][STAT] tick missed channel=0 tick=1156 skipped=3 previous_late_us=0 before_read_us=122611 read_us=10645 ready_after_tick_us=99924
+[W][06:19:45.224][25492] [sync   ][STAT] sync lost tick=1156 frames=3 offset_us=0
+[I][06:19:45.224][25492] [sync   ][STAT] sync locked tick=1159 offset_us=0
+[W][06:19:45.496][8104] [capture][STAT] tick missed channel=0 tick=1163 skipped=4 previous_late_us=0 before_read_us=163576 read_us=8619 ready_after_tick_us=138863
+[W][06:19:45.496][25492] [sync   ][STAT] sync lost tick=1163 frames=3 offset_us=0
+[I][06:19:45.497][25492] [sync   ][STAT] sync locked tick=1167 offset_us=0
+[W][06:19:45.691][8104] [capture][STAT] tick missed channel=0 tick=1170 skipped=3 previous_late_us=0 before_read_us=123250 read_us=7970 ready_after_tick_us=97887
+[W][06:19:45.691][25492] [sync   ][STAT] sync lost tick=1170 frames=3 offset_us=0
+[I][06:19:45.691][25492] [sync   ][STAT] sync locked tick=1173 offset_us=0
+[W][06:19:45.897][8104] [capture][STAT] tick missed channel=0 tick=1176 skipped=3 previous_late_us=3 before_read_us=124257 read_us=14874 ready_after_tick_us=105803
+[W][06:19:45.897][25492] [sync   ][STAT] sync lost tick=1176 frames=3 offset_us=0
+[I][06:19:45.897][25492] [sync   ][STAT] sync locked tick=1179 offset_us=0
+[W][06:19:46.091][8104] [capture][STAT] tick missed channel=0 tick=1182 skipped=3 previous_late_us=0 before_read_us=122271 read_us=8061 ready_after_tick_us=97001
+[W][06:19:46.091][25492] [sync   ][STAT] sync lost tick=1182 frames=3 offset_us=0
+[I][06:19:46.091][25492] [sync   ][STAT] sync locked tick=1185 offset_us=0
+[W][06:19:46.178][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=160
+[W][06:19:46.296][8104] [capture][STAT] tick missed channel=0 tick=1188 skipped=3 previous_late_us=0 before_read_us=123021 read_us=15445 ready_after_tick_us=105134
+[W][06:19:46.296][25492] [sync   ][STAT] sync lost tick=1188 frames=3 offset_us=0
+[I][06:19:46.296][25492] [sync   ][STAT] sync locked tick=1191 offset_us=0
+[W][06:19:46.491][8104] [capture][STAT] tick missed channel=0 tick=1194 skipped=3 previous_late_us=0 before_read_us=121284 read_us=9324 ready_after_tick_us=97277
+[W][06:19:46.491][25492] [sync   ][STAT] sync lost tick=1194 frames=3 offset_us=0
+[I][06:19:46.491][25492] [sync   ][STAT] sync locked tick=1197 offset_us=0
+[W][06:19:46.696][8104] [capture][STAT] tick missed channel=0 tick=1200 skipped=3 previous_late_us=0 before_read_us=124878 read_us=13685 ready_after_tick_us=105231
+[W][06:19:46.696][25492] [sync   ][STAT] sync lost tick=1200 frames=3 offset_us=0
+[I][06:19:46.696][25492] [sync   ][STAT] sync locked tick=1203 offset_us=0
+[W][06:19:46.891][8104] [capture][STAT] tick missed channel=0 tick=1206 skipped=3 previous_late_us=0 before_read_us=125441 read_us=4563 ready_after_tick_us=96672
+[W][06:19:46.891][25492] [sync   ][STAT] sync lost tick=1206 frames=3 offset_us=0
+[I][06:19:46.891][25492] [sync   ][STAT] sync locked tick=1209 offset_us=0
+[W][06:19:47.096][8104] [capture][STAT] tick missed channel=0 tick=1212 skipped=3 previous_late_us=0 before_read_us=125570 read_us=13157 ready_after_tick_us=105395
+[W][06:19:47.096][25492] [sync   ][STAT] sync lost tick=1212 frames=3 offset_us=0
+[I][06:19:47.096][25492] [sync   ][STAT] sync locked tick=1215 offset_us=0
+[W][06:19:47.178][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=165
+[W][06:19:47.291][8104] [capture][STAT] tick missed channel=0 tick=1218 skipped=3 previous_late_us=0 before_read_us=125652 read_us=5417 ready_after_tick_us=97736
+[W][06:19:47.291][25492] [sync   ][STAT] sync lost tick=1218 frames=3 offset_us=0
+[I][06:19:47.291][25492] [sync   ][STAT] sync locked tick=1221 offset_us=0
+[W][06:19:47.497][8104] [capture][STAT] tick missed channel=0 tick=1224 skipped=3 previous_late_us=0 before_read_us=123366 read_us=15858 ready_after_tick_us=105892
+[W][06:19:47.497][25492] [sync   ][STAT] sync lost tick=1224 frames=3 offset_us=0
+[I][06:19:47.497][25492] [sync   ][STAT] sync locked tick=1227 offset_us=0
+[W][06:19:47.691][8104] [capture][STAT] tick missed channel=0 tick=1230 skipped=3 previous_late_us=0 before_read_us=124179 read_us=6320 ready_after_tick_us=97167
+[W][06:19:47.691][25492] [sync   ][STAT] sync lost tick=1230 frames=3 offset_us=0
+[I][06:19:47.691][25492] [sync   ][STAT] sync locked tick=1233 offset_us=0
+[W][06:19:47.896][8104] [capture][STAT] tick missed channel=0 tick=1236 skipped=3 previous_late_us=0 before_read_us=122564 read_us=15986 ready_after_tick_us=105218
+[W][06:19:47.896][25492] [sync   ][STAT] sync lost tick=1236 frames=3 offset_us=0
+[I][06:19:47.896][25492] [sync   ][STAT] sync locked tick=1239 offset_us=0
+[W][06:19:48.091][8104] [capture][STAT] tick missed channel=0 tick=1242 skipped=3 previous_late_us=0 before_read_us=122581 read_us=8584 ready_after_tick_us=97833
+[W][06:19:48.091][25492] [sync   ][STAT] sync lost tick=1242 frames=3 offset_us=0
+[I][06:19:48.091][25492] [sync   ][STAT] sync locked tick=1245 offset_us=5
+[W][06:19:48.297][8104] [capture][STAT] tick missed channel=0 tick=1248 skipped=3 previous_late_us=0 before_read_us=124548 read_us=14750 ready_after_tick_us=105966
+[W][06:19:48.297][25492] [sync   ][STAT] sync lost tick=1248 frames=3 offset_us=0
+[I][06:19:48.297][25492] [sync   ][STAT] sync locked tick=1251 offset_us=42
+[W][06:19:48.378][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=171
+[W][06:19:48.524][8104] [capture][STAT] tick missed channel=0 tick=1254 skipped=4 previous_late_us=0 before_read_us=141566 read_us=5098 ready_after_tick_us=113332
+[W][06:19:48.524][25492] [sync   ][STAT] sync lost tick=1254 frames=3 offset_us=0
+[I][06:19:48.525][25492] [sync   ][STAT] sync locked tick=1258 offset_us=0
+[W][06:19:48.760][8104] [capture][STAT] tick missed channel=0 tick=1262 skipped=3 previous_late_us=0 before_read_us=123163 read_us=12751 ready_after_tick_us=102582
+[W][06:19:48.760][25492] [sync   ][STAT] sync lost tick=1262 frames=3 offset_us=0
+[I][06:19:48.760][25492] [sync   ][STAT] sync locked tick=1265 offset_us=0
+[W][06:19:48.991][8104] [capture][STAT] tick missed channel=0 tick=1268 skipped=4 previous_late_us=0 before_read_us=142686 read_us=1763 ready_after_tick_us=111117
+[W][06:19:48.991][25492] [sync   ][STAT] sync lost tick=1268 frames=3 offset_us=0
+[I][06:19:48.991][25492] [sync   ][STAT] sync locked tick=1272 offset_us=0
+[W][06:19:49.227][8104] [capture][STAT] tick missed channel=0 tick=1276 skipped=3 previous_late_us=0 before_read_us=121584 read_us=13993 ready_after_tick_us=102245
+[W][06:19:49.227][25492] [sync   ][STAT] sync lost tick=1276 frames=3 offset_us=0
+[I][06:19:49.227][25492] [sync   ][STAT] sync locked tick=1279 offset_us=0
+[W][06:19:49.458][8104] [capture][STAT] tick missed channel=0 tick=1282 skipped=4 previous_late_us=1 before_read_us=124001 read_us=17545 ready_after_tick_us=108214
+[W][06:19:49.458][25492] [sync   ][STAT] sync lost tick=1282 frames=3 offset_us=0
+[I][06:19:49.458][25492] [sync   ][STAT] sync locked tick=1286 offset_us=0
+[W][06:19:49.578][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=176
+[W][06:19:49.724][8104] [capture][STAT] tick missed channel=0 tick=1290 skipped=4 previous_late_us=0 before_read_us=142171 read_us=4953 ready_after_tick_us=113793
+[W][06:19:49.724][25492] [sync   ][STAT] sync lost tick=1290 frames=3 offset_us=0
+[I][06:19:49.725][25492] [sync   ][STAT] sync locked tick=1294 offset_us=0
+[W][06:19:49.961][8104] [capture][STAT] tick missed channel=0 tick=1298 skipped=3 previous_late_us=0 before_read_us=121906 read_us=14565 ready_after_tick_us=103139
+[W][06:19:49.961][25492] [sync   ][STAT] sync lost tick=1298 frames=3 offset_us=0
+[I][06:19:49.961][25492] [sync   ][STAT] sync locked tick=1301 offset_us=0
+[W][06:19:50.191][8104] [capture][STAT] tick missed channel=0 tick=1304 skipped=4 previous_late_us=0 before_read_us=142896 read_us=1507 ready_after_tick_us=111071
+[W][06:19:50.191][25492] [sync   ][STAT] sync lost tick=1304 frames=3 offset_us=0
+[I][06:19:50.191][25492] [sync   ][STAT] sync locked tick=1308 offset_us=0
+[W][06:19:50.424][8104] [capture][STAT] tick missed channel=0 tick=1312 skipped=3 previous_late_us=0 before_read_us=122070 read_us=11336 ready_after_tick_us=100074
+[W][06:19:50.424][25492] [sync   ][STAT] sync lost tick=1312 frames=3 offset_us=0
+[I][06:19:50.424][25492] [sync   ][STAT] sync locked tick=1315 offset_us=0
+[W][06:19:50.632][8104] [capture][STAT] tick missed channel=0 tick=1318 skipped=3 previous_late_us=0 before_read_us=122896 read_us=18340 ready_after_tick_us=107904
+[W][06:19:50.632][25492] [sync   ][STAT] sync lost tick=1318 frames=3 offset_us=0
+[I][06:19:50.632][25492] [sync   ][STAT] sync locked tick=1321 offset_us=0
+[W][06:19:50.711][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=181
+[W][06:19:50.825][8104] [capture][STAT] tick missed channel=0 tick=1324 skipped=3 previous_late_us=0 before_read_us=122066 read_us=12174 ready_after_tick_us=100908
+[W][06:19:50.825][25492] [sync   ][STAT] sync lost tick=1324 frames=3 offset_us=0
+[I][06:19:50.825][25492] [sync   ][STAT] sync locked tick=1327 offset_us=0
+[W][06:19:51.058][8104] [capture][STAT] tick missed channel=0 tick=1330 skipped=4 previous_late_us=1 before_read_us=122250 read_us=19210 ready_after_tick_us=108129
+[W][06:19:51.058][25492] [sync   ][STAT] sync lost tick=1330 frames=3 offset_us=0
+[I][06:19:51.058][25492] [sync   ][STAT] sync locked tick=1334 offset_us=0
+[W][06:19:51.324][8104] [capture][STAT] tick missed channel=0 tick=1338 skipped=4 previous_late_us=0 before_read_us=142262 read_us=4458 ready_after_tick_us=113388
+[W][06:19:51.324][25492] [sync   ][STAT] sync lost tick=1338 frames=3 offset_us=0
+[I][06:19:51.325][25492] [sync   ][STAT] sync locked tick=1342 offset_us=0
+[W][06:19:51.562][8104] [capture][STAT] tick missed channel=0 tick=1346 skipped=3 previous_late_us=0 before_read_us=124861 read_us=12537 ready_after_tick_us=104066
+[W][06:19:51.562][25492] [sync   ][STAT] sync lost tick=1346 frames=3 offset_us=0
+[I][06:19:51.562][25492] [sync   ][STAT] sync locked tick=1349 offset_us=0
+[W][06:19:51.791][8104] [capture][STAT] tick missed channel=0 tick=1352 skipped=4 previous_late_us=0 before_read_us=124007 read_us=20258 ready_after_tick_us=110932
+[W][06:19:51.791][25492] [sync   ][STAT] sync lost tick=1352 frames=3 offset_us=0
+[I][06:19:51.791][25492] [sync   ][STAT] sync locked tick=1356 offset_us=0
+[W][06:19:51.912][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=186
+[W][06:19:52.058][8104] [capture][STAT] tick missed channel=0 tick=1360 skipped=4 previous_late_us=0 before_read_us=144747 read_us=5913 ready_after_tick_us=117328
+[W][06:19:52.058][25492] [sync   ][STAT] sync lost tick=1360 frames=3 offset_us=0
+[I][06:19:52.058][25492] [sync   ][STAT] sync locked tick=1364 offset_us=0
+[W][06:19:52.297][8104] [capture][STAT] tick missed channel=0 tick=1368 skipped=3 previous_late_us=0 before_read_us=123339 read_us=16100 ready_after_tick_us=106107
+[W][06:19:52.297][25492] [sync   ][STAT] sync lost tick=1368 frames=3 offset_us=0
+[I][06:19:52.297][25492] [sync   ][STAT] sync locked tick=1371 offset_us=25
+[W][06:19:52.524][8104] [capture][STAT] tick missed channel=0 tick=1374 skipped=4 previous_late_us=0 before_read_us=142758 read_us=4286 ready_after_tick_us=113712
+[W][06:19:52.524][25492] [sync   ][STAT] sync lost tick=1374 frames=3 offset_us=0
+[I][06:19:52.525][25492] [sync   ][STAT] sync locked tick=1378 offset_us=0
+[W][06:19:52.760][8104] [capture][STAT] tick missed channel=0 tick=1382 skipped=3 previous_late_us=0 before_read_us=123792 read_us=12414 ready_after_tick_us=102874
+[W][06:19:52.761][25492] [sync   ][STAT] sync lost tick=1382 frames=3 offset_us=0
+[I][06:19:52.761][25492] [sync   ][STAT] sync locked tick=1385 offset_us=0
+[W][06:19:52.991][8104] [capture][STAT] tick missed channel=0 tick=1388 skipped=4 previous_late_us=1 before_read_us=143436 read_us=1138 ready_after_tick_us=111242
+[W][06:19:52.991][25492] [sync   ][STAT] sync lost tick=1388 frames=3 offset_us=0
+[I][06:19:52.991][25492] [sync   ][STAT] sync locked tick=1392 offset_us=0
+[W][06:19:53.111][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=191
+[W][06:19:53.258][8104] [capture][STAT] tick missed channel=0 tick=1396 skipped=4 previous_late_us=0 before_read_us=141120 read_us=9981 ready_after_tick_us=117768
+[W][06:19:53.258][25492] [sync   ][STAT] sync lost tick=1396 frames=3 offset_us=0
+[I][06:19:53.258][25492] [sync   ][STAT] sync locked tick=1400 offset_us=0
+[W][06:19:53.498][8104] [capture][STAT] tick missed channel=0 tick=1404 skipped=3 previous_late_us=0 before_read_us=121993 read_us=18117 ready_after_tick_us=106777
+[W][06:19:53.498][25492] [sync   ][STAT] sync lost tick=1404 frames=3 offset_us=0
+[I][06:19:53.498][25492] [sync   ][STAT] sync locked tick=1407 offset_us=0
+[W][06:19:53.724][8104] [capture][STAT] tick missed channel=0 tick=1410 skipped=4 previous_late_us=0 before_read_us=142259 read_us=5329 ready_after_tick_us=114256
+[W][06:19:53.724][25492] [sync   ][STAT] sync lost tick=1410 frames=3 offset_us=0
+[I][06:19:53.725][25492] [sync   ][STAT] sync locked tick=1414 offset_us=0
+[W][06:19:53.961][8104] [capture][STAT] tick missed channel=0 tick=1418 skipped=3 previous_late_us=1 before_read_us=123828 read_us=12423 ready_after_tick_us=102919
+[W][06:19:53.961][25492] [sync   ][STAT] sync lost tick=1418 frames=3 offset_us=0
+[I][06:19:53.961][25492] [sync   ][STAT] sync locked tick=1421 offset_us=0
+[W][06:19:54.191][8104] [capture][STAT] tick missed channel=0 tick=1424 skipped=4 previous_late_us=0 before_read_us=143618 read_us=548 ready_after_tick_us=110835
+[W][06:19:54.191][25492] [sync   ][STAT] sync lost tick=1424 frames=3 offset_us=0
+[I][06:19:54.191][25492] [sync   ][STAT] sync locked tick=1428 offset_us=0
+[W][06:19:54.312][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=196
+[W][06:19:54.458][8104] [capture][STAT] tick missed channel=0 tick=1432 skipped=4 previous_late_us=0 before_read_us=146687 read_us=3271 ready_after_tick_us=116626
+[W][06:19:54.458][25492] [sync   ][STAT] sync lost tick=1432 frames=3 offset_us=0
+[I][06:19:54.458][25492] [sync   ][STAT] sync locked tick=1436 offset_us=0
+[W][06:19:54.697][8104] [capture][STAT] tick missed channel=0 tick=1440 skipped=3 previous_late_us=0 before_read_us=123215 read_us=15790 ready_after_tick_us=105673
+[W][06:19:54.697][25492] [sync   ][STAT] sync lost tick=1440 frames=3 offset_us=0
+[I][06:19:54.697][25492] [sync   ][STAT] sync locked tick=1443 offset_us=0
+[W][06:19:54.924][8104] [capture][STAT] tick missed channel=0 tick=1446 skipped=4 previous_late_us=0 before_read_us=142572 read_us=5239 ready_after_tick_us=114479
+[W][06:19:54.924][25492] [sync   ][STAT] sync lost tick=1446 frames=3 offset_us=0
+[I][06:19:54.925][25492] [sync   ][STAT] sync locked tick=1450 offset_us=0
+[W][06:19:55.191][8104] [capture][STAT] tick missed channel=0 tick=1454 skipped=4 previous_late_us=1 before_read_us=143461 read_us=10373 ready_after_tick_us=120503
+[W][06:19:55.191][25492] [sync   ][STAT] sync lost tick=1454 frames=3 offset_us=0
+[I][06:19:55.191][25492] [sync   ][STAT] sync locked tick=1458 offset_us=0
+[W][06:19:55.458][8104] [capture][STAT] tick missed channel=0 tick=1462 skipped=4 previous_late_us=0 before_read_us=121245 read_us=20867 ready_after_tick_us=108780
+[W][06:19:55.458][25492] [sync   ][STAT] sync lost tick=1462 frames=3 offset_us=0
+[I][06:19:55.458][25492] [sync   ][STAT] sync locked tick=1466 offset_us=0
+[W][06:19:55.578][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=201
+[W][06:19:55.724][8104] [capture][STAT] tick missed channel=0 tick=1470 skipped=4 previous_late_us=0 before_read_us=142550 read_us=5890 ready_after_tick_us=115109
+[W][06:19:55.724][25492] [sync   ][STAT] sync lost tick=1470 frames=3 offset_us=0
+[I][06:19:55.725][25492] [sync   ][STAT] sync locked tick=1474 offset_us=0
+[W][06:19:55.991][8104] [capture][STAT] tick missed channel=0 tick=1478 skipped=4 previous_late_us=0 before_read_us=143600 read_us=10161 ready_after_tick_us=120430
+[W][06:19:55.991][25492] [sync   ][STAT] sync lost tick=1478 frames=3 offset_us=0
+[I][06:19:55.991][25492] [sync   ][STAT] sync locked tick=1482 offset_us=0
+[W][06:19:56.258][8104] [capture][STAT] tick missed channel=0 tick=1486 skipped=4 previous_late_us=0 before_read_us=122688 read_us=19032 ready_after_tick_us=108387
+[W][06:19:56.258][25492] [sync   ][STAT] sync lost tick=1486 frames=3 offset_us=0
+[I][06:19:56.258][25492] [sync   ][STAT] sync locked tick=1490 offset_us=0
+[W][06:19:56.524][8104] [capture][STAT] tick missed channel=0 tick=1494 skipped=4 previous_late_us=0 before_read_us=144875 read_us=4712 ready_after_tick_us=116255
+[W][06:19:56.524][25492] [sync   ][STAT] sync lost tick=1494 frames=3 offset_us=0
+[I][06:19:56.525][25492] [sync   ][STAT] sync locked tick=1498 offset_us=0
+[W][06:19:56.644][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=205
+[W][06:19:56.791][8104] [capture][STAT] tick missed channel=0 tick=1502 skipped=4 previous_late_us=2 before_read_us=142655 read_us=10999 ready_after_tick_us=120323
+[W][06:19:56.791][25492] [sync   ][STAT] sync lost tick=1502 frames=3 offset_us=0
+[I][06:19:56.791][25492] [sync   ][STAT] sync locked tick=1506 offset_us=0
+[W][06:19:57.058][8104] [capture][STAT] tick missed channel=0 tick=1510 skipped=4 previous_late_us=1 before_read_us=122833 read_us=20289 ready_after_tick_us=109790
+[W][06:19:57.058][25492] [sync   ][STAT] sync lost tick=1510 frames=3 offset_us=0
+[I][06:19:57.058][25492] [sync   ][STAT] sync locked tick=1514 offset_us=0
+[W][06:19:57.324][8104] [capture][STAT] tick missed channel=0 tick=1518 skipped=4 previous_late_us=0 before_read_us=144768 read_us=2532 ready_after_tick_us=113967
+[W][06:19:57.324][25492] [sync   ][STAT] sync lost tick=1518 frames=3 offset_us=0
+[I][06:19:57.325][25492] [sync   ][STAT] sync locked tick=1522 offset_us=0
+[W][06:19:57.591][8104] [capture][STAT] tick missed channel=0 tick=1526 skipped=4 previous_late_us=0 before_read_us=143106 read_us=10595 ready_after_tick_us=120368
+[W][06:19:57.591][25492] [sync   ][STAT] sync lost tick=1526 frames=3 offset_us=0
+[I][06:19:57.591][25492] [sync   ][STAT] sync locked tick=1530 offset_us=0
+[W][06:19:57.712][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=209
+[W][06:19:57.858][8104] [capture][STAT] tick missed channel=0 tick=1534 skipped=4 previous_late_us=0 before_read_us=122405 read_us=20600 ready_after_tick_us=109673
+[W][06:19:57.858][25492] [sync   ][STAT] sync lost tick=1534 frames=3 offset_us=0
+[I][06:19:57.858][25492] [sync   ][STAT] sync locked tick=1538 offset_us=0
+[W][06:19:58.124][8104] [capture][STAT] tick missed channel=0 tick=1542 skipped=4 previous_late_us=0 before_read_us=144752 read_us=2651 ready_after_tick_us=114072
+[W][06:19:58.124][25492] [sync   ][STAT] sync lost tick=1542 frames=3 offset_us=0
+[I][06:19:58.125][25492] [sync   ][STAT] sync locked tick=1546 offset_us=0
+[W][06:19:58.391][8104] [capture][STAT] tick missed channel=0 tick=1550 skipped=4 previous_late_us=0 before_read_us=145006 read_us=8348 ready_after_tick_us=120022
+[W][06:19:58.391][25492] [sync   ][STAT] sync lost tick=1550 frames=3 offset_us=0
+[I][06:19:58.391][25492] [sync   ][STAT] sync locked tick=1554 offset_us=0
+[W][06:19:58.658][8104] [capture][STAT] tick missed channel=0 tick=1558 skipped=4 previous_late_us=0 before_read_us=122676 read_us=19278 ready_after_tick_us=108622
+[W][06:19:58.658][25492] [sync   ][STAT] sync lost tick=1558 frames=3 offset_us=0
+[I][06:19:58.658][25492] [sync   ][STAT] sync locked tick=1562 offset_us=0
+[W][06:19:58.778][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=213
+[W][06:19:58.924][8104] [capture][STAT] tick missed channel=0 tick=1566 skipped=4 previous_late_us=33 before_read_us=144198 read_us=3052 ready_after_tick_us=113951
+[W][06:19:58.924][25492] [sync   ][STAT] sync lost tick=1566 frames=3 offset_us=0
+[I][06:19:58.925][25492] [sync   ][STAT] sync locked tick=1570 offset_us=0
+[W][06:19:59.191][8104] [capture][STAT] tick missed channel=0 tick=1574 skipped=4 previous_late_us=0 before_read_us=144176 read_us=9657 ready_after_tick_us=120501
+[W][06:19:59.191][25492] [sync   ][STAT] sync lost tick=1574 frames=3 offset_us=0
+[I][06:19:59.191][25492] [sync   ][STAT] sync locked tick=1578 offset_us=0
+[W][06:19:59.458][8104] [capture][STAT] tick missed channel=0 tick=1582 skipped=4 previous_late_us=0 before_read_us=141327 read_us=1018 ready_after_tick_us=109012
+[W][06:19:59.458][25492] [sync   ][STAT] sync lost tick=1582 frames=3 offset_us=0
+[I][06:19:59.458][25492] [sync   ][STAT] sync locked tick=1586 offset_us=0
+[W][06:19:59.724][8104] [capture][STAT] tick missed channel=0 tick=1590 skipped=4 previous_late_us=0 before_read_us=143802 read_us=3834 ready_after_tick_us=114304
+[W][06:19:59.724][25492] [sync   ][STAT] sync lost tick=1590 frames=3 offset_us=0
+[I][06:19:59.725][25492] [sync   ][STAT] sync locked tick=1594 offset_us=0
+[W][06:19:59.845][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=217
+[W][06:19:59.991][8104] [capture][STAT] tick missed channel=0 tick=1598 skipped=4 previous_late_us=0 before_read_us=142946 read_us=11010 ready_after_tick_us=120623
+[W][06:19:59.991][25492] [sync   ][STAT] sync lost tick=1598 frames=3 offset_us=0
+[I][06:19:59.991][25492] [sync   ][STAT] sync locked tick=1602 offset_us=0
+[W][06:20:00.258][8104] [capture][STAT] tick missed channel=0 tick=1606 skipped=4 previous_late_us=0 before_read_us=143584 read_us=15209 ready_after_tick_us=125460
+[W][06:20:00.258][25492] [sync   ][STAT] sync lost tick=1606 frames=3 offset_us=0
+[I][06:20:00.258][25492] [sync   ][STAT] sync locked tick=1610 offset_us=0
+[W][06:20:00.524][8104] [capture][STAT] tick missed channel=0 tick=1614 skipped=4 previous_late_us=0 before_read_us=145214 read_us=4035 ready_after_tick_us=115917
+[W][06:20:00.524][25492] [sync   ][STAT] sync lost tick=1614 frames=3 offset_us=0
+[I][06:20:00.525][25492] [sync   ][STAT] sync locked tick=1618 offset_us=0
+[W][06:20:00.791][8104] [capture][STAT] tick missed channel=0 tick=1622 skipped=4 previous_late_us=0 before_read_us=142235 read_us=10989 ready_after_tick_us=119891
+[W][06:20:00.791][25492] [sync   ][STAT] sync lost tick=1622 frames=3 offset_us=0
+[I][06:20:00.791][25492] [sync   ][STAT] sync locked tick=1626 offset_us=0
+[W][06:20:00.911][8104] [capture][STAT] jitter buffer empty source=webcam_video depth=3 refill_total=221
+[W][06:20:01.058][8104] [capture][STAT] tick missed channel=0 tick=1630 skipped=4 previous_late_us=1 before_read_us=143040 read_us=15983 ready_after_tick_us=125691
+[W][06:20:01.058][25492] [sync   ][STAT] sync lost tick=1630 frames=3 offset_us=0
+[I][06:20:01.058][25492] [sync   ][STAT] sync locked tick=1634 offset_us=0
+[W][06:20:01.324][8104] [capture][STAT] tick missed channel=0 tick=1638 skipped=4 previous_late_us=0 before_read_us=142742 read_us=5667 ready_after_tick_us=115077
+[W][06:20:01.324][25492] [sync   ][STAT] sync lost tick=1638 frames=3 offset_us=0
+[I][06:20:01.325][25492] [sync   ][STAT] sync locked tick=1642 offset_us=0
+[I][06:20:01.575][12824] [app    ][CMD ] action action=shutdown count=0 running=true effects=1
+[I][06:20:01.575][12824] [app    ][LIFE] pipeline stop requested
+[I][06:20:03.834][8104] [capture][LIFE] jitter buffer stopped source=webcam_video refill_total=223
+[W][06:20:03.834][25492] [sync   ][STAT] sync lost tick=1646 frames=3 offset_us=0
+[I][06:20:03.851][22940] [app    ][LIFE] drain started stage=store queued=26
+[I][06:20:03.951][25492] [encode ][STAT] encode stage ended complete_sets=827 incomplete_sets=823 late_frames=0 discarded=0
+[I][06:20:03.952][22940] [store  ][LIFE] segment closed channel=0 segment=0 file=ch0_20261206_061906.h264 packets=827 bytes=4980047
+[I][06:20:03.952][22940] [store  ][LIFE] segment closed channel=1 segment=0 file=ch1_20261206_061906.h264 packets=827 bytes=17802862
+[I][06:20:03.952][22940] [store  ][LIFE] segment closed channel=2 segment=0 file=ch2_20261206_061906.h264 packets=827 bytes=17802862
+[I][06:20:03.952][22940] [store  ][LIFE] segment closed channel=3 segment=0 file=ch3_20261206_061906.h264 packets=827 bytes=17802862
+[I][06:20:03.952][22940] [store  ][STAT] store stage ended segments=4 discarded=0 index_failures=0 directory=output/ccap_check/out_ccap\collector01_20261206_061906
+[I][06:20:03.952][6900] [app    ][LIFE] pipeline ended ok=true error=none
+[I][06:20:03.953][12824] [sensor ][LIFE] sensor collector stopped read_total=625 written_total=576 write_failures=0 unsaved_total=49
+[I][06:20:03.953][12824] [app    ][LIFE] collection stopped ok=true reason=none
+[I][06:20:03.953][12824] [status ][LIFE] status reporter stopped sent_total=6 failed_total=0 retry_total=0
+[I][06:20:04.056][12824] [mqtt   ][LIFE] mqtt client stopped connect_total=1 lost_total=0 published_total=3 received_total=0
+[I][06:20:04.056][12824] [app    ][STAT] channel id=0 fps=15.00 captured=827 queue_length=0 skipped_ticks=819 worst_read_us=20867 worst_lateness_us=7904
+[I][06:20:04.056][12824] [app    ][STAT] channel id=1 fps=30.23 captured=1650 queue_length=0 skipped_ticks=0 worst_read_us=43 worst_lateness_us=8192
+[I][06:20:04.056][12824] [app    ][STAT] channel id=2 fps=30.00 captured=1650 queue_length=0 skipped_ticks=0 worst_read_us=10 worst_lateness_us=8010
+[I][06:20:04.056][12824] [app    ][STAT] channel id=3 fps=30.00 captured=1650 queue_length=0 skipped_ticks=0 worst_read_us=11 worst_lateness_us=8208
+[I][06:20:04.056][12824] [app    ][STAT] sync verified=1650 locked=827 rejected=823 last_offset_us=0 worst_offset_us=223 last_locked=false
+[I][06:20:04.056][12824] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=26 packet_dropped=0
+[I][06:20:04.056][12824] [app    ][STAT] trigger delayed_ticks=59 unwaited_ticks=823
+[I][06:20:04.056][12824] [app    ][STAT] output encoded_sets=827 stored_packets=3308 write_failures=0 discarded_at_stop=0 directory=output/ccap_check/out_ccap\collector01_20261206_061906
