@@ -349,3 +349,34 @@ TEST_CASE("AppConfig chooses the HTTP client of the status by name", "[config]")
         REQUIRE_FALSE(refused.error.empty());
     }
 }
+
+TEST_CASE("AppConfig chooses the library of a webcam channel by name", "[config]") {
+    const auto withChannels = [](const std::string& webcam) {
+        return withSection(R"("capture": { "channels": [ { "path": "a.mp4" }, )" + webcam +
+                           R"(, { "path": "c.mp4" } ] })");
+    };
+    const config_load_result plain = parseAppConfig(withChannels(R"({ "type": "webcam", "path": "0" })"));
+    REQUIRE(plain.config.has_value());
+    REQUIRE(plain.config->channels[1].backend == camera_backend::opencv);
+
+    const config_load_result opencv =
+        parseAppConfig(withChannels(R"({ "type": "webcam", "path": "0", "backend": "opencv" })"));
+    REQUIRE(opencv.config.has_value());
+    REQUIRE(opencv.config->channels[1].backend == camera_backend::opencv);
+
+    const config_load_result ccap =
+        parseAppConfig(withChannels(R"({ "type": "webcam", "path": "0", "backend": "ccap" })"));
+    REQUIRE(ccap.config.has_value());
+    REQUIRE(ccap.config->channels[1].backend == camera_backend::ccap);
+
+    // an unknown name, a wrong type, and a backend on a channel that is not a camera
+    for (const char* webcam :
+         {R"({ "type": "webcam", "path": "0", "backend": "dshow" })",
+          R"({ "type": "webcam", "path": "0", "backend": "" })", R"({ "type": "webcam", "path": "0", "backend": 2 })",
+          R"({ "type": "file", "path": "b.mp4", "backend": "ccap" })",
+          R"({ "type": "network", "path": "rtsp://127.0.0.1/a", "backend": "opencv" })"}) {
+        const config_load_result refused = parseAppConfig(withChannels(webcam));
+        REQUIRE_FALSE(refused.config.has_value());
+        REQUIRE_FALSE(refused.error.empty());
+    }
+}

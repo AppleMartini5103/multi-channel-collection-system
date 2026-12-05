@@ -22,8 +22,15 @@ enum class channel_source_type {
     network
 };
 
+enum class camera_backend {
+    opencv,  // OpenCV VideoCapture
+    ccap     // ccap
+};
+
 struct channel_config {
     channel_source_type type = channel_source_type::file;
+    // webcam only: the library that reads the camera (user decision 2026-12-06). the default is the one used so far
+    camera_backend backend = camera_backend::opencv;
     std::string path;   // file path, device index or stream address, depending on the type
     bool loop = false;  // file only: start again at the end of the file
 };
