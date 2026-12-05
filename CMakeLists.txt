@@ -302,6 +302,7 @@ add_executable(collector_tests
   tests/SyncVerifierTest.cpp
   tests/TlsStatusTest.cpp
   tests/TickTriggerTest.cpp
+  tests/TickWaiterTest.cpp
   tests/UvLoopTest.cpp
   tests/WebcamVideoSourceTest.cpp
   tests/X264EncoderTest.cpp
