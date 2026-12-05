@@ -180,6 +180,60 @@ if(NOT BUILD_COLLECTOR)
   return()
 endif()
 
+# libcurl, the second HTTP client of the collector (status.http_client). it has a CMake build and
+# is unpacked and built like the MQTT client: HTTP and HTTPS only, TLS from the OpenSSL above,
+# nothing else of the system
+set(CURL_NAME curl-8.23.0)
+set(CURL_ARCHIVE ${CMAKE_SOURCE_DIR}/3rdparty/curl/${CURL_NAME}.tar.xz)
+if(NOT EXISTS ${CURL_ARCHIVE})
+  message(FATAL_ERROR "third-party file is missing: ${CURL_ARCHIVE}")
+endif()
+set(CURL_UNPACK_DIR ${CMAKE_BINARY_DIR}/3rdparty/curl-src)
+set(CURL_SOURCE_DIR ${CURL_UNPACK_DIR}/${CURL_NAME})
+if(NOT EXISTS ${CURL_SOURCE_DIR}/include/curl/curl.h)
+  file(ARCHIVE_EXTRACT INPUT ${CURL_ARCHIVE} DESTINATION ${CURL_UNPACK_DIR}
+    PATTERNS
+      ${CURL_NAME}/CMakeLists.txt
+      ${CURL_NAME}/CMake/*
+      ${CURL_NAME}/include/*
+      ${CURL_NAME}/lib/*
+      ${CURL_NAME}/scripts/*
+      ${CURL_NAME}/libcurl.pc.in
+      ${CURL_NAME}/curl-config.in
+      ${CURL_NAME}/COPYING
+  )
+endif()
+set(BUILD_CURL_EXE OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(BUILD_STATIC_LIBS ON CACHE BOOL "" FORCE)
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_LIBCURL_DOCS OFF CACHE BOOL "" FORCE)
+set(BUILD_MISC_DOCS OFF CACHE BOOL "" FORCE)
+set(ENABLE_CURL_MANUAL OFF CACHE BOOL "" FORCE)
+set(CURL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+# HTTP and HTTPS only
+foreach(protocol DICT FILE FTP GOPHER IMAP IPFS LDAP LDAPS MQTT POP3 RTSP SMB SMTP TELNET TFTP WEBSOCKETS)
+  set(CURL_DISABLE_${protocol} ON CACHE BOOL "" FORCE)
+endforeach()
+# with Perl the build of curl also wants its manual pages, which are not unpacked
+set(CMAKE_DISABLE_FIND_PACKAGE_Perl TRUE)
+set(CURL_USE_OPENSSL ON CACHE BOOL "" FORCE)
+set(CURL_USE_SCHANNEL OFF CACHE BOOL "" FORCE)
+set(CURL_USE_LIBPSL OFF CACHE BOOL "" FORCE)
+set(CURL_USE_LIBSSH2 OFF CACHE BOOL "" FORCE)
+set(USE_LIBIDN2 OFF CACHE BOOL "" FORCE)
+set(USE_WIN32_IDN OFF CACHE BOOL "" FORCE)
+set(USE_NGHTTP2 OFF CACHE BOOL "" FORCE)
+set(CURL_ZLIB OFF CACHE STRING "" FORCE)
+set(CURL_BROTLI OFF CACHE STRING "" FORCE)
+set(CURL_ZSTD OFF CACHE STRING "" FORCE)
+# the CA comes from the settings (tls.ca_file), never from a bundle found on the build machine
+set(CURL_CA_BUNDLE none CACHE STRING "" FORCE)
+set(CURL_CA_PATH none CACHE STRING "" FORCE)
+add_subdirectory(${CURL_SOURCE_DIR} ${CMAKE_BINARY_DIR}/3rdparty/curl EXCLUDE_FROM_ALL)
+unset(CMAKE_DISABLE_FIND_PACKAGE_Perl)
+
 foreach(required ${LIBUV_DIR}/CMakeLists.txt ${CATCH2_DIR}/CMakeLists.txt)
   if(NOT EXISTS ${required})
     message(FATAL_ERROR "third-party file is missing: ${required}")
@@ -249,6 +303,7 @@ add_library(collector_core STATIC
   # component
   src/component/StatusBuilder.cpp
   # network
+  src/network/CurlStatusSender.cpp
   src/network/HttpStatusSender.cpp
   src/network/MqttStatusSender.cpp
   src/network/StatusReporter.cpp
@@ -281,12 +336,14 @@ add_library(collector_core STATIC
 )
 target_include_directories(collector_core SYSTEM PUBLIC
   ${LIBUV_DIR}/include
+  ${CURL_SOURCE_DIR}/include
   ${THIRD_PARTY_INSTALL_DIR}/include
 )
 # LINK_ONLY: take the library and its system libraries, but keep its headers SYSTEM (above)
 target_link_libraries(collector_core PUBLIC
   collector_common
   $<LINK_ONLY:uv_a>
+  $<LINK_ONLY:libcurl_static>
   ${FFMPEG_LIBRARIES}
   ${X264_LIBRARY}
   ${OPENCV_LIBRARIES}
@@ -295,6 +352,8 @@ target_link_libraries(collector_core PUBLIC
   # timeBeginPeriod, for the 1 ms timer the capture threads wait on
   $<$<PLATFORM_ID:Windows>:winmm>
 )
+# libcurl is linked statically: its headers must not declare the functions as imported
+target_compile_definitions(collector_core PUBLIC CURL_STATICLIB)
 target_compile_options(collector_core PRIVATE ${PROJECT_WARNINGS} ${PROJECT_SANITIZER_FLAGS})
 
 # ---- product executable (assembly root) ---------------------------------------
@@ -314,6 +373,7 @@ add_executable(collector_tests
   tests/CollectorControllerTest.cpp
   tests/ControlCommandTest.cpp
   tests/ControlFlowTest.cpp
+  tests/CurlStatusSenderTest.cpp
   tests/CsvSensorSourceTest.cpp
   tests/FileVideoSourceTest.cpp
   tests/FrameClockTest.cpp
