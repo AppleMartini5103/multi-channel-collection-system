@@ -1,15 +1,15 @@
-#include <thread>
-
-#include <catch2/catch_test_macros.hpp>
-
-#include "util/time/TickWaiter.h"
-
 #ifdef _WIN32
 #include <windows.h>
 #else
 #include <pthread.h>
 #include <sched.h>
 #endif
+
+#include <thread>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "util/time/TickWaiter.h"
 
 TEST_CASE("raiseCurrentThreadPriority puts the calling thread ahead of ordinary threads") {
     bool raised = false;

@@ -112,7 +112,8 @@ bool FfmpegEncoder::encode(const decoded_picture& picture, uint64_t tick, bool f
 
     // the encoder only reads the planes. the frame holds a share of the pixels for as long as the
     // encoder keeps the frame, so nothing is copied here
-    uint8_t* base = const_cast<uint8_t*>(picture.pixels->data());  // NOLINT(cppcoreguidelines-pro-type-const-cast)
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast) the C API takes a non-const pointer and only reads
+    uint8_t* base = const_cast<uint8_t*>(picture.pixels->data());
     std::unique_ptr<pixel_buffer> share = std::make_unique<pixel_buffer>(picture.pixels);
     av_frame_unref(_frame);
     _frame->buf[0] =
