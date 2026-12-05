@@ -236,6 +236,7 @@ add_library(collector_core STATIC
   src/source/FileVideoSource.cpp
   src/source/NetworkStreamVideoSource.cpp
   src/source/OpenCvCameraDevice.cpp
+  src/source/JitterBufferVideoSource.cpp
   src/source/ReadAheadVideoSource.cpp
   src/source/WebcamVideoSource.cpp
   # encoder
@@ -288,6 +289,7 @@ add_executable(collector_tests
   tests/LoggerTest.cpp
   tests/MqttClientTest.cpp
   tests/NetworkStreamVideoSourceTest.cpp
+  tests/JitterBufferVideoSourceTest.cpp
   tests/ReadAheadVideoSourceTest.cpp
   tests/SegmentWriterTest.cpp
   tests/SensorCollectorTest.cpp
