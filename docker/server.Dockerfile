@@ -14,6 +14,7 @@ COPY 3rdparty/spdlog ./3rdparty/spdlog
 COPY 3rdparty/nlohmann ./3rdparty/nlohmann
 COPY 3rdparty/cpp-httplib ./3rdparty/cpp-httplib
 COPY 3rdparty/paho.mqtt.c ./3rdparty/paho.mqtt.c
+COPY 3rdparty/sqlite ./3rdparty/sqlite
 
 # the server needs none of the video libraries: BUILD_COLLECTOR=OFF leaves them out
 RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_COLLECTOR=OFF \
@@ -30,10 +31,15 @@ RUN apt-get update \
         libssl3 \
         tzdata \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --no-create-home server
+    && useradd --system --no-create-home server \
+    && mkdir /data \
+    && chown server /data
 COPY --from=build /work/build/status_server /usr/local/bin/status_server
 
+# /data holds the status history when the server is started with --db /data/<file>. a volume
+# mounted here keeps it over a new container
 USER server
+VOLUME /data
 EXPOSE 8080
 ENTRYPOINT ["status_server"]
 CMD ["--port", "8080"]
