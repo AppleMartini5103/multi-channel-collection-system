@@ -1,6 +1,7 @@
 #include <cstdint>
 
 #include <atomic>
+#include <chrono>
 #include <future>
 #include <thread>
 #include <vector>
@@ -122,4 +123,55 @@ TEST_CASE("StageQueue accounts for every item when a slow consumer makes it over
     REQUIRE(stats.droppedTotal == evicted);
     REQUIRE(popped + evicted == ITEM_COUNT);
     REQUIRE(popped == queue.get_capacity());
+}
+
+TEST_CASE("StageQueue tells at once that there is room when it is not full") {
+    StageQueue<int> queue(2, overflow_policy::drop_oldest);
+    queue.push(1);
+    REQUIRE(queue.waitForRoom(std::chrono::milliseconds(0)));
+}
+
+TEST_CASE("StageQueue gives up waiting for room when nothing is taken out") {
+    constexpr std::chrono::milliseconds LIMIT(50);
+    StageQueue<int> queue(1, overflow_policy::drop_oldest);
+    queue.push(1);
+    const std::chrono::steady_clock::time_point before = std::chrono::steady_clock::now();
+    REQUIRE_FALSE(queue.waitForRoom(LIMIT));
+    REQUIRE(std::chrono::steady_clock::now() - before >= LIMIT);
+    // the wait changed nothing
+    REQUIRE(queue.get_stats().size == 1);
+    REQUIRE(queue.get_stats().droppedTotal == 0);
+}
+
+TEST_CASE("StageQueue ends the wait for room when the consumer takes an item") {
+    constexpr std::chrono::seconds LIMIT(10);
+    StageQueue<int> queue(1, overflow_policy::drop_oldest);
+    queue.push(1);
+    std::thread consumer([&queue]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        queue.tryPop();
+    });
+    const std::chrono::steady_clock::time_point before = std::chrono::steady_clock::now();
+    const bool room = queue.waitForRoom(LIMIT);
+    const std::chrono::steady_clock::duration waited = std::chrono::steady_clock::now() - before;
+    consumer.join();
+    REQUIRE(room);
+    REQUIRE(waited < LIMIT);
+    REQUIRE(queue.push(2).result == push_result::accepted);
+}
+
+TEST_CASE("StageQueue ends the wait for room without room when it is closed") {
+    constexpr std::chrono::seconds LIMIT(10);
+    StageQueue<int> queue(1, overflow_policy::drop_oldest);
+    queue.push(1);
+    std::thread closer([&queue]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        queue.close();
+    });
+    const std::chrono::steady_clock::time_point before = std::chrono::steady_clock::now();
+    const bool room = queue.waitForRoom(LIMIT);
+    const std::chrono::steady_clock::duration waited = std::chrono::steady_clock::now() - before;
+    closer.join();
+    REQUIRE_FALSE(room);
+    REQUIRE(waited < LIMIT);
 }
