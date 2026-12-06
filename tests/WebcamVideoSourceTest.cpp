@@ -256,7 +256,9 @@ TEST_CASE("WebcamVideoSource reports a camera that does not exist through the cc
     REQUIRE(source.read().status == video_read_status::failed);
 }
 
-// not a check: prints how fast the camera of this computer delivers through each library.
+// not a check: prints how fast the camera of this computer delivers through each library, and how
+// many of the pictures are the previous picture again, byte for byte: a library that fills the
+// gaps of a slow camera with repeats shows a rate the camera does not have.
 // run with "[experiment]"; it needs a camera at index 0
 TEST_CASE("the two camera libraries, time between pictures", "[.][experiment][ccap]") {
     constexpr int PICTURES = 150;
@@ -272,6 +274,8 @@ TEST_CASE("the two camera libraries, time between pictures", "[.][experiment][cc
         const std::chrono::nanoseconds openTook = std::chrono::steady_clock::now() - beforeOpen;
         const video_source_info info = device->get_info();
         std::vector<int64_t> gapsUs;
+        int repeated = 0;
+        decoded_picture last;
         const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
         std::chrono::steady_clock::time_point previous = started;
         for (int index = 0; index < PICTURES; ++index) {
@@ -280,6 +284,10 @@ TEST_CASE("the two camera libraries, time between pictures", "[.][experiment][cc
             const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
             gapsUs.push_back(std::chrono::duration_cast<std::chrono::microseconds>(now - previous).count());
             previous = now;
+            if (last.pixels != nullptr && picture.pixels != nullptr && *last.pixels == *picture.pixels) {
+                repeated += 1;
+            }
+            last = picture;
         }
         const std::chrono::nanoseconds total = previous - started;
         device->close();
@@ -290,6 +298,7 @@ TEST_CASE("the two camera libraries, time between pictures", "[.][experiment][cc
                   << " pictures_per_s="
                   << PICTURES * 1000000.0 /
                          static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(total).count())
-                  << " gap_us_median=" << gapsUs[gapsUs.size() / 2] << " gap_us_worst=" << gapsUs.back() << std::endl;
+                  << " repeated=" << repeated << " gap_us_median=" << gapsUs[gapsUs.size() / 2]
+                  << " gap_us_worst=" << gapsUs.back() << std::endl;
     }
 }

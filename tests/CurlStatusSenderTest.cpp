@@ -1,5 +1,6 @@
 #include <chrono>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <thread>
 
@@ -10,6 +11,7 @@
 #include "network/CurlStatusSender.h"
 #include "network/HttpStatusSender.h"
 #include "server/StatusServer.h"
+#include "util/time/TickWaiter.h"
 
 // integration: the libcurl sender against the real server and against a server that misbehaves,
 // over a real socket on the loopback interface
@@ -201,5 +203,64 @@ TEST_CASE("the two HTTP clients, time of one send", "[.][experiment][curl]") {
         std::cout << "[experiment] sender=" << sender->get_name() << " sends=" << SENDS
                   << " mean_us=" << std::chrono::duration_cast<std::chrono::microseconds>(total).count() / SENDS
                   << " worst_us=" << std::chrono::duration_cast<std::chrono::microseconds>(worst).count() << std::endl;
+    }
+}
+
+// not a check: prints where the time of one cpp-httplib send goes. run with "[experiment][httplib]".
+// a send on a new connection waits for the connect to finish, and that wait is what the timer of
+// the system decides: the same sends are timed with the default timer and with the 1 ms timer that
+// the capture stage holds while it runs
+TEST_CASE("cpp-httplib client, time of one send by variant", "[.][experiment][httplib]") {
+    constexpr int SENDS = 300;
+    constexpr std::chrono::milliseconds SLOW(1);
+    StatusServer server(makeServerConfig(), nullptr);
+    REQUIRE(server.start());
+    const std::string origin = std::string("http://") + LOOPBACK + ":" + std::to_string(server.get_port());
+    struct variant {
+        const char* name;
+        bool reuse;
+        bool post;
+    };
+    const variant variants[] = {
+        {"post_new_connection", false, true},
+        {"post_same_connection", true, true},
+        {"get_new_connection", false, false},
+        {"get_same_connection", true, false},
+    };
+    for (const bool fineTimer : {false, true, false, true}) {
+        std::unique_ptr<TimerResolutionGuard> guard;
+        if (fineTimer) {
+            guard = std::make_unique<TimerResolutionGuard>();
+        }
+        for (const variant& item : variants) {
+            httplib::Client shared(origin);
+            shared.set_keep_alive(true);
+            std::chrono::nanoseconds worst{0};
+            int slow = 0;
+            const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+            for (int index = 0; index < SENDS; ++index) {
+                const std::chrono::steady_clock::time_point before = std::chrono::steady_clock::now();
+                if (item.reuse) {
+                    const httplib::Result answer =
+                        item.post ? shared.Post("/status", VALID_STATUS, "application/json") : shared.Get("/status");
+                    REQUIRE(answer);
+                } else {
+                    httplib::Client fresh(origin);
+                    const httplib::Result answer =
+                        item.post ? fresh.Post("/status", VALID_STATUS, "application/json") : fresh.Get("/status");
+                    REQUIRE(answer);
+                }
+                const std::chrono::nanoseconds took = std::chrono::steady_clock::now() - before;
+                worst = took > worst ? took : worst;
+                slow += took > SLOW ? 1 : 0;
+            }
+            const std::chrono::nanoseconds total = std::chrono::steady_clock::now() - started;
+            std::cout << "[experiment] timer=" << (fineTimer ? "1ms" : "default") << " variant=" << item.name
+                      << " sends=" << SENDS
+                      << " mean_us=" << std::chrono::duration_cast<std::chrono::microseconds>(total).count() / SENDS
+                      << " over_1ms=" << slow
+                      << " worst_us=" << std::chrono::duration_cast<std::chrono::microseconds>(worst).count()
+                      << std::endl;
+        }
     }
 }
