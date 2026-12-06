@@ -167,6 +167,7 @@ private:
     std::atomic<bool> _stopRequested;
     std::atomic<int64_t> _stopTimeNs;  // steady clock time of the stop request
     std::atomic<size_t> _activeCaptures;
+    std::atomic<bool> _storeEnded;                          // true once the store stage takes no more packets
     std::unique_ptr<std::atomic<int64_t>[]> _queuedFrames;  // per channel
 
     mutable std::mutex _statusMutex;

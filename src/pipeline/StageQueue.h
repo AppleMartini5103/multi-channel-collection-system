@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -31,6 +32,8 @@ struct stage_push_outcome {
  * thread-safe: std::mutex + std::condition_variable. every instance has a ceiling.
  * push() never blocks the producer. on overflow the oldest item is handed back to the
  * caller, which records it, so nothing is dropped silently.
+ * a producer that has no deadline of its own, as a stage that empties itself at the end of a
+ * run, may ask for room first with waitForRoom().
  * after close() the remaining items can still be popped, then popWait() returns nullopt
  */
 template <typename T>
@@ -79,16 +82,38 @@ public:
      * @return nullopt only when the queue is closed and drained
      */
     std::optional<T> popWait() {
-        std::unique_lock<std::mutex> lock(_mutex);
-        _notEmpty.wait(lock, [this]() {
-            return _closed || !_items.empty();
-        });
-        return popLocked();
+        std::optional<T> item;
+        {
+            std::unique_lock<std::mutex> lock(_mutex);
+            _notEmpty.wait(lock, [this]() {
+                return _closed || !_items.empty();
+            });
+            item = popLocked();
+        }
+        _notFull.notify_one();
+        return item;
     }
 
     std::optional<T> tryPop() {
-        const std::lock_guard<std::mutex> lock(_mutex);
-        return popLocked();
+        std::optional<T> item;
+        {
+            const std::lock_guard<std::mutex> lock(_mutex);
+            item = popLocked();
+        }
+        _notFull.notify_one();
+        return item;
+    }
+
+    /**
+     * @brief block until the queue has room for one more item, at most for the given time
+     * @return true when there is room. false when the time ran out or the queue was closed
+     */
+    bool waitForRoom(std::chrono::milliseconds limit) {
+        std::unique_lock<std::mutex> lock(_mutex);
+        _notFull.wait_for(lock, limit, [this]() {
+            return _closed || _items.size() < _capacity;
+        });
+        return !_closed && _items.size() < _capacity;
     }
 
     // the flag is changed under the mutex: otherwise a waiter can miss the wakeup and never return
@@ -98,6 +123,7 @@ public:
             _closed = true;
         }
         _notEmpty.notify_all();
+        _notFull.notify_all();
     }
 
     bool isClosed() const {
@@ -132,6 +158,7 @@ private:
     const overflow_policy _policy;
     mutable std::mutex _mutex;
     std::condition_variable _notEmpty;
+    std::condition_variable _notFull;
     std::deque<T> _items;      // guarded by _mutex. bounded by _capacity in push()
     stage_queue_stats _stats;  // guarded by _mutex
     bool _closed = false;      // guarded by _mutex

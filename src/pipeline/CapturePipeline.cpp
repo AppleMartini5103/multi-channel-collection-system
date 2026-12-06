@@ -25,6 +25,9 @@ constexpr size_t MAX_WAITING_SETS = 4;
 
 constexpr std::chrono::seconds FPS_WINDOW(1);
 constexpr std::chrono::seconds DRAIN_REPORT_PERIOD(1);
+// how long the encode stage sleeps at most before it looks again whether the wait for room in the
+// packet queue is still worth it. chosen by the implementation, not measured
+constexpr std::chrono::milliseconds ROOM_WAIT_SLICE(100);
 
 int64_t toNanoseconds(std::chrono::steady_clock::time_point time) {
     return std::chrono::duration_cast<std::chrono::nanoseconds>(time.time_since_epoch()).count();
@@ -76,6 +79,7 @@ CapturePipeline::CapturePipeline(const pipeline_config& config, std::vector<std:
     , _stopRequested(false)
     , _stopTimeNs(0)
     , _activeCaptures(0)
+    , _storeEnded(false)
     , _queuedFrames(std::make_unique<std::atomic<int64_t>[]>(_sources.size()))
     , _started(false) {
     for (size_t channel = 0; channel < _channelCount; ++channel) {
@@ -153,6 +157,8 @@ bool CapturePipeline::start() {
         runStage(_promises[_channelCount + 1], "store", [this]() {
             runStore();
         });
+        // whatever ended the store stage, the encode stage must not wait for it any longer
+        _storeEnded.store(true);
     });
     LOG_INFO(app, life, "pipeline started channels={} fps={} segment_s={} cut_mode={}", _channelCount, _config.fps,
              _config.segmentSeconds, toText(_config.cutMode));
@@ -514,6 +520,22 @@ void CapturePipeline::runEncode() {
         packets.clear();
     };
 
+    // the packets an encoder held back come out together when the run ends, more than the queue
+    // may hold. no picture waits behind them, so the stage waits for the store stage instead of
+    // dropping. the wait ends with the drain limit and when the store stage is gone; what is
+    // pushed then is dropped and counted by the queue as before
+    const auto pushPacketsAtEnd = [this, &packets](size_t channel) {
+        for (encoded_packet& packet : packets) {
+            while (!_packetQueue.waitForRoom(ROOM_WAIT_SLICE) && !isDrainOver() && !_storeEnded.load()) {
+            }
+            queued_packet item;
+            item.channel = channel;
+            item.packet = std::move(packet);
+            _packetQueue.push(std::move(item));
+        }
+        packets.clear();
+    };
+
     const auto processSet = [&](frame_set& set) {
         const sync_result verdict = verifier.verify(set, _channelCount);
         const bool locked = verdict.verdict == sync_verdict::locked;
@@ -588,7 +610,7 @@ void CapturePipeline::runEncode() {
             if (!encoders[channel]->flush(packets)) {
                 throw std::runtime_error("encoder flush failed channel=" + std::to_string(channel));
             }
-            pushPackets(channel);
+            pushPacketsAtEnd(channel);
         }
     }
     for (const std::unique_ptr<IEncoder>& encoder : encoders) {
