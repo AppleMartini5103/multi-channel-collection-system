@@ -436,3 +436,82 @@ TEST_CASE("CapturePipeline gives up what is left when the drain limit runs out, 
     REQUIRE(status.storedPacketTotal <= status.encodedSetTotal * TEST_CHANNEL_COUNT);
     REQUIRE(status.storedPacketTotal > 0);
 }
+
+namespace {
+
+constexpr size_t FLUSH_BURST = 50;
+constexpr size_t SMALL_PACKET_QUEUE = 8;
+
+// an encoder that holds packets back and gives them all at the flush, as an encoder with
+// look-ahead does: the burst is larger than the packet queue
+class BurstFlushEncoder final : public IEncoder {
+public:
+    const char* get_name() const override {
+        return "burst_flush_encoder";
+    }
+
+    bool open(const encoder_config& config) override {
+        return _inner.open(config);
+    }
+
+    bool encode(const decoded_picture& picture, uint64_t tick, bool forceKeyframe,
+                std::vector<encoded_packet>& output) override {
+        const size_t before = output.size();
+        if (!_inner.encode(picture, tick, forceKeyframe, output)) {
+            return false;
+        }
+        if (output.size() > before) {
+            _last = output.back();
+        }
+        return true;
+    }
+
+    bool flush(std::vector<encoded_packet>& output) override {
+        if (!_inner.flush(output)) {
+            return false;
+        }
+        for (size_t index = 0; index < FLUSH_BURST; ++index) {
+            encoded_packet packet = _last;
+            packet.keyframe = false;
+            output.push_back(std::move(packet));
+        }
+        return true;
+    }
+
+    void close() override {
+        _inner.close();
+    }
+
+private:
+    X264Encoder _inner;
+    encoded_packet _last;
+};
+
+std::unique_ptr<IEncoder> makeBurstFlushEncoder() {
+    return std::make_unique<BurstFlushEncoder>();
+}
+
+}  // namespace
+
+TEST_CASE("CapturePipeline saves every packet an encoder gives at the end, also more than the queue holds") {
+    TempDirectory directory("collector_pipeline_flush_burst");
+    pipeline_config config = makeConfig(directory.get_path());
+    config.packetQueueCapacity = SMALL_PACKET_QUEUE;
+    CapturePipeline pipeline(config, makeSources(TEST_CHANNEL_COUNT, ENDLESS), makeBurstFlushEncoder);
+    REQUIRE(pipeline.start());
+
+    const std::chrono::steady_clock::time_point limit = std::chrono::steady_clock::now() + TEST_WAIT_LIMIT;
+    while (pipeline.get_status().encodedSetTotal < 10 && std::chrono::steady_clock::now() < limit) {
+        std::this_thread::yield();
+    }
+    REQUIRE(pipeline.get_status().encodedSetTotal >= 10);
+
+    pipeline.requestStop();
+    const pipeline_result result = pipeline.wait();
+    const pipeline_status status = pipeline.get_status();
+
+    REQUIRE(result.ok);
+    REQUIRE(status.packetQueue.droppedTotal == 0);
+    REQUIRE(status.storedPacketTotal == (status.encodedSetTotal + FLUSH_BURST) * TEST_CHANNEL_COUNT);
+    REQUIRE(status.packetQueue.size == 0);
+}
