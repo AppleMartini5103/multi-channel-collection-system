@@ -76,7 +76,7 @@
 | 21.5 | 수집기에서 인코더 30 초, 100 회 | `tools/repeat_comparison.sh collector_encoder 100 30` | `x264` 탈락 0. `ffmpeg` 한 회차에서 8 묶음, 나머지 0 | |
 | 21.6 | 종료할 때의 패킷 큐, 수집기 400 회 | 위 두 줄의 실행 | 버림 0. 최대 26 이 399 회, 44 가 1 회 | |
 | 22 | HTTP 클라이언트마다 1 시간, 서버와 브로커 포함 | `tools\soak.ps1 -HttpClient curl`, `-HttpClient httplib` | `curl`: 107,995 묶음, 탈락 0, 최악 0.155 ms. `httplib`: 107,997, 0, 0.267 ms. 둘 다 2.29 코어, 메모리 1,680 MB 에서 멈춤, 전송 실패 0 | |
-| | 단위 시험 | `collector_tests` | 267 개 중 263 통과, 4 개는 브로커가 없어 건너뜀 | 2026-12-01: 그때의 191 개 통과. 그 뒤의 76 개는 돌리지 않음 |
+| | 단위 시험 | `collector_tests` | 275 개 중 271 통과, 4 개는 브로커가 없어 건너뜀 | 2026-12-01: 그때의 191 개 통과. 그 뒤의 84 개는 돌리지 않음 |
 
 ## 4. Linux 에서 돌릴 차례
 
@@ -85,7 +85,7 @@
 | 순서 | 할 일 | 채울 줄 |
 | --- | --- | --- |
 | 1 | `3rdparty/build_3rdparty.sh` 를 다시 돌린다. FFmpeg 이 libx264 를 포함해야 하고 `pkg-config` 가 필요하다. SQLite, curl, ccap 이 새로 들어온다 | 4 |
-| 2 | `build_project_linux.sh`, 단위 시험 267 개 | 단위 시험 |
+| 2 | `build_project_linux.sh`, 단위 시험 275 개 | 단위 시험 |
 | 3 | `tools/run_integration_test.sh`, 컨테이너, 수집기 60 초, 명령 | 7.1 |
 | 4 | 과제 조건 120 초. 실시간 우선순위가 있을 때와 없을 때 | 8 |
 | 5 | `tools/repeat_comparison.sh` 의 다섯 단계를 100 회씩 | 21 |
