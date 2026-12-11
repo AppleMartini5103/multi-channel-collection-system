@@ -24,6 +24,8 @@ struct fake_camera_state {
     int deliveredWidth = TEST_WIDTH;  // the size of the pictures; differs from width to fake a broken device
     int deliveredHeight = TEST_HEIGHT;
     uint64_t pictureLimit = 0;  // 0: endless
+    bool repeatLast = false;    // deliver the bytes of the previous picture once more
+    uint8_t lastValue = 0;
     uint64_t readTotal = 0;
     int openTotal = 0;
     int closeTotal = 0;
@@ -59,8 +61,10 @@ public:
             static_cast<size_t>(_state->deliveredWidth) * static_cast<size_t>(_state->deliveredHeight) * 3 / 2;
         picture.width = _state->deliveredWidth;
         picture.height = _state->deliveredHeight;
-        picture.pixels =
-            std::make_shared<const std::vector<uint8_t>>(byteCount, static_cast<uint8_t>(_state->readTotal));
+        if (!_state->repeatLast) {
+            _state->lastValue = static_cast<uint8_t>(_state->readTotal);
+        }
+        picture.pixels = std::make_shared<const std::vector<uint8_t>>(byteCount, _state->lastValue);
         return true;
     }
 
@@ -170,6 +174,59 @@ TEST_CASE("WebcamVideoSource fails a read when the device stops or changes the p
     changes->deliveredHeight = 24;
     // the encoder was opened for 64x48: a 32x24 picture must not reach it
     REQUIRE(changing.read().status == video_read_status::failed);
+}
+
+TEST_CASE("WebcamVideoSource counts a picture that is byte for byte the previous one") {
+    const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
+    WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
+    REQUIRE(source.get_repeatedTotal() == 0);
+    REQUIRE(source.open());
+
+    REQUIRE(source.read().status == video_read_status::ok);
+    REQUIRE(source.read().status == video_read_status::ok);
+    REQUIRE(source.get_repeatedTotal() == 0);
+
+    // the device hands out the same bytes twice more: both are delivered and both are counted
+    state->repeatLast = true;
+    const video_read_result repeated = source.read();
+    REQUIRE(repeated.status == video_read_status::ok);
+    REQUIRE(repeated.picture.pixels->front() == 2);
+    REQUIRE(source.read().status == video_read_status::ok);
+    REQUIRE(source.get_repeatedTotal() == 2);
+
+    state->repeatLast = false;
+    REQUIRE(source.read().status == video_read_status::ok);
+    REQUIRE(source.get_repeatedTotal() == 2);
+}
+
+TEST_CASE("WebcamVideoSource does not compare the first picture after an open with one from before") {
+    const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
+    WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
+    REQUIRE(source.open());
+    REQUIRE(source.read().status == video_read_status::ok);
+    state->repeatLast = true;
+    REQUIRE(source.read().status == video_read_status::ok);
+    REQUIRE(source.get_repeatedTotal() == 1);
+
+    // a new open starts a new count, and its first picture has nothing before it
+    source.close();
+    REQUIRE(source.open());
+    REQUIRE(source.get_repeatedTotal() == 0);
+    REQUIRE(source.read().status == video_read_status::ok);
+    REQUIRE(source.get_repeatedTotal() == 0);
+    REQUIRE(source.read().status == video_read_status::ok);
+    REQUIRE(source.get_repeatedTotal() == 1);
+}
+
+TEST_CASE("WebcamVideoSource does not count a picture that failed the size check") {
+    const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
+    WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
+    REQUIRE(source.open());
+    REQUIRE(source.read().status == video_read_status::ok);
+    state->repeatLast = true;
+    state->deliveredWidth = TEST_WIDTH / 2;
+    REQUIRE(source.read().status == video_read_status::failed);
+    REQUIRE(source.get_repeatedTotal() == 0);
 }
 
 TEST_CASE("WebcamVideoSource converts BGR to I420 through OpenCV") {
