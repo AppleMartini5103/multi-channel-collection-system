@@ -668,7 +668,7 @@ src/
   model/         value types and limits
   core/, util/   bounded queue, logger, time text, tick waiting
 tests/           Catch2 tests and sample data: video, HLS, sensor CSV
-tools/           integration test, test video generator, convention check
+tools/           integration test, test video generator, convention check, benchmark, repeated comparison, one-hour run
 ```
 
 ---
