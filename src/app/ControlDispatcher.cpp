@@ -10,7 +10,7 @@ ControlDispatcher::ControlDispatcher(IControlTarget& target, size_t channelCount
 }
 
 void ControlDispatcher::dispatch(const control_action& action) {
-    control_reduction reduction = reduceControl(_state, action);
+    const control_reduction reduction = reduceControl(_state, action);
     if (!reduction.refusal.empty()) {
         LOG_WARN(app, cmd, "action refused action={} reason={} count={} running={}", toText(action.type),
                  reduction.refusal, action.channelCount, _state.running);
