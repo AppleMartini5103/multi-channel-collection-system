@@ -22,9 +22,9 @@
 
 | 항목 | 설정 키 | 잰 것 (Windows) | 기본값 | 기본값이 더 나은 쪽인가 | 절 |
 | --- | --- | --- | --- | --- | --- |
-| HTTP 클라이언트 | `status.http_client` | 전송 한 번: `httplib` 10.3 ms, `curl` 0.31 ms | `httplib` | 아니다. `curl` 이 한 번에 10 ms 빠르다. 20 초에 한 번, 전용 스레드라 수집 결과에는 차이가 없다. 1 시간 실행은 `httplib` 로만 했다 | 17 |
-| 웹캠 라이브러리 | `capture.channels[].backend` | 초당 그림: `opencv` 26.2~26.5, `ccap` 15.0. 60 초 탈락: 0, 823 | `opencv` | 그렇다. 카메라 한 대 (C920) 에서만 쟀다 | 18 |
-| 인코더 호출 | `encoder.backend` | 120 초: 둘 다 3,596 묶음, 탈락 0, 264 MB. CPU 2.36, 2.31 코어 | `x264` | 같다. 차이가 보이지 않았다 | 19 |
+| HTTP 클라이언트 | `status.http_client` | 전송 한 번, 100 회 반복: `httplib` 10.86 ms, `curl` 0.348 ms. 가장 긴 한 번: 601 ms, 25.6 ms. 1 시간씩: 둘 다 탈락 0, 전송 360 실패 0 | `httplib` | 아니다. `curl` 이 한 번에 10 ms 빠르고 긴 전송이 없다. 20 초에 한 번, 전용 스레드라 1 시간의 수집 결과에는 차이가 없다. 기본값은 Linux 에서 같은 시험을 한 뒤 정한다 | 17, 21.3, 22 |
+| 웹캠 라이브러리 | `capture.channels[].backend` | 100 회 반복, 노출 -6. 초당 그림: `opencv` 27.26, `ccap` 29.98. 가장 긴 간격: 537 ms, 49 ms. 같은 그림을 되풀이한 회차: 8, 0. 수집기 30 초의 탈락: 둘 다 100 회에서 0 | `opencv` | 아니다. 카메라만 읽을 때는 `ccap` 이 고르다. 수집기의 탈락 수로는 같다. 카메라 한 대 (C920) 에서만 쟀다. 기본값은 Linux 에서 같은 시험을 한 뒤 정한다 | 18, 21.1, 21.2 |
+| 인코더 호출 | `encoder.backend` | 100 회 반복. 그림 하나: 1.76 ms, 1.75 ms. 수집기 30 초: `x264` 탈락 0, `ffmpeg` 한 회차에서 8 묶음. 120 초: 둘 다 3,596 묶음, 264 MB | `x264` | 같다. `ffmpeg` 의 한 회차는 원인을 가르지 못했다 | 19, 21.4, 21.5 |
 | preset | `encoder.preset` | `ultrafast` 1.48 코어 13.6 Mbit/s, `veryfast` 2.39 코어 4.4~4.6 Mbit/s, `medium` 3.96 코어 5.1 Mbit/s. `slow` 부터 탈락 | `veryfast` | 그렇다. 파일이 가장 작고 탈락이 없다. 합성 영상 기준 | 3.1, 16.1 |
 | zerolatency | `encoder.zerolatency` | `veryfast` 에서 끔: 2.39 코어, 1,924 MB, 4.4 Mbit/s. 켬: 2.13 코어, 574 MB, 7.1 Mbit/s | 끔 | 기준에 따라 다르다. 켜면 메모리가 1/3 이고 파일이 1.6 배다 | 16.1 |
 | 인코더 스레드 | `encoder.threads` | 0 (자동): 1,924 MB. 2: 1,157 MB, 탈락 1. 1: 프레임 39 % 버림 | 0 | 이 PC 에서는 2 나 4 가 메모리를 덜 쓴다. 다른 코어 수에서 재지 않아 0 으로 두었다 | 16.2 |
@@ -36,7 +36,7 @@
 | 캡처 스레드 우선순위 | 없음 (코드) | 30 분: `HIGHEST` 늦은 깨우기 12 건, `TIME_CRITICAL` 한 번의 사건 | `TIME_CRITICAL` | 그렇다 | 11.2 |
 | 상태 서버 스레드, 대기 자리, keep-alive | 없음 (코드) | 스레드 4, 자리 10, 2 초에서 실패 없음 | 4, 10, 2 초 | 그렇다 | 1 |
 
-기본값이 잰 값으로 가장 좋은 쪽이 아닌 곳은 HTTP 클라이언트 하나다. zerolatency 와 인코더 스레드는 메모리와 파일 크기, 장비에 따라 답이 다르다.
+기본값이 잰 값으로 가장 좋은 쪽이 아닌 곳은 HTTP 클라이언트와 웹캠 라이브러리 둘이다. 둘의 기본값은 Linux 에서 같은 시험을 한 뒤 정한다. zerolatency 와 인코더 스레드는 메모리와 파일 크기, 장비에 따라 답이 다르다.
 
 ## 3. 시험별 결과
 
@@ -67,8 +67,15 @@
 | 16.3 | 디코더 스레드 1~16 | `tools/benchmark.ps1 -Stage decoder_threads` | CPU 와 탈락 같음 | |
 | 16.4 | 10 분 영상으로 20 분 | `tools/benchmark.ps1 -Stage long_video` | 35,995 묶음, 탈락 0, 최악 0.246 ms | |
 | 17 | HTTP 클라이언트 둘, 500 번씩 | `collector_tests "[experiment][curl]"` | `httplib` 10.3 ms, `curl` 0.31 ms | |
-| 18 | 웹캠 라이브러리 둘 | `collector_tests "[experiment][ccap]"`, 수집기 60 초 | `opencv` 26 장, 탈락 0. `ccap` 15 장, 탈락 823 | |
+| 21.3 | 같은 시험 100 회 | `tools/repeat_comparison.sh http 100` | `httplib` 10.86 ms (가장 긴 한 번 601 ms), `curl` 0.348 ms (25.6 ms). 실패 0 | |
+| 18 | 웹캠 라이브러리 둘 | `collector_tests "[experiment][ccap]"`, 수집기 60 초 | `opencv` 26 장, 탈락 0. `ccap` 15 장, 탈락 823. 카메라가 긴 노출이던 때 (18.4 절) | |
+| 21.1 | 카메라만 읽기 100 회, 노출 -6 | `tools/repeat_comparison.sh camera 100` | `opencv` 27.26 장, 가장 긴 간격 537 ms, 되풀이 8 회차. `ccap` 29.98 장, 49 ms, 되풀이 0 | |
+| 21.2 | 수집기에서 웹캠 30 초, 100 회 | `tools/repeat_comparison.sh collector_camera 100 30` | 둘 다 탈락 0. 최악 차이 `opencv` 1.692 ms, `ccap` 0.283 ms | |
 | 19 | 인코더 호출 둘 | `collector_tests "[experiment][encoder]"`, 수집기 120 초 | 그림 하나 1.8 ms 로 같음. 수집기 결과 같음 | |
+| 21.4 | 인코더만 100 회 | `tools/repeat_comparison.sh encoder 100` | 1.76 ms, 1.75 ms. 바이트 수 같음 | |
+| 21.5 | 수집기에서 인코더 30 초, 100 회 | `tools/repeat_comparison.sh collector_encoder 100 30` | `x264` 탈락 0. `ffmpeg` 한 회차에서 8 묶음, 나머지 0 | |
+| 21.6 | 종료할 때의 패킷 큐, 수집기 400 회 | 위 두 줄의 실행 | 버림 0. 최대 26 이 399 회, 44 가 1 회 | |
+| 22 | HTTP 클라이언트마다 1 시간, 서버와 브로커 포함 | `tools\soak.ps1 -HttpClient curl`, `-HttpClient httplib` | `curl`: 107,995 묶음, 탈락 0, 최악 0.155 ms. `httplib`: 107,997, 0, 0.267 ms. 둘 다 2.29 코어, 메모리 1,680 MB 에서 멈춤, 전송 실패 0 | |
 | | 단위 시험 | `collector_tests` | 267 개 중 263 통과, 4 개는 브로커가 없어 건너뜀 | 2026-12-01: 그때의 191 개 통과. 그 뒤의 76 개는 돌리지 않음 |
 
 ## 4. Linux 에서 돌릴 차례
@@ -81,9 +88,9 @@
 | 2 | `build_project_linux.sh`, 단위 시험 267 개 | 단위 시험 |
 | 3 | `tools/run_integration_test.sh`, 컨테이너, 수집기 60 초, 명령 | 7.1 |
 | 4 | 과제 조건 120 초. 실시간 우선순위가 있을 때와 없을 때 | 8 |
-| 5 | `encoder.backend`, `status.http_client`, 웹캠 `backend` 를 하나씩 바꿔 돌리고, 세 `[experiment]` 시험 | 17, 18, 19 |
+| 5 | `tools/repeat_comparison.sh` 의 다섯 단계를 100 회씩 | 21 |
 | 6 | preset, 인코더 스레드, 디코더 스레드. `tools/benchmark.ps1` 은 PowerShell 스크립트라 Linux 에서는 그대로 돌지 않는다 | 3.1, 16 |
-| 7 | 1 시간 soak | 7.2 |
+| 7 | HTTP 클라이언트마다 1 시간. `tools/soak.ps1` 은 PowerShell 스크립트라 Linux 용을 따로 만들어야 한다 | 7.2, 22 |
 
 ## 5. 견줄 때의 주의
 
