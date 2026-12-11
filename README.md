@@ -290,7 +290,7 @@ Each channel names its input in `capture.channels[]`.
 | `type` | `path` | Implementation | Verified by |
 |---|---|---|---|
 | `file` | a file path | `FileVideoSource`, FFmpeg | unit tests and every measurement in this document |
-| `webcam` | a device index, 0 to 63 | `WebcamVideoSource`, OpenCV `VideoCapture`, or ccap with `"backend": "ccap"` on the channel | unit tests against a fake device and the colour conversion; one real USB camera as one of four channels (section 10) |
+| `webcam` | a device index, 0 to 63 | `WebcamVideoSource`, OpenCV `VideoCapture`, or ccap with `"backend": "ccap"` on the channel | unit tests against a fake device and the colour conversion; one real USB camera as one of four channels (section 10). A picture that is byte for byte the previous one is delivered and counted in the log (`repeated picture`, `repeated_total`) |
 | `network` | `rtsp://...` or `http://...` | `NetworkStreamVideoSource`, FFmpeg | HLS over HTTP, including a lost and restored server; RTSP against four public traffic camera streams at once (section 9). `https` is refused |
 
 | `sensor.type` | Implementation | |
@@ -524,7 +524,7 @@ The tables are in [docs/experiments/README.md](docs/experiments/README.md), and
 build\collector_tests.exe
 ```
 
-267 test cases, 10,518 assertions (Windows x64, `Release`, 2026-12-06). The first 191 tests were also run on Ubuntu 24.04 with GCC and pass there; the 76 added since were run on Windows only. Four need a real broker and are skipped
+275 test cases, 10,559 assertions (Windows x64, `Release`, 2026-12-12). The first 191 tests were also run on Ubuntu 24.04 with GCC and pass there; the 84 added since were run on Windows only. Four need a real broker and are skipped
 unless it is named: `MQTT_TEST_BROKER=tcp://127.0.0.1:1883` for two, and
 `MQTT_TEST_TLS_BROKER=ssl://127.0.0.1:8883` with `MQTT_TEST_CA_FILE=certs/ca.crt` for the two over TLS.
 
