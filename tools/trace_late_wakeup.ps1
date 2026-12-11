@@ -28,12 +28,19 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host "[INFO] tracing. waiting for a late wake-up in $Log (limit $LimitSeconds s)..."
 
+# the lines that are in the log before the trace starts are those of an earlier run: not looked at.
+# a log that got shorter was written anew by the collector, and is read from its first line
+$skip = 0
+if (Test-Path $Log) { $skip = @(Get-Content $Log).Count }
 $deadline = (Get-Date).AddSeconds($LimitSeconds)
 $found = $null
 while ((Get-Date) -lt $deadline -and -not $found) {
     Start-Sleep -Milliseconds 200
     if (Test-Path $Log) {
-        $found = Select-String -Path $Log -Pattern "tick missed.*ready_after_tick_us=-" | Select-Object -First 1
+        $lines = @(Get-Content $Log)
+        if ($lines.Count -lt $skip) { $skip = 0 }
+        $found = $lines | Select-Object -Skip $skip |
+            Select-String -Pattern "tick missed.*ready_after_tick_us=-" | Select-Object -First 1
     }
 }
 

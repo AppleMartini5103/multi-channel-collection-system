@@ -31,6 +31,8 @@ $log = Join-Path $work "run.txt"
 
 $process = Start-Process -FilePath .\build\collector.exe -ArgumentList "--config", $configPath, "--duration", $Seconds `
     -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError (Join-Path $work "run.err")
+# the handle is taken now: without it the exit code is empty after the process has ended
+$null = $process.Handle
 $minute = 0
 while (-not $process.WaitForExit(60000)) {
     $minute += 1

@@ -195,8 +195,10 @@ TEST_CASE("the two HTTP clients, time of one send", "[.][experiment][curl]") {
         const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
         for (int index = 0; index < SENDS; ++index) {
             const std::chrono::steady_clock::time_point before = std::chrono::steady_clock::now();
-            REQUIRE(sender->send(VALID_STATUS).ok);
+            const send_result result = sender->send(VALID_STATUS);
             const std::chrono::nanoseconds took = std::chrono::steady_clock::now() - before;
+            INFO("send=" << index << " error=" << result.error);
+            REQUIRE(result.ok);
             worst = took > worst ? took : worst;
         }
         const std::chrono::nanoseconds total = std::chrono::steady_clock::now() - started;
