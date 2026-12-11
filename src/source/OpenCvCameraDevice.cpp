@@ -19,10 +19,10 @@ constexpr size_t BGR_BYTES_PER_PIXEL = 3;
 // them: the camera delivers its pictures and OpenCV converts them on the CPU. a value the user has
 // set in the environment is left as it is
 void preferSoftwareTransforms() {
-    static const char* const NAME = "OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS";
+    const char* const name = "OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS";
     size_t length = 0;
-    if (getenv_s(&length, nullptr, 0, NAME) == 0 && length == 0) {
-        _putenv_s(NAME, "0");
+    if (getenv_s(&length, nullptr, 0, name) == 0 && length == 0) {
+        _putenv_s(name, "0");
     }
 }
 #endif

@@ -142,7 +142,8 @@ CollectorController::CollectorController(const app_config& config)
 
 CollectorController::~CollectorController() {
     try {
-        stop();
+        // named with its class: a destructor does not reach an override of a derived class
+        CollectorController::stop();
     } catch (...) {
         reportDestructorFailure("CollectorController");
     }

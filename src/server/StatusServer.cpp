@@ -42,6 +42,7 @@ constexpr size_t DEFAULT_HISTORY_LIMIT = 20;
 constexpr size_t MAX_HISTORY_LIMIT = 1000;
 // digits of MAX_HISTORY_LIMIT: a longer text cannot be a valid limit and is not converted at all
 constexpr size_t MAX_LIMIT_DIGITS = 4;
+constexpr size_t DECIMAL_BASE = 10;
 
 // the limit of a history request: digits only, 1 to MAX_HISTORY_LIMIT. the text comes from the
 // network (P3)
@@ -54,7 +55,7 @@ std::optional<size_t> parseHistoryLimit(const std::string& text) {
         if (letter < '0' || letter > '9') {
             return std::nullopt;
         }
-        value = value * 10 + static_cast<size_t>(letter - '0');
+        value = value * DECIMAL_BASE + static_cast<size_t>(letter - '0');
     }
     if (value < 1 || value > MAX_HISTORY_LIMIT) {
         return std::nullopt;

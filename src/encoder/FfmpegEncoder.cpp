@@ -20,11 +20,11 @@ namespace {
 
 constexpr const char* ENCODER_NAME = "libx264";
 
-using pixel_buffer = std::shared_ptr<const std::vector<uint8_t>>;
+using pixel_buffer_t = std::shared_ptr<const std::vector<uint8_t>>;
 
 // the frame given to the encoder shares the pixels of the picture; this lets go of the share
 void releasePixels(void* opaque, uint8_t*) {
-    delete static_cast<pixel_buffer*>(opaque);  // NOLINT(cppcoreguidelines-owning-memory) C callback
+    delete static_cast<pixel_buffer_t*>(opaque);  // NOLINT(cppcoreguidelines-owning-memory) C callback
 }
 
 }  // namespace
@@ -114,7 +114,7 @@ bool FfmpegEncoder::encode(const decoded_picture& picture, uint64_t tick, bool f
     // encoder keeps the frame, so nothing is copied here
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast) the C API takes a non-const pointer and only reads
     uint8_t* base = const_cast<uint8_t*>(picture.pixels->data());
-    std::unique_ptr<pixel_buffer> share = std::make_unique<pixel_buffer>(picture.pixels);
+    std::unique_ptr<pixel_buffer_t> share = std::make_unique<pixel_buffer_t>(picture.pixels);
     av_frame_unref(_frame);
     _frame->buf[0] =
         av_buffer_create(base, picture.pixels->size(), releasePixels, share.get(), AV_BUFFER_FLAG_READONLY);

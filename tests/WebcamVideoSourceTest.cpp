@@ -317,6 +317,98 @@ TEST_CASE("WebcamVideoSource reports a camera that does not exist through the cc
 // many of the pictures are the previous picture again, byte for byte: a library that fills the
 // gaps of a slow camera with repeats shows a rate the camera does not have.
 // run with "[experiment]"; it needs a camera at index 0
+namespace {
+
+// hands out prepared pictures in turn, so that a read costs nothing but what the source adds
+class CycleCameraDevice : public ICameraDevice {
+public:
+    CycleCameraDevice(int width, int height, std::vector<std::shared_ptr<const std::vector<uint8_t>>> pictures)
+        : _width(width)
+        , _height(height)
+        , _pictures(std::move(pictures))
+        , _next(0) {
+    }
+
+    bool open(const camera_request&) override {
+        return true;
+    }
+
+    video_source_info get_info() const override {
+        video_source_info info;
+        info.width = _width;
+        info.height = _height;
+        info.nominalFps = 30.0;
+        return info;
+    }
+
+    bool read(decoded_picture& picture) override {
+        picture.width = _width;
+        picture.height = _height;
+        picture.pixels = _pictures[_next % _pictures.size()];
+        _next += 1;
+        return true;
+    }
+
+    void close() override {
+    }
+
+private:
+    int _width;
+    int _height;
+    std::vector<std::shared_ptr<const std::vector<uint8_t>>> _pictures;
+    size_t _next;
+};
+
+}  // namespace
+
+// what the comparison with the previous picture costs for one 1920x1080 picture. run by hand:
+//   collector_tests "[experiment][repeat]"
+TEST_CASE("the cost of comparing a picture with the one before", "[.][experiment][repeat]") {
+    constexpr int WIDTH = 1920;
+    constexpr int HEIGHT = 1080;
+    constexpr int READS = 600;
+    const size_t byteCount = static_cast<size_t>(WIDTH) * HEIGHT * 3 / 2;
+    std::vector<uint8_t> base(byteCount);
+    for (size_t index = 0; index < byteCount; ++index) {
+        base[index] = static_cast<uint8_t>(index * 31 + index / 251);
+    }
+    std::vector<uint8_t> firstByteDiffers = base;
+    firstByteDiffers.front() = static_cast<uint8_t>(base.front() + 1);
+    std::vector<uint8_t> lastByteDiffers = base;
+    lastByteDiffers.back() = static_cast<uint8_t>(base.back() + 1);
+
+    struct experiment_case {
+        const char* name;
+        std::vector<uint8_t> other;
+    };
+    const std::vector<experiment_case> cases = {
+        {"first_byte_differs", firstByteDiffers}, {"last_byte_differs", lastByteDiffers}, {"identical", base}};
+    for (const experiment_case& item : cases) {
+        std::vector<std::shared_ptr<const std::vector<uint8_t>>> pictures;
+        pictures.push_back(std::make_shared<const std::vector<uint8_t>>(base));
+        pictures.push_back(std::make_shared<const std::vector<uint8_t>>(item.other));
+        WebcamVideoSource source(makeRequest(),
+                                 std::make_unique<CycleCameraDevice>(WIDTH, HEIGHT, std::move(pictures)));
+        REQUIRE(source.open());
+        std::vector<int64_t> tookNs;
+        for (int index = 0; index < READS; ++index) {
+            const std::chrono::steady_clock::time_point before = std::chrono::steady_clock::now();
+            const video_read_result result = source.read();
+            const std::chrono::nanoseconds took = std::chrono::steady_clock::now() - before;
+            REQUIRE(result.status == video_read_status::ok);
+            tookNs.push_back(took.count());
+        }
+        std::sort(tookNs.begin(), tookNs.end());
+        int64_t sumNs = 0;
+        for (const int64_t value : tookNs) {
+            sumNs += value;
+        }
+        std::cout << "[experiment] repeat case=" << item.name << " reads=" << READS << " mean_ns=" << sumNs / READS
+                  << " median_ns=" << tookNs[tookNs.size() / 2] << " worst_ns=" << tookNs.back()
+                  << " repeated=" << source.get_repeatedTotal() << "\n";
+    }
+}
+
 TEST_CASE("the two camera libraries, time between pictures", "[.][experiment][ccap]") {
     constexpr int PICTURES = 150;
     camera_request request;
