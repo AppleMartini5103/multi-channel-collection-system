@@ -19,6 +19,13 @@ set -u
 STAGE="${1:-}"
 ROUNDS="${2:-100}"
 SECONDS_PER_RUN="${3:-30}"
+# an experiment of the test program waits after each round until the system holds fewer closed
+# connections than this (REPEAT_TIME_WAIT_LIMIT). both HTTP clients open one connection for each
+# send, 2,000 in a round, and the system keeps the port of a closed connection for a while
+# (about 120 s on Windows 11, measured 2026-12-06). without the wait the ports run out near the
+# 13th round and every later send fails with "Could not establish connection". the sends failed
+# at 28,000 held connections; 4,000 is a margin chosen by the implementation
+TIME_WAIT_LIMIT="${REPEAT_TIME_WAIT_LIMIT:-4000}"
 
 case "$(uname -s)" in
     Linux*) SYSTEM=linux; SUFFIX="" ;;
@@ -32,6 +39,15 @@ CSV="docs/experiments/repeat_${STAGE}_${SYSTEM}.csv"
 
 mkdir -p "$WORK"
 
+# the connections the system still holds after their close; a new connection cannot use their ports
+time_wait_count() {
+    if [ "$SYSTEM" = linux ]; then
+        ss -tan state time-wait 2>/dev/null | tail -n +2 | wc -l
+    else
+        netstat -an 2>/dev/null | grep -c TIME_WAIT
+    fi
+}
+
 # the last value of key=... in the lines of one statistics group
 stat_value() {
     grep -a "\[STAT\] $2 " "$1" | tail -1 | grep -ao "\b$3=-\?[0-9]*" | tail -1 | cut -d= -f2
@@ -41,8 +57,15 @@ stat_value() {
 run_experiment() {
     local tag="$1"
     local round line header
+    local failed=0
     for round in $(seq 1 "$ROUNDS"); do
-        "$TESTS" "[experiment][$tag]" 2>/dev/null | grep -a "^\[experiment\] " | tr -d '\r' > "$WORK/experiment.txt"
+        "$TESTS" "[experiment][$tag]" > "$WORK/experiment.out" 2>&1
+        grep -a "^\[experiment\] " "$WORK/experiment.out" | tr -d '\r' > "$WORK/experiment.txt"
+        if grep -aq "FAILED" "$WORK/experiment.out" || [ ! -s "$WORK/experiment.txt" ]; then
+            # a round that failed, also after some results: keep what the test program said
+            grep -av "^\[[A-Z]\]\[" "$WORK/experiment.out" | tail -40 > "$WORK/failed_${STAGE}_round_${round}.txt"
+            failed=$((failed + 1))
+        fi
         if [ ! -s "$CSV" ]; then
             header=$(head -1 "$WORK/experiment.txt" | sed -E 's/^\[experiment\] //; s/=[^ ]*//g; s/ /,/g')
             echo "round,$header" > "$CSV"
@@ -50,8 +73,12 @@ run_experiment() {
         while IFS= read -r line; do
             echo "$round,$(echo "$line" | sed -E 's/^\[experiment\] //; s/[a-z_0-9]+=//g; s/ /,/g')" >> "$CSV"
         done < "$WORK/experiment.txt"
-        echo "round $round of $ROUNDS: $(wc -l < "$WORK/experiment.txt") lines"
+        echo "round $round of $ROUNDS: $(wc -l < "$WORK/experiment.txt") lines, time_wait=$(time_wait_count)"
+        while [ "$(time_wait_count)" -gt "$TIME_WAIT_LIMIT" ]; do
+            sleep 1
+        done
     done
+    echo "failed rounds: $failed (their output is in $WORK/failed_${STAGE}_round_*.txt)"
 }
 
 # the collector for SECONDS_PER_RUN with the given settings file; one row
