@@ -96,6 +96,12 @@ public:
     video_read_result read() override;
     void close() override;
 
+    /**
+     * @return the pictures since the last open() that were byte for byte the one before (design
+     *         4.14). call it from the thread that reads
+     */
+    uint64_t get_repeatedTotal() const;
+
 private:
     camera_request _request;
     std::unique_ptr<ICameraDevice> _device;

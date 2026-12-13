@@ -104,3 +104,8 @@ void WebcamVideoSource::close() {
     }
     _info.reset();
 }
+
+uint64_t WebcamVideoSource::get_repeatedTotal() const {
+    // not counted yet: the test of the count comes first
+    return 0;
+}
