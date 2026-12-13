@@ -66,6 +66,8 @@ bool WebcamVideoSource::open() {
         return false;
     }
     _info = info;
+    _lastPixels.reset();
+    _repeatedTotal = 0;
     LOG_INFO(capture, life, "opened source={} device={} width={} height={} fps={:.3f} asked={}x{}@{}", get_name(),
              _request.deviceIndex, info.width, info.height, info.nominalFps, _request.width, _request.height,
              _request.fps);
