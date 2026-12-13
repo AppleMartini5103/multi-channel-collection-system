@@ -80,10 +80,7 @@ std::shared_ptr<const std::vector<uint8_t>> convertBgrToI420(const uint8_t* bgr,
  *
  * what the device reports is not trusted (P3): the size has to be even and within the limit,
  * and every picture has to have the size the device announced. a picture that does not is a
- * failure of the source, which ends the run like any other source failure.
- * a picture that is byte for byte the previous one is delivered like any other and counted: a
- * camera library may hand out the last picture again when the camera has no new one (user
- * decision 2026-12-12: count and log, do not reject)
+ * failure of the source, which ends the run like any other source failure
  */
 class WebcamVideoSource final : public IVideoSource {
 public:
@@ -101,8 +98,8 @@ public:
     void close() override;
 
     /**
-     * @return the pictures since the last open() that were byte for byte the one before. call it
-     *         from the thread that reads
+     * @return the pictures since the last open() that were byte for byte the one before (design
+     *         4.14). call it from the thread that reads
      */
     uint64_t get_repeatedTotal() const;
 

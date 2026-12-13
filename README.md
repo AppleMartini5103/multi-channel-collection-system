@@ -524,7 +524,7 @@ The tables are in [docs/experiments/README.md](docs/experiments/README.md), and
 build\collector_tests.exe
 ```
 
-275 test cases, 10,559 assertions (Windows x64, `Release`, 2026-12-12). The first 191 tests were also run on Ubuntu 24.04 with GCC and pass there; the 84 added since were run on Windows only. Four need a real broker and are skipped
+277 test cases, 10,580 assertions (Windows x64, `Release`, 2026-12-13). The first 191 tests were also run on Ubuntu 24.04 with GCC and pass there; the 86 added since were run on Windows only. Four need a real broker and are skipped
 unless it is named: `MQTT_TEST_BROKER=tcp://127.0.0.1:1883` for two, and
 `MQTT_TEST_TLS_BROKER=ssl://127.0.0.1:8883` with `MQTT_TEST_CA_FILE=certs/ca.crt` for the two over TLS.
 
