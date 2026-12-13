@@ -839,7 +839,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 
 ## 11. Test Strategy
 
-단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 275 개 시험 중 271 개, 10,559 개 단언이 통과한다 (Windows x64, `Release`, 2026-12-12). Ubuntu 24.04 의 GCC 13.3 에서는 2026-12-01 까지의 191 개만 돌려 통과했고, 그 뒤에 더한 76 개는 Windows 에서만 돌렸다. 실제 브로커가 필요한 시험 4 개는 환경 변수가 없으면 건너뛴다. 평문 2 개는 `MQTT_TEST_BROKER`, TLS 2 개는 `MQTT_TEST_TLS_BROKER` 와 `MQTT_TEST_CA_FILE` 이다.
+단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 277 개 시험 중 273 개, 10,580 개 단언이 통과한다 (Windows x64, `Release`, 2026-12-13). Ubuntu 24.04 의 GCC 13.3 에서는 2026-12-01 까지의 191 개만 돌려 통과했고, 그 뒤에 더한 76 개는 Windows 에서만 돌렸다. 실제 브로커가 필요한 시험 4 개는 환경 변수가 없으면 건너뛴다. 평문 2 개는 `MQTT_TEST_BROKER`, TLS 2 개는 `MQTT_TEST_TLS_BROKER` 와 `MQTT_TEST_CA_FILE` 이다.
 
 | 대상 | 확인하는 것 |
 | --- | --- |
