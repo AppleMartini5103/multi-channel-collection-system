@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -108,4 +109,5 @@ private:
     std::optional<video_source_info> _info;
     std::shared_ptr<const std::vector<uint8_t>> _lastPixels;
     uint64_t _repeatedTotal;
+    std::chrono::steady_clock::time_point _lastRepeatLog;
 };

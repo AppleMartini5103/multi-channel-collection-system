@@ -2,6 +2,7 @@
 
 #include <cstddef>
 
+#include <chrono>
 #include <utility>
 #include <vector>
 
@@ -15,6 +16,8 @@ constexpr int MAX_PICTURE_WIDTH = 7680;
 constexpr int MAX_PICTURE_HEIGHT = 4320;
 // largest device index accepted. a bound chosen by the implementation
 constexpr int MAX_DEVICE_INDEX = 63;
+// repeated pictures are logged at most this often (user decision 2026-12-13: like the jitter buffer)
+constexpr std::chrono::seconds REPEAT_LOG_STEP(1);
 
 bool isValidPictureSize(int width, int height) {
     return width >= MIN_PICTURE_SIDE && height >= MIN_PICTURE_SIDE && width <= MAX_PICTURE_WIDTH &&
@@ -99,6 +102,12 @@ video_read_result WebcamVideoSource::read() {
     // the comparison ends at the first byte that differs, which a new picture has early on
     if (_lastPixels != nullptr && *_lastPixels == *picture.pixels) {
         _repeatedTotal += 1;
+        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+        if (now - _lastRepeatLog >= REPEAT_LOG_STEP) {
+            _lastRepeatLog = now;
+            LOG_WARN(capture, stat, "repeated picture source={} device={} repeated_total={}", get_name(),
+                     _request.deviceIndex, _repeatedTotal);
+        }
     }
     _lastPixels = picture.pixels;
     result.status = video_read_status::ok;
@@ -109,6 +118,8 @@ video_read_result WebcamVideoSource::read() {
 void WebcamVideoSource::close() {
     if (_info.has_value() && _device != nullptr) {
         _device->close();
+        LOG_INFO(capture, life, "closed source={} device={} repeated_total={}", get_name(), _request.deviceIndex,
+                 _repeatedTotal);
     }
     _info.reset();
 }
