@@ -2,7 +2,6 @@
 
 #include <cstddef>
 
-#include <chrono>
 #include <utility>
 #include <vector>
 
@@ -16,8 +15,6 @@ constexpr int MAX_PICTURE_WIDTH = 7680;
 constexpr int MAX_PICTURE_HEIGHT = 4320;
 // largest device index accepted. a bound chosen by the implementation
 constexpr int MAX_DEVICE_INDEX = 63;
-// repeated pictures are logged at most this often. implementation value
-constexpr std::chrono::seconds REPEAT_LOG_STEP(1);
 
 bool isValidPictureSize(int width, int height) {
     return width >= MIN_PICTURE_SIDE && height >= MIN_PICTURE_SIDE && width <= MAX_PICTURE_WIDTH &&
@@ -32,8 +29,7 @@ size_t i420ByteCount(int width, int height) {
 
 WebcamVideoSource::WebcamVideoSource(const camera_request& request, std::unique_ptr<ICameraDevice> device)
     : _request(request)
-    , _device(std::move(device))
-    , _repeatedTotal(0) {
+    , _device(std::move(device)) {
 }
 
 WebcamVideoSource::~WebcamVideoSource() {
@@ -69,8 +65,6 @@ bool WebcamVideoSource::open() {
         return false;
     }
     _info = info;
-    _lastPixels.reset();
-    _repeatedTotal = 0;
     LOG_INFO(capture, life, "opened source={} device={} width={} height={} fps={:.3f} asked={}x{}@{}", get_name(),
              _request.deviceIndex, info.width, info.height, info.nominalFps, _request.width, _request.height,
              _request.fps);
@@ -99,17 +93,6 @@ video_read_result WebcamVideoSource::read() {
                   _request.deviceIndex, picture.width, picture.height);
         return result;
     }
-    // the comparison ends at the first byte that differs, which a new picture has early on
-    if (_lastPixels != nullptr && *_lastPixels == *picture.pixels) {
-        _repeatedTotal += 1;
-        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-        if (now - _lastRepeatLog >= REPEAT_LOG_STEP) {
-            _lastRepeatLog = now;
-            LOG_WARN(capture, stat, "repeated picture source={} device={} repeated_total={}", get_name(),
-                     _request.deviceIndex, _repeatedTotal);
-        }
-    }
-    _lastPixels = picture.pixels;
     result.status = video_read_status::ok;
     result.picture = std::move(picture);
     return result;
@@ -118,13 +101,6 @@ video_read_result WebcamVideoSource::read() {
 void WebcamVideoSource::close() {
     if (_info.has_value() && _device != nullptr) {
         _device->close();
-        LOG_INFO(capture, life, "closed source={} device={} repeated_total={}", get_name(), _request.deviceIndex,
-                 _repeatedTotal);
     }
     _info.reset();
-    _lastPixels.reset();
-}
-
-uint64_t WebcamVideoSource::get_repeatedTotal() const {
-    return _repeatedTotal;
 }

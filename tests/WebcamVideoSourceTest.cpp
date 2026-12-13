@@ -24,8 +24,6 @@ struct fake_camera_state {
     int deliveredWidth = TEST_WIDTH;  // the size of the pictures; differs from width to fake a broken device
     int deliveredHeight = TEST_HEIGHT;
     uint64_t pictureLimit = 0;  // 0: endless
-    bool repeatLast = false;    // deliver the bytes of the previous picture once more
-    uint8_t lastValue = 0;
     uint64_t readTotal = 0;
     int openTotal = 0;
     int closeTotal = 0;
@@ -61,10 +59,8 @@ public:
             static_cast<size_t>(_state->deliveredWidth) * static_cast<size_t>(_state->deliveredHeight) * 3 / 2;
         picture.width = _state->deliveredWidth;
         picture.height = _state->deliveredHeight;
-        if (!_state->repeatLast) {
-            _state->lastValue = static_cast<uint8_t>(_state->readTotal);
-        }
-        picture.pixels = std::make_shared<const std::vector<uint8_t>>(byteCount, _state->lastValue);
+        picture.pixels =
+            std::make_shared<const std::vector<uint8_t>>(byteCount, static_cast<uint8_t>(_state->readTotal));
         return true;
     }
 
@@ -176,59 +172,6 @@ TEST_CASE("WebcamVideoSource fails a read when the device stops or changes the p
     REQUIRE(changing.read().status == video_read_status::failed);
 }
 
-TEST_CASE("WebcamVideoSource counts a picture that is byte for byte the previous one") {
-    const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
-    WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
-    REQUIRE(source.get_repeatedTotal() == 0);
-    REQUIRE(source.open());
-
-    REQUIRE(source.read().status == video_read_status::ok);
-    REQUIRE(source.read().status == video_read_status::ok);
-    REQUIRE(source.get_repeatedTotal() == 0);
-
-    // the device hands out the same bytes twice more: both are delivered and both are counted
-    state->repeatLast = true;
-    const video_read_result repeated = source.read();
-    REQUIRE(repeated.status == video_read_status::ok);
-    REQUIRE(repeated.picture.pixels->front() == 2);
-    REQUIRE(source.read().status == video_read_status::ok);
-    REQUIRE(source.get_repeatedTotal() == 2);
-
-    state->repeatLast = false;
-    REQUIRE(source.read().status == video_read_status::ok);
-    REQUIRE(source.get_repeatedTotal() == 2);
-}
-
-TEST_CASE("WebcamVideoSource does not compare the first picture after an open with one from before") {
-    const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
-    WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
-    REQUIRE(source.open());
-    REQUIRE(source.read().status == video_read_status::ok);
-    state->repeatLast = true;
-    REQUIRE(source.read().status == video_read_status::ok);
-    REQUIRE(source.get_repeatedTotal() == 1);
-
-    // a new open starts a new count, and its first picture has nothing before it
-    source.close();
-    REQUIRE(source.open());
-    REQUIRE(source.get_repeatedTotal() == 0);
-    REQUIRE(source.read().status == video_read_status::ok);
-    REQUIRE(source.get_repeatedTotal() == 0);
-    REQUIRE(source.read().status == video_read_status::ok);
-    REQUIRE(source.get_repeatedTotal() == 1);
-}
-
-TEST_CASE("WebcamVideoSource does not count a picture that failed the size check") {
-    const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
-    WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
-    REQUIRE(source.open());
-    REQUIRE(source.read().status == video_read_status::ok);
-    state->repeatLast = true;
-    state->deliveredWidth = TEST_WIDTH / 2;
-    REQUIRE(source.read().status == video_read_status::failed);
-    REQUIRE(source.get_repeatedTotal() == 0);
-}
-
 TEST_CASE("WebcamVideoSource converts BGR to I420 through OpenCV") {
     constexpr int WIDTH = 4;
     constexpr int HEIGHT = 2;
@@ -317,98 +260,6 @@ TEST_CASE("WebcamVideoSource reports a camera that does not exist through the cc
 // many of the pictures are the previous picture again, byte for byte: a library that fills the
 // gaps of a slow camera with repeats shows a rate the camera does not have.
 // run with "[experiment]"; it needs a camera at index 0
-namespace {
-
-// hands out prepared pictures in turn, so that a read costs nothing but what the source adds
-class CycleCameraDevice : public ICameraDevice {
-public:
-    CycleCameraDevice(int width, int height, std::vector<std::shared_ptr<const std::vector<uint8_t>>> pictures)
-        : _width(width)
-        , _height(height)
-        , _pictures(std::move(pictures))
-        , _next(0) {
-    }
-
-    bool open(const camera_request&) override {
-        return true;
-    }
-
-    video_source_info get_info() const override {
-        video_source_info info;
-        info.width = _width;
-        info.height = _height;
-        info.nominalFps = 30.0;
-        return info;
-    }
-
-    bool read(decoded_picture& picture) override {
-        picture.width = _width;
-        picture.height = _height;
-        picture.pixels = _pictures[_next % _pictures.size()];
-        _next += 1;
-        return true;
-    }
-
-    void close() override {
-    }
-
-private:
-    int _width;
-    int _height;
-    std::vector<std::shared_ptr<const std::vector<uint8_t>>> _pictures;
-    size_t _next;
-};
-
-}  // namespace
-
-// what the comparison with the previous picture costs for one 1920x1080 picture. run by hand:
-//   collector_tests "[experiment][repeat]"
-TEST_CASE("the cost of comparing a picture with the one before", "[.][experiment][repeat]") {
-    constexpr int WIDTH = 1920;
-    constexpr int HEIGHT = 1080;
-    constexpr int READS = 600;
-    const size_t byteCount = static_cast<size_t>(WIDTH) * HEIGHT * 3 / 2;
-    std::vector<uint8_t> base(byteCount);
-    for (size_t index = 0; index < byteCount; ++index) {
-        base[index] = static_cast<uint8_t>(index * 31 + index / 251);
-    }
-    std::vector<uint8_t> firstByteDiffers = base;
-    firstByteDiffers.front() = static_cast<uint8_t>(base.front() + 1);
-    std::vector<uint8_t> lastByteDiffers = base;
-    lastByteDiffers.back() = static_cast<uint8_t>(base.back() + 1);
-
-    struct experiment_case {
-        const char* name;
-        std::vector<uint8_t> other;
-    };
-    const std::vector<experiment_case> cases = {
-        {"first_byte_differs", firstByteDiffers}, {"last_byte_differs", lastByteDiffers}, {"identical", base}};
-    for (const experiment_case& item : cases) {
-        std::vector<std::shared_ptr<const std::vector<uint8_t>>> pictures;
-        pictures.push_back(std::make_shared<const std::vector<uint8_t>>(base));
-        pictures.push_back(std::make_shared<const std::vector<uint8_t>>(item.other));
-        WebcamVideoSource source(makeRequest(),
-                                 std::make_unique<CycleCameraDevice>(WIDTH, HEIGHT, std::move(pictures)));
-        REQUIRE(source.open());
-        std::vector<int64_t> tookNs;
-        for (int index = 0; index < READS; ++index) {
-            const std::chrono::steady_clock::time_point before = std::chrono::steady_clock::now();
-            const video_read_result result = source.read();
-            const std::chrono::nanoseconds took = std::chrono::steady_clock::now() - before;
-            REQUIRE(result.status == video_read_status::ok);
-            tookNs.push_back(took.count());
-        }
-        std::sort(tookNs.begin(), tookNs.end());
-        int64_t sumNs = 0;
-        for (const int64_t value : tookNs) {
-            sumNs += value;
-        }
-        std::cout << "[experiment] repeat case=" << item.name << " reads=" << READS << " mean_ns=" << sumNs / READS
-                  << " median_ns=" << tookNs[tookNs.size() / 2] << " worst_ns=" << tookNs.back()
-                  << " repeated=" << source.get_repeatedTotal() << "\n";
-    }
-}
-
 TEST_CASE("the two camera libraries, time between pictures", "[.][experiment][ccap]") {
     constexpr int PICTURES = 150;
     camera_request request;
