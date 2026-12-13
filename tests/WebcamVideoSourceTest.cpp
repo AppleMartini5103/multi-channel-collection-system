@@ -3,13 +3,18 @@
 
 #include <algorithm>
 #include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <memory>
+#include <string>
+#include <system_error>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "source/WebcamVideoSource.h"
+#include "util/log/Logger.h"
 
 namespace {
 
@@ -227,6 +232,85 @@ TEST_CASE("WebcamVideoSource does not count a picture that failed the size check
     state->deliveredWidth = TEST_WIDTH / 2;
     REQUIRE(source.read().status == video_read_status::failed);
     REQUIRE(source.get_repeatedTotal() == 0);
+}
+
+namespace {
+
+// the lines of a log file that hold the text
+std::vector<std::string> readLinesWith(const std::filesystem::path& path, const std::string& text) {
+    std::vector<std::string> lines;
+    std::ifstream file(path);
+    std::string line;
+    while (std::getline(file, line)) {
+        if (line.find(text) != std::string::npos) {
+            lines.push_back(line);
+        }
+    }
+    return lines;
+}
+
+}  // namespace
+
+TEST_CASE("WebcamVideoSource logs a run of repeated pictures once and the total when it is closed") {
+    const std::filesystem::path directory = std::filesystem::temp_directory_path() / "collector_webcam_repeat_log";
+    std::error_code ignored;
+    std::filesystem::remove_all(directory, ignored);
+    const std::filesystem::path file = directory / "collector.log";
+    Logger::shutdown();
+    Logger::initialize(log_level::info, file);
+
+    const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
+    {
+        WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
+        REQUIRE(source.open());
+        REQUIRE(source.read().status == video_read_status::ok);
+        state->repeatLast = true;
+        for (int index = 0; index < 5; ++index) {
+            REQUIRE(source.read().status == video_read_status::ok);
+        }
+        source.close();
+    }
+    Logger::shutdown();
+
+    // five repeats within a moment: one warning, and the line of the close carries the total
+    const std::vector<std::string> warnings = readLinesWith(file, "repeated picture source=webcam_video");
+    REQUIRE(warnings.size() == 1);
+    REQUIRE(warnings[0].find("[W]") == 0);
+    REQUIRE(warnings[0].find("device=0 repeated_total=1") != std::string::npos);
+    const std::vector<std::string> closed = readLinesWith(file, "closed source=webcam_video");
+    REQUIRE(closed.size() == 1);
+    REQUIRE(closed[0].find("device=0 repeated_total=5") != std::string::npos);
+
+    std::filesystem::remove_all(directory, ignored);
+    Logger::initialize(log_level::info);
+}
+
+TEST_CASE("WebcamVideoSource logs no warning when no picture repeats") {
+    const std::filesystem::path directory = std::filesystem::temp_directory_path() / "collector_webcam_no_repeat_log";
+    std::error_code ignored;
+    std::filesystem::remove_all(directory, ignored);
+    const std::filesystem::path file = directory / "collector.log";
+    Logger::shutdown();
+    Logger::initialize(log_level::info, file);
+
+    const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
+    {
+        WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
+        REQUIRE(source.open());
+        for (int index = 0; index < 5; ++index) {
+            REQUIRE(source.read().status == video_read_status::ok);
+        }
+        source.close();
+    }
+    Logger::shutdown();
+
+    REQUIRE(readLinesWith(file, "repeated picture").empty());
+    const std::vector<std::string> closed = readLinesWith(file, "closed source=webcam_video");
+    REQUIRE(closed.size() == 1);
+    REQUIRE(closed[0].find("repeated_total=0") != std::string::npos);
+
+    std::filesystem::remove_all(directory, ignored);
+    Logger::initialize(log_level::info);
 }
 
 TEST_CASE("WebcamVideoSource converts BGR to I420 through OpenCV") {
