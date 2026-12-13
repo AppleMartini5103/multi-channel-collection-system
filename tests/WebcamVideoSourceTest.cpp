@@ -199,6 +199,25 @@ TEST_CASE("WebcamVideoSource counts a picture that is byte for byte the previous
     REQUIRE(source.get_repeatedTotal() == 2);
 }
 
+TEST_CASE("WebcamVideoSource does not compare the first picture after an open with one from before") {
+    const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
+    WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
+    REQUIRE(source.open());
+    REQUIRE(source.read().status == video_read_status::ok);
+    state->repeatLast = true;
+    REQUIRE(source.read().status == video_read_status::ok);
+    REQUIRE(source.get_repeatedTotal() == 1);
+
+    // a new open starts a new count, and its first picture has nothing before it
+    source.close();
+    REQUIRE(source.open());
+    REQUIRE(source.get_repeatedTotal() == 0);
+    REQUIRE(source.read().status == video_read_status::ok);
+    REQUIRE(source.get_repeatedTotal() == 0);
+    REQUIRE(source.read().status == video_read_status::ok);
+    REQUIRE(source.get_repeatedTotal() == 1);
+}
+
 TEST_CASE("WebcamVideoSource converts BGR to I420 through OpenCV") {
     constexpr int WIDTH = 4;
     constexpr int HEIGHT = 2;
