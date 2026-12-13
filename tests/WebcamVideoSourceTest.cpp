@@ -218,6 +218,17 @@ TEST_CASE("WebcamVideoSource does not compare the first picture after an open wi
     REQUIRE(source.get_repeatedTotal() == 1);
 }
 
+TEST_CASE("WebcamVideoSource does not count a picture that failed the size check") {
+    const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
+    WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
+    REQUIRE(source.open());
+    REQUIRE(source.read().status == video_read_status::ok);
+    state->repeatLast = true;
+    state->deliveredWidth = TEST_WIDTH / 2;
+    REQUIRE(source.read().status == video_read_status::failed);
+    REQUIRE(source.get_repeatedTotal() == 0);
+}
+
 TEST_CASE("WebcamVideoSource converts BGR to I420 through OpenCV") {
     constexpr int WIDTH = 4;
     constexpr int HEIGHT = 2;
