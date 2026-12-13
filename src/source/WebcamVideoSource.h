@@ -106,4 +106,6 @@ private:
     camera_request _request;
     std::unique_ptr<ICameraDevice> _device;
     std::optional<video_source_info> _info;
+    std::shared_ptr<const std::vector<uint8_t>> _lastPixels;
+    uint64_t _repeatedTotal;
 };

@@ -29,7 +29,8 @@ size_t i420ByteCount(int width, int height) {
 
 WebcamVideoSource::WebcamVideoSource(const camera_request& request, std::unique_ptr<ICameraDevice> device)
     : _request(request)
-    , _device(std::move(device)) {
+    , _device(std::move(device))
+    , _repeatedTotal(0) {
 }
 
 WebcamVideoSource::~WebcamVideoSource() {
@@ -93,6 +94,11 @@ video_read_result WebcamVideoSource::read() {
                   _request.deviceIndex, picture.width, picture.height);
         return result;
     }
+    // the comparison ends at the first byte that differs, which a new picture has early on
+    if (_lastPixels != nullptr && *_lastPixels == *picture.pixels) {
+        _repeatedTotal += 1;
+    }
+    _lastPixels = picture.pixels;
     result.status = video_read_status::ok;
     result.picture = std::move(picture);
     return result;
@@ -106,6 +112,5 @@ void WebcamVideoSource::close() {
 }
 
 uint64_t WebcamVideoSource::get_repeatedTotal() const {
-    // not counted yet: the test of the count comes first
-    return 0;
+    return _repeatedTotal;
 }
