@@ -3,6 +3,8 @@
 #include <cstring>
 
 #include <limits>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include <ccap.h>
@@ -17,18 +19,30 @@ constexpr size_t BGR_BYTES_PER_PIXEL = 3;
 // delivers 30 pictures a second and stays silent for a second has stopped
 constexpr uint32_t FIRST_PICTURE_TIMEOUT_MS = 5000;
 constexpr uint32_t NEXT_PICTURE_TIMEOUT_MS = 1000;
+// largest camera number that has a device file here: the bound of the webcam source
+constexpr int MAX_LINUX_CAMERA_INDEX = 63;
 
 class CcapCameraDevice final : public ICameraDevice {
 public:
     bool open(const camera_request& request) override {
         // ccap writes its own lines to stderr; a failure is reported by the return values here
         ccap::setLogLevel(ccap::LogLevel::None);
+#ifdef __linux__
+        // camera N is /dev/videoN, as it is for OpenCV. ccap would turn the number into the name of
+        // the camera and open the first device file with that name, which may be the one that
+        // delivers no pictures (user decision 2026-12-22)
+        const std::optional<std::string> path = linuxCameraPath(request.deviceIndex);
+        if (!path.has_value()) {
+            return false;
+        }
+#else
         // ccap opens the last camera for an index past the end and the default one for a negative
         // index: the index is checked here (P3)
         const std::vector<std::string> names = _provider.findDeviceNames();
         if (request.deviceIndex < 0 || static_cast<size_t>(request.deviceIndex) >= names.size()) {
             return false;
         }
+#endif
         // a device is free to ignore what is asked of it: what it delivers afterwards is what counts
         if (request.width > 0 && request.height > 0) {
             _provider.set(ccap::PropertyName::Width, static_cast<double>(request.width));
@@ -39,7 +53,12 @@ public:
         }
         _provider.set(ccap::PropertyName::PixelFormatOutput, ccap::PixelFormat::BGR24);
         _provider.set(ccap::PropertyName::FrameOrientation, ccap::FrameOrientation::TopToBottom);
-        if (!_provider.open(request.deviceIndex, true) || !_provider.isStarted()) {
+#ifdef __linux__
+        const bool opened = _provider.open(std::string_view(*path), true);
+#else
+        const bool opened = _provider.open(request.deviceIndex, true);
+#endif
+        if (!opened || !_provider.isStarted()) {
             _provider.close();
             return false;
         }
@@ -131,6 +150,9 @@ std::optional<std::vector<uint8_t>> packBgrRows(const uint8_t* data, size_t byte
     return packed;
 }
 
-std::optional<std::string> linuxCameraPath(int /*index*/) {
-    return std::nullopt;
+std::optional<std::string> linuxCameraPath(int index) {
+    if (index < 0 || index > MAX_LINUX_CAMERA_INDEX) {
+        return std::nullopt;
+    }
+    return "/dev/video" + std::to_string(index);
 }
