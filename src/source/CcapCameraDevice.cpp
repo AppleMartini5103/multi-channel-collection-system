@@ -130,3 +130,7 @@ std::optional<std::vector<uint8_t>> packBgrRows(const uint8_t* data, size_t byte
     }
     return packed;
 }
+
+std::optional<std::string> linuxCameraPath(int /*index*/) {
+    return std::nullopt;
+}
