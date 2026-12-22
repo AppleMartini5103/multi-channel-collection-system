@@ -728,7 +728,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | `capture.release_wait_ms` | 8 | 0~16. 눈금 시각에 준비되지 않은 채널을 기다리는 한도. 0 은 기다리지 않음 |
 | `capture.read_ahead_frames` | 4 | 0~8. 파일 채널이 눈금보다 앞서 해독해 두는 프레임 수. 0 은 미리 읽지 않음. 기본값은 사용자 결정 2026-12-01. 상한 8 은 사용자 결정 2026-12-06 이다. 처음에는 16 이었다. 메모리는 쟀다: 1080p 네 채널에서 한 장 늘릴 때마다 11.9 MB, 8 장이면 94 MB, 16 장이면 190 MB 가 는다 (`docs/experiments` 10 절). 파일 읽기에서 본 가장 긴 지연은 0.05 초로 두 장이 안 된다. 8 장 (0.27 초분) 을 넘겨야 할 측정이 없어서 내렸다 |
 | `capture.jitter_buffer_frames` | 3 | 0~8. 웹캠과 스트림 채널이 내주기 전에 쥐고 있는 프레임 수. 0 은 쥐지 않음. 기본값과 키는 사용자 결정 2026-12-06. 상한 8 은 미리 읽기의 상한과 맞춘 값이다. 한 장마다 그 채널의 영상이 한 눈금 늦게 저장된다 (4.13 절, `docs/experiments` 13 절) |
-| `capture.channels[]` | 없음. 필수 | 3~4 개 (과제 개요). `type` 은 `file`, `webcam`, `network`. `path` 필수. 웹캠의 `path` 는 장치 번호 0~63. 네트워크의 `path` 는 `rtsp://` 또는 `http://` 주소, 1024 자 이하. `loop` 는 파일 전용. `backend` 는 웹캠 전용이고 `opencv` (기본값) 또는 `ccap`: 카메라를 읽는 라이브러리를 고른다. 다른 값과 웹캠이 아닌 채널의 `backend` 는 거절. 사용자 결정 2026-12-06. 측정은 `docs/experiments` 18 절 |
+| `capture.channels[]` | 없음. 필수 | 3~4 개 (과제 개요). `type` 은 `file`, `webcam`, `network`. `path` 필수. 웹캠의 `path` 는 장치 번호 0~63. Linux 에서 번호 N 은 두 라이브러리 모두 장치 파일 `/dev/videoN` 을 가리킨다 (사용자 결정 2026-12-22). 네트워크의 `path` 는 `rtsp://` 또는 `http://` 주소, 1024 자 이하. `loop` 는 파일 전용. `backend` 는 웹캠 전용이고 `opencv` (기본값) 또는 `ccap`: 카메라를 읽는 라이브러리를 고른다. 다른 값과 웹캠이 아닌 채널의 `backend` 는 거절. 사용자 결정 2026-12-06. 측정은 `docs/experiments` 18 절 |
 | `encoder.backend` | `x264` | `x264` (libx264 를 직접 부름) 또는 `ffmpeg` (같은 libx264 를 libavcodec 을 거쳐 부름). 다른 값은 거절. 두 구현의 계약 (Annex B, IDR 마다 SPS 와 PPS, 눈금을 pts 로, 요청한 그림을 IDR 로) 은 같다. 사용자 결정 2026-12-06. 측정은 `docs/experiments` 19 절 |
 | `encoder.preset` | `veryfast` | x264 의 preset 이름 |
 | `encoder.zerolatency` | false | |
@@ -865,7 +865,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `CapturePipeline` 의 정지 | 인코더가 밀린 상태에서 정지: 한도가 없으면 밀린 것을 전부 저장, 한도가 지나면 남은 것을 버리고 수를 기록하며 한도 근처에서 끝남 |
 | `SensorFileWriter` | 머리 행과 행의 형식, 소수 둘째 자리, 간격마다 새 파일, 세션 동안 이어지는 번호, 세션 시작 전의 표본, 쓸 수 없는 폴더 |
 | `SensorCollector` | 주기마다 한 번 읽기, 최신 표본 보관, 모든 표본의 기록, 세션 폴더가 생기기 전의 표본, 소스가 끝난 뒤의 마지막 표본, 잘못된 설정과 열 수 없는 소스 |
-| `WebcamVideoSource` | 가짜 장치로: 장치가 알린 크기로 전달, 없는 장치와 범위 밖의 번호, 쓸 수 없는 크기의 거절, 장치가 멈추거나 크기를 바꿀 때의 실패, 되풀이된 그림의 수 (4.14 절: 같은 그림을 내주고 셈, 다시 열면 0 에서 시작, 크기 검사에 걸린 그림은 세지 않음). OpenCV 로: BGR 에서 I420 변환, 없는 카메라 열기. ccap 으로: 없는 카메라 열기. 줄 채움과 아래에서 위로 오는 그림의 정리 (`packBgrRows`): 채움 제거, 뒤집기, 맞지 않는 크기와 길이의 거절 |
+| `WebcamVideoSource` | 가짜 장치로: 장치가 알린 크기로 전달, 없는 장치와 범위 밖의 번호, 쓸 수 없는 크기의 거절, 장치가 멈추거나 크기를 바꿀 때의 실패, 되풀이된 그림의 수 (4.14 절: 같은 그림을 내주고 셈, 다시 열면 0 에서 시작, 크기 검사에 걸린 그림은 세지 않음). OpenCV 로: BGR 에서 I420 변환, 없는 카메라 열기. ccap 으로: 없는 카메라 열기. 장치 번호를 Linux 의 장치 파일 경로로 바꾸기 (`linuxCameraPath`): 0 과 63, 범위 밖의 번호의 거절. 줄 채움과 아래에서 위로 오는 그림의 정리 (`packBgrRows`): 채움 제거, 뒤집기, 맞지 않는 크기와 길이의 거절 |
 | `NetworkStreamVideoSource` (통합) | 루프백의 HTTP 서버가 내주는 HLS 와 MP4 로: 주소 검사, 없는 스트림의 첫 열기 실패와 그 시간, 스트림이 끝난 뒤의 재접속, 서버가 내려간 동안의 `retry` 와 재시도 간격, 서버가 돌아온 뒤의 복구 |
 
 실행 파일 전체의 통합 시험은 `tools/run_integration_test.sh` 다. 샘플 영상 4 채널과 샘플 센서 CSV 로 수집기를 15 초 돌린 뒤 종료 코드, 모든 묶음의 통과, 최악 차이, 간격별 영상 파일과 인덱스, 센서 파일의 머리 행과 이어지는 번호, 큐의 버림을 검사하고, ffprobe 가 있으면 저장된 영상을 디코딩해 인덱스의 수와 맞춰 본다. 검사 17 개가 통과한다 (`docs/experiments/integration_test.txt`).
@@ -925,7 +925,7 @@ collection-system/
 | --- | --- |
 | 영상 입력 `IVideoSource` 와 파일 구현 `FileVideoSource` (FFmpeg 8.0.1) | 구현됨 |
 | 영상 입력의 웹캠 구현 (`WebcamVideoSource`, OpenCV VideoCapture) | 구현됨. USB 카메라 한 대를 네 채널 중 하나로 두고 확인함 (2026-12-01). 카메라가 25 fps 만 내서 `capture.fps` 를 25 로 맞춰야 탈락이 없다. 여러 대는 시험하지 않음 (B.3) |
-| ccap 으로 읽는 웹캠 (`CcapCameraDevice`, `capture.channels[].backend`) | 구현됨. Windows 에서 시험과 60 초 실행. 가진 카메라에서 ccap 은 초당 15 장만 주어 30 fps 에서 묶음의 절반이 탈락한다 (`docs/experiments` 18 절). 이유는 확인하지 못함. Linux 빌드와 실행은 하지 않음 |
+| ccap 으로 읽는 웹캠 (`CcapCameraDevice`, `capture.channels[].backend`) | 구현됨. Windows 에서 시험과 60 초 실행. 가진 카메라에서 ccap 은 초당 15 장만 주어 30 fps 에서 묶음의 절반이 탈락한다 (`docs/experiments` 18 절). 이유는 확인하지 못함. Linux 에서는 번호 N 을 경로 `/dev/videoN` 으로 연다. ccap 은 번호를 받으면 카메라의 이름으로 바꾸어 그 이름을 가진 첫 장치 파일을 여는데, Linux 는 카메라마다 그림을 내지 않는 장치 파일을 하나 더 만들고 이름이 같아서, 그 파일이 먼저 잡히면 열리지 않는다 (카메라 두 대를 꽂은 Ubuntu 24.04 에서 번호 0~3 모두 실패, 2026-12-14) |
 | 영상 입력의 네트워크 구현 (`NetworkStreamVideoSource`, RTSP 와 HTTP 위의 HLS) | 구현됨. HLS 는 자동 시험, RTSP 는 공개 스트림 네 개를 네 채널로 받아 확인함 (`docs/experiments` 7 절). https 는 받지 않음. FFmpeg 를 TLS 없이 빌드했다 |
 | libx264 인코더 `X264Encoder` (`IEncoder`) | 구현됨 |
 | libavcodec 을 거치는 libx264 인코더 (`FfmpegEncoder`, `encoder.backend`) | 구현됨. Windows 에서 시험과 60 초 실행 (`docs/experiments` 19 절). Linux 에서 FFmpeg 을 다시 빌드하고 실행하는 것은 하지 않음 |
