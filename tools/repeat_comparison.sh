@@ -11,6 +11,11 @@
 #   collector_camera   the collector for <seconds>, a webcam as channel 0, backend opencv and ccap in turn
 #
 # rounds defaults to 100, seconds to 30. the rows go to docs/experiments/repeat_<stage>_<system>.csv.
+#
+# the camera stages read camera 0. on a computer with more than one camera:
+#   REPEAT_CAMERA_OPENCV=2 REPEAT_CAMERA_CCAP=1 REPEAT_CAMERA_NAME=c920 tools/repeat_comparison.sh camera
+# the two libraries number the cameras in their own ways, so each has its own variable. with
+# REPEAT_CAMERA_NAME the rows go to repeat_<stage>_<system>_<name>.csv
 # run it from the root of the repository, with nothing else working on the machine. the collector
 # stages use config/collector.example.json and change only what the stage compares
 
@@ -35,7 +40,10 @@ esac
 TESTS="build/collector_tests${SUFFIX}"
 COLLECTOR="build/collector${SUFFIX}"
 WORK="output/repeat"
-CSV="docs/experiments/repeat_${STAGE}_${SYSTEM}.csv"
+export REPEAT_CAMERA_OPENCV="${REPEAT_CAMERA_OPENCV:-0}"
+export REPEAT_CAMERA_CCAP="${REPEAT_CAMERA_CCAP:-0}"
+CAMERA_NAME="${REPEAT_CAMERA_NAME:-}"
+CSV="docs/experiments/repeat_${STAGE}_${SYSTEM}${CAMERA_NAME:+_$CAMERA_NAME}.csv"
 
 mkdir -p "$WORK"
 
@@ -102,7 +110,9 @@ make_config() {
     sed -E "s#\"output_dir\": \"[^\"]*\"#\"output_dir\": \"$WORK/out\"#; s#\"backend\": \"x264\"#\"backend\": \"$1\"#" \
         config/collector.example.json > "$target"
     if [ -n "$2" ]; then
-        sed -i -E "0,/\\{ \"type\": \"file\"[^}]*\\}/s##{ \"type\": \"webcam\", \"path\": \"0\", \"backend\": \"$2\" }#" "$target"
+        local camera="$REPEAT_CAMERA_OPENCV"
+        [ "$2" = ccap ] && camera="$REPEAT_CAMERA_CCAP"
+        sed -i -E "0,/\\{ \"type\": \"file\"[^}]*\\}/s##{ \"type\": \"webcam\", \"path\": \"$camera\", \"backend\": \"$2\" }#" "$target"
     fi
     echo "$target"
 }

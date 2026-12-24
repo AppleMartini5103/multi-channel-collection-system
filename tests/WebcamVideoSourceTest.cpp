@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 
 #include <algorithm>
 #include <chrono>
@@ -14,6 +15,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "config/AppConfig.h"
 #include "source/WebcamVideoSource.h"
 #include "util/log/Logger.h"
 
@@ -501,15 +503,41 @@ TEST_CASE("the cost of comparing a picture with the one before", "[.][experiment
     }
 }
 
+namespace {
+
+// the camera an experiment reads with one library: the number in the named environment variable,
+// camera 0 without it. the two libraries number the cameras of a computer in their own ways, so
+// each has its own variable. -1 for a value that is not a camera number: the open then fails
+int experimentCameraIndex(const char* variable) {
+#ifdef _WIN32
+    char* value = nullptr;
+    size_t length = 0;
+    if (_dupenv_s(&value, &length, variable) != 0 || value == nullptr) {
+        return 0;
+    }
+    const std::string text(value);
+    std::free(value);  // NOLINT(cppcoreguidelines-no-malloc) _dupenv_s hands out memory to free
+#else
+    const char* value = std::getenv(variable);  // NOLINT(concurrency-mt-unsafe) read once, before any thread
+    if (value == nullptr) {
+        return 0;
+    }
+    const std::string text(value);
+#endif
+    return parseWebcamIndex(text).value_or(-1);
+}
+
+}  // namespace
+
 TEST_CASE("the two camera libraries, time between pictures", "[.][experiment][ccap]") {
     constexpr int PICTURES = 150;
     camera_request request;
-    request.deviceIndex = 0;
     request.width = 1920;
     request.height = 1080;
     request.fps = 30;
     for (int round = 0; round < 2; ++round) {
         std::unique_ptr<ICameraDevice> device = round == 0 ? makeCcapCameraDevice() : makeOpenCvCameraDevice();
+        request.deviceIndex = experimentCameraIndex(round == 0 ? "REPEAT_CAMERA_CCAP" : "REPEAT_CAMERA_OPENCV");
         const std::chrono::steady_clock::time_point beforeOpen = std::chrono::steady_clock::now();
         REQUIRE(device->open(request));
         const std::chrono::nanoseconds openTook = std::chrono::steady_clock::now() - beforeOpen;

@@ -917,7 +917,7 @@ collection-system/
 | B.2 | 스레드 4 개가 같은 눈금에서 2 ms 안에 깨어나는가 | 대상 장비에서 `Release` 빌드로 측정해 3.7 절 표에 기록 |
 | B.5 | Windows 에서 기다리던 캡처 스레드가 신호 뒤 10 ms 안에 실행되지 못하는 이유. 스케줄러 기록으로 본 한 건은 쉬는 코어가 없는 순간에 같은 우선순위의 다른 캡처 스레드 (스트림 해독) 뒤에서 8.8 ms 를 기다린 것이었다 (`docs/experiments` 15 절). 지터 버퍼가 해독을 캡처 스레드 밖으로 옮긴다 (4.13 절). 남은 것: 다른 건도 같은 경우인지, 다른 코어의 낮은 우선순위 스레드를 밀어내지 않은 이유 | 기록을 여러 건 모으고, 문맥 전환의 내용을 풀어 주는 도구 (Windows Performance Analyzer) 로 읽음 |
 | B.3 | 웹캠 여러 대를 함께 쓸 때의 동작. Windows 에서 한 대, Linux 에서 두 대를 함께 여는 것까지 확인했다 (`docs/experiments` 5, 8 절). RTSP 는 공개 스트림 네 개로 확인했다 (7 절) | 장치를 연결해 수동 확인 |
-| B.4 | Linux 에서 과제 조건 (4 채널, 1920x1080, 30 fps) 의 긴 실행. 빌드, 단위 시험, 통합 시험은 Ubuntu 24.04 에서 통과했다. 확인한 장비 (4 코어 노트북) 는 동기는 지키지만 인코딩이 따라가지 못했다 (`docs/experiments` 8 절) | 코어가 더 많은 장비에서 실행 |
+| B.4 | Linux 에서 과제 조건 (4 채널, 1920x1080, 30 fps) 의 긴 실행. 빌드, 단위 시험, 통합 시험은 Ubuntu 24.04 에서 통과했다. 확인한 장비 (4 코어 8 스레드 노트북) 는 2026-12-01 에는 동기는 지키지만 인코딩이 따라가지 못했고 (`docs/experiments` 8 절), 2026-12-13 ~ 14 의 1 시간 실행 두 번에서는 탈락과 버림 없이 4.7 코어를 썼다 (24.4 절). 여유가 적다 | 코어가 더 많은 장비에서 실행 |
 
 ## Appendix C. 미구현 항목
 
@@ -925,16 +925,16 @@ collection-system/
 | --- | --- |
 | 영상 입력 `IVideoSource` 와 파일 구현 `FileVideoSource` (FFmpeg 8.0.1) | 구현됨 |
 | 영상 입력의 웹캠 구현 (`WebcamVideoSource`, OpenCV VideoCapture) | 구현됨. USB 카메라 한 대를 네 채널 중 하나로 두고 확인함 (2026-12-01). 카메라가 25 fps 만 내서 `capture.fps` 를 25 로 맞춰야 탈락이 없다. 여러 대는 시험하지 않음 (B.3) |
-| ccap 으로 읽는 웹캠 (`CcapCameraDevice`, `capture.channels[].backend`) | 구현됨. Windows 에서 시험과 60 초 실행. 가진 카메라에서 ccap 은 초당 15 장만 주어 30 fps 에서 묶음의 절반이 탈락한다 (`docs/experiments` 18 절). 이유는 확인하지 못함. Linux 에서는 번호 N 을 경로 `/dev/videoN` 으로 연다. ccap 은 번호를 받으면 카메라의 이름으로 바꾸어 그 이름을 가진 첫 장치 파일을 여는데, Linux 는 카메라마다 그림을 내지 않는 장치 파일을 하나 더 만들고 이름이 같아서, 그 파일이 먼저 잡히면 열리지 않는다 (카메라 두 대를 꽂은 Ubuntu 24.04 에서 번호 0~3 모두 실패, 2026-12-14). 고친 뒤 같은 장비에서 수집기를 8 초씩 돌려 확인했다: 번호 0 과 2 는 열리고, 그림을 내지 않는 장치 파일인 1 과 없는 5 는 `device_not_available` 로 끝난다 (2026-12-22). 100 회 측정은 하지 않음 |
+| ccap 으로 읽는 웹캠 (`CcapCameraDevice`, `capture.channels[].backend`) | 구현됨. Windows 에서 시험과 60 초 실행. 가진 카메라에서 ccap 은 초당 15 장만 주어 30 fps 에서 묶음의 절반이 탈락한다 (`docs/experiments` 18 절). 이유는 확인하지 못함. Linux 에서는 번호 N 을 경로 `/dev/videoN` 으로 연다. ccap 은 번호를 받으면 카메라의 이름으로 바꾸어 그 이름을 가진 첫 장치 파일을 여는데, Linux 는 카메라마다 그림을 내지 않는 장치 파일을 하나 더 만들고 이름이 같아서, 그 파일이 먼저 잡히면 열리지 않는다 (카메라 두 대를 꽂은 Ubuntu 24.04 에서 번호 0~3 모두 실패, 2026-12-14). 고친 뒤 같은 장비에서 수집기를 8 초씩 돌려 확인했다: 번호 0 과 2 는 열리고, 그림을 내지 않는 장치 파일인 1 과 없는 5 는 `device_not_available` 로 끝난다 (2026-12-22). 두 카메라로 100 회씩 쟀다 (`docs/experiments` 24.5, 24.6 절). 카메라가 한 대뿐인 Linux 장비에서는 확인하지 않음 |
 | 영상 입력의 네트워크 구현 (`NetworkStreamVideoSource`, RTSP 와 HTTP 위의 HLS) | 구현됨. HLS 는 자동 시험, RTSP 는 공개 스트림 네 개를 네 채널로 받아 확인함 (`docs/experiments` 7 절). https 는 받지 않음. FFmpeg 를 TLS 없이 빌드했다 |
 | libx264 인코더 `X264Encoder` (`IEncoder`) | 구현됨 |
-| libavcodec 을 거치는 libx264 인코더 (`FfmpegEncoder`, `encoder.backend`) | 구현됨. Windows 에서 시험과 60 초 실행 (`docs/experiments` 19 절). Linux 에서 FFmpeg 을 다시 빌드하고 실행하는 것은 하지 않음 |
+| libavcodec 을 거치는 libx264 인코더 (`FfmpegEncoder`, `encoder.backend`) | 구현됨. Windows 에서 시험과 60 초 실행 (`docs/experiments` 19 절). Linux 에서 인코더만 100 회, 수집기 30 초 100 회 (24.2, 24.3 절) |
 | 캡처, 인코딩, 저장 단계 스레드와 `std::future` 종료 전파 (`CapturePipeline`) | 구현됨 |
 | 간격별 영상 파일 분할 (`SegmentWriter`), 인덱스 파일 (`IndexFile`) | 구현됨 |
 | 센서 읽기와 간격별 파일 저장 (`SensorCollector`, `SensorFileWriter`) | 구현됨 |
 | 실행 파일 `collector` 와 설정 파일 (`AppConfig`) | 구현됨. 입력은 설정의 `type` 으로 파일, 웹캠, 네트워크 중에서 고른다 |
 | HTTP 상태 전송 (`StatusBuilder`, `StatusReporter`, `HttpStatusSender`) | 구현됨. `sensor_status` 는 센서 값이 없으면 null |
-| libcurl 로 보내는 HTTP 상태 전송 (`CurlStatusSender`, `status.http_client`) | 구현됨. Windows 에서 시험과 45 초 실행. Linux 빌드와 1 시간 실행은 하지 않음 |
+| libcurl 로 보내는 HTTP 상태 전송 (`CurlStatusSender`, `status.http_client`) | 구현됨. Windows 에서 시험과 45 초 실행, 1 시간 실행 (22 절). Linux 에서 100 회 반복과 1 시간 실행 (24.1, 24.4 절) |
 | MQTT 상태 발행과 제어 (`MqttClient`, `MqttStatusSender`, `MqttControlPublisher`, `CollectorController`) | 구현됨 |
 | 상태 서버 (`status_server`), OpenAPI 스펙 (`docs/openapi.yaml`), Dockerfile (base, server) | 구현됨. `--mqtt-broker` 가 없으면 `POST /control` 은 503 |
 | 상태 이력 (`--db`, `GET /status/history`) | 구현됨. Windows 와 컨테이너에서 확인. 이력을 지우거나 기간으로 고르는 조회는 없음 |

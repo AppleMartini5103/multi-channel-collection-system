@@ -566,7 +566,8 @@ The soak, 3,600 s:
 The samples are in [soak_windows_samples.csv](docs/experiments/soak_windows_samples.csv), the log
 in [run_soak_windows_3600s.txt](docs/experiments/run_soak_windows_3600s.txt). The input is heavier
 than the test pattern of section 6 (a real scene, 8.6 Mbit/s per channel against 4.6), which is why
-the CPU is higher here. A soak on Linux was not run.
+the CPU is higher here. On Linux the assignment's condition ran for an hour with each HTTP client
+(section 24 of the experiment record): no rejected set, nothing dropped, 4.7 cores on a 4-core laptop.
 
 The soak with live inputs, 3,600 s:
 
@@ -639,7 +640,7 @@ was being recorded on the machine; both late wake-ups fell into those minutes.
 |---|---|
 | Several webcams at once | on Windows one USB camera at a time was at hand. As channel 0 next to three files it opened at 1920x1080 and delivered 25 fps although 30 was asked. At `capture.fps` 25: 60 s, 1,448 sets, 1 rejected, worst offset 0.265 ms. At 30 the camera has no frame for one tick in six and those sets are rejected (145 of 833 in 30 s). Logs: `docs/experiments/run_webcam_*.txt` |
 | Webcams on Linux | a laptop camera and the USB camera were opened together as two of four channels and both were stored (1280x720 and 1920x1080, Motion-JPEG). The laptop camera reported 30 fps and delivered about 10; the cause was not looked into. No measurement beyond one 60 s run |
-| The assignment's condition on Linux | the machine at hand is a laptop with 4 cores (i7-1165G7). Without real-time priority, 120 s lost 668 of 3,597 sets and the worst offset was 12.7 ms; the record of the missed ticks showed threads that were waiting and not woken. With the priority: no missed tick, no rejected set, worst offset 0.004 ms, but the encoder could not keep up and the frame queue dropped 1,160 frames, so 3,305 sets were stored. The synchronization holds there; four 1080p channels at 30 fps are more than that CPU encodes. Lighter conditions and a soak were not measured |
+| The assignment's condition on Linux | the machine at hand is a laptop with 4 cores (i7-1165G7). Without real-time priority, 120 s lost 668 of 3,597 sets and the worst offset was 12.7 ms; the record of the missed ticks showed threads that were waiting and not woken. With the priority: no missed tick, no rejected set, worst offset 0.004 ms, but the encoder could not keep up and the frame queue dropped 1,160 frames, so 3,305 sets were stored. The synchronization holds there; four 1080p channels at 30 fps are more than that CPU encodes. That was 2026-12-01. On 2026-12-13 the same machine ran the condition for an hour with each HTTP client: 107,994 sets, none rejected, nothing dropped, worst offset 0.033 ms, 4.7 cores (`docs/experiments` section 24). Which change in between removed the drops was not separated |
 | TLS beyond the test setup | server certificates from a self-signed test CA are verified; there are no client certificates and no accounts |
 | Runs longer than one hour | the longest sync measurement is 3,600 s |
 | Sensor units | the assignment does not state them; °C, %RH and m/s² are assumed |
