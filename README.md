@@ -469,7 +469,7 @@ outside its range is refused with the reason, and the collector does not start.
 | `encoder` | `backend` (`x264`: libx264 called directly, or `ffmpeg`: the same libx264 through libavcodec), `preset`, `zerolatency`, `threads` |
 | `storage` | `output_dir`, `segment_seconds` (180), `cut_mode` |
 | `queue` | `frame_sets`, `packets` |
-| `status` | `server_url`, `http_client` (`httplib` or `curl`), `period_s` (20 to 30), timeouts, `retry_delay_s` |
+| `status` | `server_url`, `http_client` (`curl`, the default, or `httplib`), `period_s` (20 to 30), timeouts, `retry_delay_s` |
 | `mqtt` | `broker_url`, `client_id`, `status_topic`, `control_topic` |
 | `tls` | `ca_file`: the CA the server and the broker are verified against. Required with `https://` or `ssl://` |
 | `sensor` | `type`, `path`, `loop`, `period_ms`, `seed`, value ranges |
