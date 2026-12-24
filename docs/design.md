@@ -740,7 +740,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | `queue.packets` | 64 | 1~65536 |
 | `shutdown.drain_limit_ms` | 30000 | 0~600000. 0 은 제한 없음 |
 | `status.server_url` | 비어 있음. 상태를 보내지 않음 | `http://host[:port]` 또는 `https://host[:port]`. 경로와 다른 스킴은 거절 |
-| `status.http_client` | `httplib` | `httplib` (cpp-httplib) 또는 `curl` (libcurl). 다른 값은 거절. 상태를 HTTP 로 보내는 구현을 고른다. 두 구현의 계약 (전송마다 새 연결, 200 만 성공, 연결 한도 + 응답 한도 안에 끝남, `https` 는 `tls.ca_file` 과 호스트 이름으로 검증) 은 같다. 사용자 결정 2026-12-06 |
+| `status.http_client` | `curl` | `httplib` (cpp-httplib) 또는 `curl` (libcurl). 다른 값은 거절. 상태를 HTTP 로 보내는 구현을 고른다. 두 구현의 계약 (전송마다 새 연결, 200 만 성공, 연결 한도 + 응답 한도 안에 끝남, `https` 는 `tls.ca_file` 과 호스트 이름으로 검증) 은 같다. 사용자 결정 2026-12-06. 기본값은 2026-12-24 에 `httplib` 에서 `curl` 로 바꿨다 (사용자 결정): 전송 한 번이 Windows 에서 10.86 ms 대 0.348 ms, Linux 에서 0.101 ms 대 0.113 ms 이고 수집 결과는 같다 (`docs/experiments` 21.3, 22, 24.1, 24.4 절) |
 | `status.period_s` | 20 | 20~30 (과제 3.4) |
 | `status.connect_timeout_ms` | 3000 | 1~60000 |
 | `status.read_timeout_ms` | 3000 | 1~60000 |
