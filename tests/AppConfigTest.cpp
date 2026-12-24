@@ -329,10 +329,10 @@ TEST_CASE("the jitter buffer of a live channel is a setting between 0 and 8", "[
 }
 
 TEST_CASE("AppConfig chooses the HTTP client of the status by name", "[config]") {
-    // without the key: the client the collector has always used
+    // without the key: the default (user decision 2026-12-24)
     const config_load_result plain = parseAppConfig(withSection(R"("status": { "period_s": 20 })"));
     REQUIRE(plain.config.has_value());
-    REQUIRE(plain.config->statusHttpClient == http_client_kind::httplib);
+    REQUIRE(plain.config->statusHttpClient == http_client_kind::curl);
 
     const config_load_result named = parseAppConfig(withSection(R"("status": { "http_client": "httplib" })"));
     REQUIRE(named.config.has_value());
