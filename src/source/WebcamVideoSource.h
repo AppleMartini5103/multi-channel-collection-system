@@ -6,6 +6,7 @@
 #include <chrono>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "source/IVideoSource.h"
@@ -55,6 +56,15 @@ std::unique_ptr<ICameraDevice> makeOpenCvCameraDevice();
  * @brief a camera through ccap (user decision 2026-12-06). chosen by capture.channels[].backend
  */
 std::unique_ptr<ICameraDevice> makeCcapCameraDevice();
+
+/**
+ * @brief the device file of camera number index on Linux: /dev/video<index>. the ccap device opens
+ * a camera by this path there, because ccap resolves a number through the name of the camera and
+ * Linux gives the same name to a second device file that delivers no pictures (user decision
+ * 2026-12-22)
+ * @return nothing for a number below 0 or above 63
+ */
+std::optional<std::string> linuxCameraPath(int index);
 
 /**
  * @brief the rows of a BGR picture as a device hands them out, as packed BGR from the top row down

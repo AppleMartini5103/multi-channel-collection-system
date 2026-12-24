@@ -7,6 +7,7 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -395,6 +396,13 @@ TEST_CASE("WebcamVideoSource reports a camera that does not exist through the cc
     WebcamVideoSource source(request, makeCcapCameraDevice());
     REQUIRE_FALSE(source.open());
     REQUIRE(source.read().status == video_read_status::failed);
+}
+
+TEST_CASE("linuxCameraPath names the device file of a camera number", "[ccap]") {
+    REQUIRE(linuxCameraPath(0) == std::optional<std::string>("/dev/video0"));
+    REQUIRE(linuxCameraPath(63) == std::optional<std::string>("/dev/video63"));
+    REQUIRE_FALSE(linuxCameraPath(-1).has_value());
+    REQUIRE_FALSE(linuxCameraPath(64).has_value());
 }
 
 // not a check: prints how fast the camera of this computer delivers through each library, and how
