@@ -72,8 +72,8 @@ struct app_config {
     std::chrono::milliseconds drainLimit{30000};
     // status report (assignment 3.4). keys: user decision 2026-11-29
     std::string statusServerUrl;  // http://host[:port]. empty: the status is not sent
-    // which HTTP library sends the status (user decision 2026-12-06). the default is the one used so far
-    http_client_kind statusHttpClient = http_client_kind::httplib;
+    // which HTTP library sends the status (user decision 2026-12-06). the default is curl (user decision 2026-12-24)
+    http_client_kind statusHttpClient = http_client_kind::curl;
     std::chrono::seconds statusPeriod{20};
     std::chrono::milliseconds statusConnectTimeout{3000};
     std::chrono::milliseconds statusReadTimeout{3000};
