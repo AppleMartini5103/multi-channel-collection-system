@@ -94,6 +94,8 @@ public:
             result.picture.height = JITTER_PICTURE_HEIGHT;
             result.picture.pixels =
                 std::make_shared<const std::vector<uint8_t>>(JITTER_PICTURE_BYTES, static_cast<uint8_t>(_next));
+            // a stamp the test can recognise: picture N arrived N + 1 milliseconds after the start of the clock
+            result.arrival = capture_clock_t::time_point(std::chrono::milliseconds(_next + 1));
             _next += 1;
             _control->deliveredTotal.fetch_add(1);
             return result;
@@ -162,6 +164,8 @@ TEST_CASE("JitterBufferVideoSource hands nothing out before its depth is held", 
         const video_read_result result = source.read();
         REQUIRE(result.status == video_read_status::ok);
         REQUIRE(numberOf(result) == expected);
+        // the time the source received the picture stays with it while the buffer holds it
+        REQUIRE(result.arrival == capture_clock_t::time_point(std::chrono::milliseconds(expected + 1)));
     }
     REQUIRE(source.get_refill_total() == 0);
 }

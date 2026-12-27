@@ -92,6 +92,9 @@ public:
         result.picture.width = TEST_WIDTH;
         result.picture.height = TEST_HEIGHT;
         result.picture.pixels = std::move(pixels);
+        if (arrivalAge.has_value()) {
+            result.arrival = capture_clock_t::now() - *arrivalAge;
+        }
         return result;
     }
 
@@ -100,6 +103,8 @@ public:
     }
 
     std::atomic<uint64_t> readTotal{0};
+    // set before the pipeline starts: the pictures say they arrived this long before the read returned
+    std::optional<std::chrono::nanoseconds> arrivalAge;
 
 private:
     uint64_t _pictureCount;
@@ -281,6 +286,42 @@ TEST_CASE("CapturePipeline stores every verified set as a decodable segment file
     REQUIRE(status.closedFiles.size() == std::min(rows.size(), MAX_REPORTED_FILES));
     const std::string sessionFolder = status.sessionDirectory.filename().string();
     REQUIRE(status.closedFiles.back() == sessionFolder + "/" + rows.back().fileName);
+}
+
+TEST_CASE("CapturePipeline reports how old the picture of each channel was at its tick") {
+    constexpr std::chrono::milliseconds STAMPED_AGE(40);
+    // a picture waits for its tick at most one period, plus what the machine adds. far below this
+    constexpr std::chrono::seconds AGE_CEILING(5);
+    TempDirectory directory("collector_pipeline_picture_age");
+    std::vector<std::unique_ptr<IVideoSource>> sources;
+    for (size_t channel = 0; channel < TEST_CHANNEL_COUNT; ++channel) {
+        std::unique_ptr<FakeVideoSource> source = std::make_unique<FakeVideoSource>(30, fake_failure::none);
+        if (channel == 0) {
+            source->arrivalAge = STAMPED_AGE;
+        } else if (channel == 1) {
+            // a stamp from the future: the age is taken as zero
+            source->arrivalAge = -std::chrono::hours(1);
+        }
+        sources.push_back(std::move(source));
+    }
+    CapturePipeline pipeline(makeConfig(directory.get_path()), std::move(sources), makeEncoder);
+    REQUIRE(pipeline.start());
+    REQUIRE(pipeline.wait().ok);
+
+    const pipeline_status status = pipeline.get_status();
+    REQUIRE(status.channels.size() == TEST_CHANNEL_COUNT);
+    // the age is the stamp of the frame minus the arrival: at least what the source said
+    REQUIRE(status.channels[0].stampedPictureTotal == status.channels[0].capturedTotal);
+    REQUIRE(status.channels[0].lastPictureAge >= STAMPED_AGE);
+    REQUIRE(status.channels[0].worstPictureAge >= status.channels[0].lastPictureAge);
+    REQUIRE(status.channels[0].worstPictureAge < AGE_CEILING);
+    REQUIRE(status.channels[1].stampedPictureTotal == status.channels[1].capturedTotal);
+    REQUIRE(status.channels[1].lastPictureAge == std::chrono::nanoseconds(0));
+    REQUIRE(status.channels[1].worstPictureAge == std::chrono::nanoseconds(0));
+    // a source that does not stamp: nothing is counted and no age is made up
+    REQUIRE(status.channels[2].capturedTotal > 0);
+    REQUIRE(status.channels[2].stampedPictureTotal == 0);
+    REQUIRE(status.channels[2].worstPictureAge == std::chrono::nanoseconds(0));
 }
 
 TEST_CASE("CapturePipeline reports the failure of a source that cannot be opened") {

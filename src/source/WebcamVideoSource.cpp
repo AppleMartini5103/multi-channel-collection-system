@@ -91,6 +91,8 @@ video_read_result WebcamVideoSource::read() {
         LOG_ERROR(capture, hw, "read failed reason=no_picture device={}", _request.deviceIndex);
         return result;
     }
+    // design 4.1: the earliest moment this program has the picture
+    result.arrival = capture_clock_t::now();
     // the encoder was opened for the announced size: a picture of another size must not reach it
     const bool sizeMatches = picture.width == _info->width && picture.height == _info->height;
     if (!sizeMatches || picture.pixels == nullptr ||

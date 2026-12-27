@@ -236,6 +236,8 @@ video_read_result FfmpegReader::read() {
         }
         av_packet_unref(self.packet);
     }
+    // design 4.1: the earliest moment this program has the picture
+    output.arrival = capture_clock_t::now();
 
     const int width = self.frame->width;
     const int height = self.frame->height;

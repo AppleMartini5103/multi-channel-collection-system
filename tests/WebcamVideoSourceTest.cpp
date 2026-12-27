@@ -109,8 +109,13 @@ TEST_CASE("WebcamVideoSource delivers the pictures of the device in the size the
     REQUIRE(source.get_info()->width == TEST_WIDTH);
     REQUIRE(source.get_info()->height == TEST_HEIGHT);
 
+    const capture_clock_t::time_point before = capture_clock_t::now();
     const video_read_result first = source.read();
+    const capture_clock_t::time_point after = capture_clock_t::now();
     REQUIRE(first.status == video_read_status::ok);
+    // stamped when the device gave the picture
+    REQUIRE(first.arrival >= before);
+    REQUIRE(first.arrival <= after);
     REQUIRE(first.picture.width == TEST_WIDTH);
     REQUIRE(first.picture.height == TEST_HEIGHT);
     REQUIRE(first.picture.pixels->size() == static_cast<size_t>(TEST_WIDTH) * TEST_HEIGHT * 3 / 2);

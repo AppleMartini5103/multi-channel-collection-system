@@ -67,6 +67,8 @@ public:
         result.picture.height = PICTURE_HEIGHT;
         result.picture.pixels =
             std::make_shared<const std::vector<uint8_t>>(PICTURE_BYTES, static_cast<uint8_t>(_next));
+        // a stamp the test can recognise: picture N arrived N + 1 milliseconds after the start of the clock
+        result.arrival = capture_clock_t::time_point(std::chrono::milliseconds(_next + 1));
         _next += 1;
         return result;
     }
@@ -115,6 +117,8 @@ TEST_CASE("a read ahead source delivers the pictures of its inner source in orde
         REQUIRE(result.status == video_read_status::ok);
         REQUIRE(result.picture.pixels != nullptr);
         REQUIRE(result.picture.pixels->front() == static_cast<uint8_t>(index));
+        // the time the inner source received the picture stays with it while it waits here
+        REQUIRE(result.arrival == capture_clock_t::time_point(std::chrono::milliseconds(index + 1)));
     }
     REQUIRE(source.read().status == video_read_status::end_of_stream);
     // the end stays the answer

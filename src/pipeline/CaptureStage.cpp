@@ -144,6 +144,13 @@ void CaptureStage::run() {
                      toMicros(waitStart - clock.get_tick_time(nextAllowedTick)));
         }
         previousStamp = frame.timestamp;
+        // design 4.1: how long the picture waited for its tick. a source that does not stamp leaves the start of the
+        // clock
+        const bool stamped = next.arrival != capture_clock_t::time_point{};
+        const std::chrono::nanoseconds pictureAge =
+            stamped ? std::max(std::chrono::nanoseconds(0),
+                               std::chrono::duration_cast<std::chrono::nanoseconds>(frame.timestamp - next.arrival))
+                    : std::chrono::nanoseconds(0);
         frame.width = next.picture.width;
         frame.height = next.picture.height;
         frame.pixels = std::move(next.picture.pixels);
@@ -167,6 +174,11 @@ void CaptureStage::run() {
             own.skippedTickTotal += skipped;
             own.worstRead = std::max(own.worstRead, readTime);
             own.worstLateness = std::max(own.worstLateness, lateness);
+            if (stamped) {
+                own.stampedPictureTotal += 1;
+                own.lastPictureAge = pictureAge;
+                own.worstPictureAge = std::max(own.worstPictureAge, pictureAge);
+            }
             if (windowOver) {
                 own.fps = static_cast<double>(windowCount) / std::chrono::duration<double>(now - windowStart).count();
             }
