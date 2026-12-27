@@ -220,7 +220,7 @@ pipeline_result CollectorController::stop() {
         const std::lock_guard<std::mutex> lock(_mutex);
         if (_sensors != nullptr) {
             _lastSample = _sensors->get_latest();
-            _lastSensorFiles = _sensors->get_closedFiles();
+            _lastSensorFiles = _sensors->get_closed_files();
             _sensors.reset();
         }
         _lastStatus = _pipeline->get_status();
@@ -231,7 +231,7 @@ pipeline_result CollectorController::stop() {
     return _result;
 }
 
-bool CollectorController::set_channelCount(size_t count) {
+bool CollectorController::set_channel_count(size_t count) {
     if (!isValidChannelCount(count) || count > _config.channels.size()) {
         return false;
     }
@@ -240,7 +240,7 @@ bool CollectorController::set_channelCount(size_t count) {
     return true;
 }
 
-size_t CollectorController::get_channelCount() const {
+size_t CollectorController::get_channel_count() const {
     const std::lock_guard<std::mutex> lock(_mutex);
     return _channelCount;
 }
@@ -275,7 +275,7 @@ status_input CollectorController::makeStatusInput() {
     }
     input.sensor = _sensors != nullptr ? _sensors->get_latest() : _lastSample;
     input.pipeline.closedFiles = mergeFiles(std::move(input.pipeline.closedFiles),
-                                            _sensors != nullptr ? _sensors->get_closedFiles() : _lastSensorFiles);
+                                            _sensors != nullptr ? _sensors->get_closed_files() : _lastSensorFiles);
     input.now = capture_clock_t::now();
     input.wallNow = std::chrono::system_clock::now();
     return input;

@@ -45,8 +45,8 @@ const char* JitterBufferVideoSource::get_name() const {
     return _inner->get_name();
 }
 
-bool JitterBufferVideoSource::is_live() const {
-    return _inner->is_live();
+bool JitterBufferVideoSource::isLive() const {
+    return _inner->isLive();
 }
 
 bool JitterBufferVideoSource::open() {
@@ -140,7 +140,7 @@ void JitterBufferVideoSource::close() {
     _info.reset();
 }
 
-uint64_t JitterBufferVideoSource::get_refillTotal() const {
+uint64_t JitterBufferVideoSource::get_refill_total() const {
     const std::lock_guard<std::mutex> lock(_mutex);
     return _refillTotal;
 }

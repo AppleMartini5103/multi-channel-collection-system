@@ -169,7 +169,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
  POST /control (status_server) -> check -> MQTT video/control (QoS 1)
    -> MqttClient of the collector -> check -> command queue -> main thread
    -> ControlDispatcher: action -> reduceControl -> effects
-   -> CollectorController (IControlTarget): stop / start / set_channelCount
+   -> CollectorController (IControlTarget): stop / start / set_channel_count
 ```
 
 상태 경로:
@@ -258,7 +258,7 @@ classDiagram
     class CollectorController {
         +start() bool
         +stop() pipeline_result
-        +set_channelCount(count) bool
+        +set_channel_count(count) bool
         +makeStatusInput() status_input
     }
     class CapturePipeline {
@@ -284,12 +284,12 @@ classDiagram
         <<interface>>
         +start() bool
         +stop() pipeline_result
-        +set_channelCount(count) bool
+        +set_channel_count(count) bool
     }
     class ControlDispatcher {
         +dispatch(action)
         +get_state() control_state
-        +get_lastResult() pipeline_result
+        +get_last_result() pipeline_result
     }
     ControlDispatcher o-- IControlTarget
     ControlDispatcher ..> ControlFlow : reduceControl
@@ -503,8 +503,8 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | 프레임 큐 (캡처 -> 인코딩) | `queue.frame_sets` * 채널 수. 기본 8 묶음 | 가장 오래된 프레임을 버림. 그 눈금의 묶음은 불완전으로 탈락 | 큐의 `droppedTotal`, 검증의 `rejectedTotal` |
 | 패킷 큐 (인코딩 -> 저장) | `queue.packets`. 기본 64 | 가장 오래된 패킷을 버림. 종료할 때 인코더가 쥐고 있던 패킷을 내보내는 동안에는 자리가 날 때까지 기다린다 (종료 한도까지). 그 분량이 상한보다 많을 수 있기 때문이다 (`docs/experiments` 20 절) | 큐의 `droppedTotal` |
 | 미리 읽은 프레임 (파일 채널마다, `ReadAheadVideoSource`) | `capture.read_ahead_frames`. 기본 4 장 | 읽는 스레드가 자리가 날 때까지 기다림. 버리지 않음 | `get_high_water` |
-| 쥐고 있는 프레임 (웹캠과 스트림 채널마다, `JitterBufferVideoSource`) | `capture.jitter_buffer_frames` + 1. 기본 4 장 | 읽는 스레드가 자리가 날 때까지 기다림. 버리지 않음. 비면 다시 찰 때까지 그 채널의 눈금에 프레임이 없음 | `get_refillTotal`, 로그 `jitter buffer empty` |
-| 상태 이력의 행 (상태 서버, `--db`) | 100,000. 구현이 정한 값. 파일 59 MB (`docs/experiments` 14 절) | 저장마다 가장 오래된 행을 지움 | `get_trimmedTotal` |
+| 쥐고 있는 프레임 (웹캠과 스트림 채널마다, `JitterBufferVideoSource`) | `capture.jitter_buffer_frames` + 1. 기본 4 장 | 읽는 스레드가 자리가 날 때까지 기다림. 버리지 않음. 비면 다시 찰 때까지 그 채널의 눈금에 프레임이 없음 | `get_refill_total`, 로그 `jitter buffer empty` |
+| 상태 이력의 행 (상태 서버, `--db`) | 100,000. 구현이 정한 값. 파일 59 MB (`docs/experiments` 14 절) | 저장마다 가장 오래된 행을 지움 | `get_trimmed_total` |
 | 기다리는 묶음 (인코딩 스레드 안) | 4 | 가장 오래된 묶음을 불완전으로 넘김 | 조립기의 `incompleteTotal` |
 | 상태 전송 | 큐 없음. 전송 중인 상태는 많아야 하나 | 전달하지 못한 상태는 새 상태로 대신함 | `StatusReporter` 의 `failedTotal` 과 로그 |
 | 상태 서버의 대기 연결 | 10. 작업 스레드 4 개, keep-alive 2 초. 실험으로 정한 값 (`docs/experiments`) | 넘는 연결은 즉시 닫음 | 수집기 쪽에서 전송 실패로 기록되고 10 초 뒤 재시도 |
@@ -575,7 +575,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 
 지금은 캡처 스레드가 입력을 열고 첫 프레임을 읽은 뒤에야 준비되었다고 알린다. 첫 프레임을 주지 못하는 입력 (실패, 스트림의 끝) 은 실행을 실패시키고, 기다리던 다른 채널을 풀어 준다. `retry` 는 첫 프레임이 올 때까지 다시 읽는다. 정지 요청은 이 대기를 끝낸다.
 
-마지막 채널을 기다리는 동안 실시간 입력 (`IVideoSource::is_live` 가 참: 웹캠, 네트워크 스트림) 은 계속 읽고 앞의 프레임을 버린다. 읽지 않고 두면 스트림이 현재보다 뒤처지고 나중에 멈춘다. 카메라가 여는 데 35 초 걸린 실행에서, 그동안 읽지 않은 스트림 셋이 실행 6 초 지점에 최대 870 ms 멈췄다. 파일은 실시간 입력이 아니므로 계속 읽지 않는다. 건너뛰면 그만큼의 내용이 저장되지 않기 때문이다.
+마지막 채널을 기다리는 동안 실시간 입력 (`IVideoSource::isLive` 가 참: 웹캠, 네트워크 스트림) 은 계속 읽고 앞의 프레임을 버린다. 읽지 않고 두면 스트림이 현재보다 뒤처지고 나중에 멈춘다. 카메라가 여는 데 35 초 걸린 실행에서, 그동안 읽지 않은 스트림 셋이 실행 6 초 지점에 최대 870 ms 멈췄다. 파일은 실시간 입력이 아니므로 계속 읽지 않는다. 건너뛰면 그만큼의 내용이 저장되지 않기 때문이다.
 
 같은 입력 (웹캠 하나와 RTSP 스트림 셋) 에서 탈락이 2,478 묶음 중 58 개에서 4,209 묶음 중 6 개로 줄었고, 시작 구간의 탈락은 없어졌다. 남은 6 건은 장치나 스트림의 프레임 하나가 앞 프레임보다 44~74 ms 뒤에 온 경우다 (`docs/experiments` 9 절). 이 경우는 4.13 절의 버퍼가 맡는다.
 
@@ -589,7 +589,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 - 큐는 그보다 한 장 더 담는다. 가득 차면 안쪽 입력을 읽지 않는다. 버리지 않는다. 처음에는 가장 오래된 것을 버리게 했는데, 프레임을 뭉쳐서 보내는 스트림에서 버퍼가 뭉치 사이마다 비어 120 초에 3,520 묶음 중 248 개가 탈락했다.
 - 큐가 비면 다시 그 장수가 모일 때까지 내주지 않는다. 한 장씩 바로 내주면 다음에 늦는 프레임이 다시 눈금을 놓치기 때문이다. 그동안의 눈금에는 프레임이 없다. 횟수를 세고 로그에 남긴다 (1 초에 한 줄까지).
 - 안쪽 입력의 끝과 실패는 그 앞의 프레임을 다 내준 뒤에 전한다.
-- `is_live` 는 안쪽 입력의 것을 그대로 답한다. 실행의 시작을 기다리는 동안 계속 읽히는 것은 감싸기 전과 같다 (4.12 절).
+- `isLive` 는 안쪽 입력의 것을 그대로 답한다. 실행의 시작을 기다리는 동안 계속 읽히는 것은 감싸기 전과 같다 (4.12 절).
 
 대가는 지연이다. 그 채널의 영상은 쥐고 있는 장수만큼 늦게 저장된다. 타임스탬프는 눈금의 것이므로 채널 간 차이의 검증은 달라지지 않는다. 파일 채널에는 쓰지 않는다. 파일은 미리 읽기가 같은 일을 지연 없이 한다.
 
@@ -610,7 +610,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 
 | 종류 | 이름 | 설명 |
 | --- | --- | --- |
-| 제공 | `WebcamVideoSource::get_repeatedTotal` | 마지막 `open()` 뒤로 되풀이된 그림의 수. 읽는 스레드에서 부른다 |
+| 제공 | `WebcamVideoSource::get_repeated_total` | 마지막 `open()` 뒤로 되풀이된 그림의 수. 읽는 스레드에서 부른다 |
 | 제공 | 로그 | 되풀이된 그림이 있으면 경고 `repeated picture source={} device={} repeated_total={}` 을 1 초에 한 번까지. 닫을 때 정보 `closed source={} device={} repeated_total={}` 한 줄. 지터 버퍼의 `jitter buffer empty` 와 같은 방식이다 (사용자 결정 2026-12-13) |
 | 요구 | `ICameraDevice::read` | 그림 하나. 크기 검사를 통과한 그림만 견준다 |
 | 요구 | 설정 | 없음. 켜고 끄는 키를 두지 않는다 |

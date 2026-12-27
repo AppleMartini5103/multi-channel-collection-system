@@ -38,7 +38,7 @@ void ControlDispatcher::carryOut(const control_effect& effect) {
             _lastResult = _target.stop();
             break;
         case control_effect_type::set_channel_count:
-            if (!_target.set_channelCount(effect.channelCount)) {
+            if (!_target.set_channel_count(effect.channelCount)) {
                 LOG_ERROR(app, cmd, "channel count not applied count={}", effect.channelCount);
             }
             break;
@@ -49,6 +49,6 @@ const control_state& ControlDispatcher::get_state() const {
     return _state;
 }
 
-const pipeline_result& ControlDispatcher::get_lastResult() const {
+const pipeline_result& ControlDispatcher::get_last_result() const {
     return _lastResult;
 }

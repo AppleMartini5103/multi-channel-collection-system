@@ -46,7 +46,7 @@ public:
         return stopResult;
     }
 
-    bool set_channelCount(size_t count) override {
+    bool set_channel_count(size_t count) override {
         calls.push_back("count=" + std::to_string(count));
         return true;
     }
@@ -168,7 +168,7 @@ TEST_CASE("ControlDispatcher carries the effects out in order", "[control]") {
     FakeTarget target;
     ControlDispatcher dispatcher(target, 4, 4);
     REQUIRE_FALSE(dispatcher.get_state().running);
-    REQUIRE(dispatcher.get_lastResult().ok);
+    REQUIRE(dispatcher.get_last_result().ok);
 
     dispatcher.dispatch(makeAction(control_action_type::start));
     REQUIRE(dispatcher.get_state().running);
@@ -224,7 +224,7 @@ TEST_CASE("ControlDispatcher keeps how the stopped run ended", "[control]") {
     dispatcher.dispatch(makeAction(control_action_type::start));
     dispatcher.dispatch(makeAction(control_action_type::pipeline_ended));
     REQUIRE(dispatcher.get_state().finished);
-    REQUIRE_FALSE(dispatcher.get_lastResult().ok);
-    REQUIRE(dispatcher.get_lastResult().error == "store failed");
+    REQUIRE_FALSE(dispatcher.get_last_result().ok);
+    REQUIRE(dispatcher.get_last_result().error == "store failed");
     REQUIRE(target.calls == std::vector<std::string>{"start", "stop"});
 }

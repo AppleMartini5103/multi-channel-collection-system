@@ -187,12 +187,12 @@ TEST_CASE("WebcamVideoSource fails a read when the device stops or changes the p
 TEST_CASE("WebcamVideoSource counts a picture that is byte for byte the previous one") {
     const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
     WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
-    REQUIRE(source.get_repeatedTotal() == 0);
+    REQUIRE(source.get_repeated_total() == 0);
     REQUIRE(source.open());
 
     REQUIRE(source.read().status == video_read_status::ok);
     REQUIRE(source.read().status == video_read_status::ok);
-    REQUIRE(source.get_repeatedTotal() == 0);
+    REQUIRE(source.get_repeated_total() == 0);
 
     // the device hands out the same bytes twice more: both are delivered and both are counted
     state->repeatLast = true;
@@ -200,11 +200,11 @@ TEST_CASE("WebcamVideoSource counts a picture that is byte for byte the previous
     REQUIRE(repeated.status == video_read_status::ok);
     REQUIRE(repeated.picture.pixels->front() == 2);
     REQUIRE(source.read().status == video_read_status::ok);
-    REQUIRE(source.get_repeatedTotal() == 2);
+    REQUIRE(source.get_repeated_total() == 2);
 
     state->repeatLast = false;
     REQUIRE(source.read().status == video_read_status::ok);
-    REQUIRE(source.get_repeatedTotal() == 2);
+    REQUIRE(source.get_repeated_total() == 2);
 }
 
 TEST_CASE("WebcamVideoSource does not compare the first picture after an open with one from before") {
@@ -214,16 +214,16 @@ TEST_CASE("WebcamVideoSource does not compare the first picture after an open wi
     REQUIRE(source.read().status == video_read_status::ok);
     state->repeatLast = true;
     REQUIRE(source.read().status == video_read_status::ok);
-    REQUIRE(source.get_repeatedTotal() == 1);
+    REQUIRE(source.get_repeated_total() == 1);
 
     // a new open starts a new count, and its first picture has nothing before it
     source.close();
     REQUIRE(source.open());
-    REQUIRE(source.get_repeatedTotal() == 0);
+    REQUIRE(source.get_repeated_total() == 0);
     REQUIRE(source.read().status == video_read_status::ok);
-    REQUIRE(source.get_repeatedTotal() == 0);
+    REQUIRE(source.get_repeated_total() == 0);
     REQUIRE(source.read().status == video_read_status::ok);
-    REQUIRE(source.get_repeatedTotal() == 1);
+    REQUIRE(source.get_repeated_total() == 1);
 }
 
 TEST_CASE("WebcamVideoSource does not count a picture that failed the size check") {
@@ -234,7 +234,7 @@ TEST_CASE("WebcamVideoSource does not count a picture that failed the size check
     state->repeatLast = true;
     state->deliveredWidth = TEST_WIDTH / 2;
     REQUIRE(source.read().status == video_read_status::failed);
-    REQUIRE(source.get_repeatedTotal() == 0);
+    REQUIRE(source.get_repeated_total() == 0);
 }
 
 namespace {
@@ -355,7 +355,7 @@ TEST_CASE("WebcamVideoSource reports a camera that does not exist through the re
 TEST_CASE("WebcamVideoSource is a live source") {
     const std::shared_ptr<fake_camera_state> state = std::make_shared<fake_camera_state>();
     WebcamVideoSource source(makeRequest(), std::make_unique<FakeCameraDevice>(state));
-    REQUIRE(source.is_live());
+    REQUIRE(source.isLive());
 }
 
 TEST_CASE("packBgrRows drops the padding of the rows", "[ccap]") {
@@ -499,7 +499,7 @@ TEST_CASE("the cost of comparing a picture with the one before", "[.][experiment
         }
         std::cout << "[experiment] repeat case=" << item.name << " reads=" << READS << " mean_ns=" << sumNs / READS
                   << " median_ns=" << tookNs[tookNs.size() / 2] << " worst_ns=" << tookNs.back()
-                  << " repeated=" << source.get_repeatedTotal() << "\n";
+                  << " repeated=" << source.get_repeated_total() << "\n";
     }
 }
 

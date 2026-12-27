@@ -22,7 +22,7 @@ public:
      */
     virtual pipeline_result stop() = 0;
 
-    virtual bool set_channelCount(size_t count) = 0;
+    virtual bool set_channel_count(size_t count) = 0;
 };
 
 /**
@@ -47,7 +47,7 @@ public:
     /**
      * @return how the run that was stopped last ended. ok before the first stop
      */
-    const pipeline_result& get_lastResult() const;
+    const pipeline_result& get_last_result() const;
 
 private:
     void carryOut(const control_effect& effect);

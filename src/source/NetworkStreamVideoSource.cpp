@@ -43,7 +43,7 @@ const char* NetworkStreamVideoSource::get_name() const {
     return "network_stream_video";
 }
 
-bool NetworkStreamVideoSource::is_live() const {
+bool NetworkStreamVideoSource::isLive() const {
     // a stream delivers at its own pace
     return true;
 }
@@ -117,11 +117,11 @@ void NetworkStreamVideoSource::close() {
     _info.reset();
 }
 
-uint64_t NetworkStreamVideoSource::get_reconnectTotal() const {
+uint64_t NetworkStreamVideoSource::get_reconnect_total() const {
     return _reconnectTotal;
 }
 
-uint64_t NetworkStreamVideoSource::get_lostTotal() const {
+uint64_t NetworkStreamVideoSource::get_lost_total() const {
     return _lostTotal;
 }
 

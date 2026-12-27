@@ -52,7 +52,7 @@ public:
      *         a stream. such a source is read on while a run waits for its start, so that it stays
      *         at the present. a file is not live: what is not read now is still there afterwards
      */
-    virtual bool is_live() const {
+    virtual bool isLive() const {
         return false;
     }
 

@@ -254,7 +254,7 @@ int run(int argc, char** argv) {
     CollectorController controller(config);
     // every change of the control path goes through the dispatcher: the start of the program, the
     // commands of the broker, the end of the pipeline and the end of the program (user decision 2026-12-06)
-    ControlDispatcher dispatcher(controller, controller.get_channelCount(), config.channels.size());
+    ControlDispatcher dispatcher(controller, controller.get_channel_count(), config.channels.size());
     dispatcher.dispatch(makeAction(control_action_type::start));
     if (!dispatcher.get_state().running) {
         Logger::shutdown();
@@ -278,13 +278,13 @@ int run(int argc, char** argv) {
             arguments.durationSeconds > 0 && now - started >= std::chrono::seconds(arguments.durationSeconds);
         if (stopSignal().load() || durationOver) {
             dispatcher.dispatch(makeAction(control_action_type::shutdown));
-            result = dispatcher.get_lastResult();
+            result = dispatcher.get_last_result();
             break;
         }
         // a source ended or a stage failed: nothing asked for it, so the program ends with the result
         if (controller.hasEnded()) {
             dispatcher.dispatch(makeAction(control_action_type::pipeline_ended));
-            result = dispatcher.get_lastResult();
+            result = dispatcher.get_last_result();
             break;
         }
         for (std::optional<control_command> command = commands.tryPop(); command.has_value();

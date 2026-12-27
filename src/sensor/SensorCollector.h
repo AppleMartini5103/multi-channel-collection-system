@@ -72,7 +72,7 @@ public:
     /**
      * @return the names of the files finished so far, oldest first, at most MAX_REPORTED_FILES
      */
-    std::vector<std::string> get_closedFiles() const;
+    std::vector<std::string> get_closed_files() const;
 
 private:
     void run();

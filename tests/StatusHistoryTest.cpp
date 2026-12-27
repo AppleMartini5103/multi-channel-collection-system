@@ -186,7 +186,7 @@ TEST_CASE("SqliteStatusHistory deletes the oldest records over its bound and cou
     REQUIRE(newest->size() == 3);
     REQUIRE(newest->front().body == "{\"n\":5}");
     REQUIRE(newest->back().body == "{\"n\":3}");
-    REQUIRE(history->get_trimmedTotal() == 2);
+    REQUIRE(history->get_trimmed_total() == 2);
 }
 
 TEST_CASE("SqliteStatusHistory stores any text as it is", "[history]") {

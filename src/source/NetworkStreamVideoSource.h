@@ -42,8 +42,8 @@ public:
     video_read_result read() override;
     void close() override;
 
-    uint64_t get_reconnectTotal() const;
-    uint64_t get_lostTotal() const;
+    uint64_t get_reconnect_total() const;
+    uint64_t get_lost_total() const;
 
 private:
     void dropConnection(const char* reason);

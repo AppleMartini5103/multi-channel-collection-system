@@ -44,7 +44,7 @@ public:
     /**
      * @return rows deleted since open() to keep the table within maxRows
      */
-    uint64_t get_trimmedTotal() const;
+    uint64_t get_trimmed_total() const;
 
 private:
     SqliteStatusHistory(sqlite3* database, size_t maxRows);
