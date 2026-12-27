@@ -31,7 +31,6 @@ elseif(NOT PROJECT_SANITIZER STREQUAL "")
 endif()
 
 # ---- third-party, pinned and committed under 3rdparty/ -----------------------
-set(LIBUV_DIR ${CMAKE_SOURCE_DIR}/3rdparty/libuv/libuv-v1.51.0)
 set(CATCH2_DIR ${CMAKE_SOURCE_DIR}/3rdparty/Catch2/Catch2-3.11.0)
 set(SPDLOG_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/3rdparty/spdlog/include)
 set(NLOHMANN_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/3rdparty/nlohmann/include)
@@ -262,17 +261,11 @@ set(CCAP_ENABLE_FILE_PLAYBACK OFF CACHE BOOL "" FORCE)
 set(CCAP_ENABLE_VIDEO_WRITER OFF CACHE BOOL "" FORCE)
 add_subdirectory(${CCAP_SOURCE_DIR} ${CMAKE_BINARY_DIR}/3rdparty/ccap EXCLUDE_FROM_ALL)
 
-foreach(required ${LIBUV_DIR}/CMakeLists.txt ${CATCH2_DIR}/CMakeLists.txt)
+foreach(required ${CATCH2_DIR}/CMakeLists.txt)
   if(NOT EXISTS ${required})
     message(FATAL_ERROR "third-party file is missing: ${required}")
   endif()
 endforeach()
-
-# libuv is built from source with the project, so it follows the toolchain and architecture
-set(LIBUV_BUILD_SHARED OFF CACHE BOOL "" FORCE)
-set(LIBUV_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(LIBUV_BUILD_BENCH OFF CACHE BOOL "" FORCE)
-add_subdirectory(${LIBUV_DIR} ${CMAKE_BINARY_DIR}/3rdparty/libuv EXCLUDE_FROM_ALL)
 
 # x264 and FFmpeg have no CMake build. build_3rdparty_window.bat (Windows) or
 # 3rdparty/build_3rdparty.sh (Linux) builds them from the committed archives into _install/
@@ -335,8 +328,6 @@ add_library(collector_core STATIC
   src/network/HttpStatusSender.cpp
   src/network/MqttStatusSender.cpp
   src/network/StatusReporter.cpp
-  # core
-  src/core/UvLoop.cpp
   # pipeline
   src/pipeline/CapturePipeline.cpp
   src/pipeline/FrameClock.cpp
@@ -365,7 +356,6 @@ add_library(collector_core STATIC
   src/storage/SensorFileWriter.cpp
 )
 target_include_directories(collector_core SYSTEM PUBLIC
-  ${LIBUV_DIR}/include
   ${CURL_SOURCE_DIR}/include
   ${CCAP_SOURCE_DIR}/include
   ${THIRD_PARTY_INSTALL_DIR}/include
@@ -373,7 +363,6 @@ target_include_directories(collector_core SYSTEM PUBLIC
 # LINK_ONLY: take the library and its system libraries, but keep its headers SYSTEM (above)
 target_link_libraries(collector_core PUBLIC
   collector_common
-  $<LINK_ONLY:uv_a>
   $<LINK_ONLY:libcurl_static>
   $<LINK_ONLY:ccap>
   ${FFMPEG_LIBRARIES}
@@ -434,7 +423,6 @@ add_executable(collector_tests
   tests/TlsStatusTest.cpp
   tests/TickTriggerTest.cpp
   tests/TickWaiterTest.cpp
-  tests/UvLoopTest.cpp
   tests/WebcamVideoSourceTest.cpp
   tests/X264EncoderTest.cpp
   tests/FfmpegEncoderTest.cpp
