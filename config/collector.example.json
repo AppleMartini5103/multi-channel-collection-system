@@ -4,6 +4,7 @@
     "fps": 30,
     "decoder_threads": 1,
     "release_wait_ms": 8,
+    "tick_wait": "spin",
     "read_ahead_frames": 4,
     "jitter_buffer_frames": 3,
     "channels": [
