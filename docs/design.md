@@ -245,6 +245,7 @@ classDiagram
     JitterBufferVideoSource o-- IVideoSource
     FileVideoSource *-- FfmpegReader
     NetworkStreamVideoSource *-- FfmpegReader
+    FfmpegReader *-- BufferPool
     WebcamVideoSource o-- ICameraDevice
     ICameraDevice <|.. OpenCvCameraDevice
     ICameraDevice <|.. CcapCameraDevice
@@ -727,6 +728,43 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | --- | --- | --- | --- |
 | 한 경계에서 네 채널을 내리는 시간의 합 | 패킷 큐가 차는 시간보다 짧을 것. 큐는 64 개이고 패킷은 초당 120 개이므로 0.53 초 | 큐의 상한 `queue.packets` 와 과제의 프레임 속도에서 계산 | 아직 재지 않음. 과제 조건의 1 시간 실행에서 `sync_us` 와 패킷 큐의 버림으로 확인한다 (미결 항목) |
 
+### 4.18 그림 버퍼를 다시 쓴다
+
+파일과 스트림을 읽는 `FfmpegReader` 는 그림마다 새 버퍼를 잡지 않고, 다 쓴 버퍼를 돌려받아 다시 쓴다 (`BufferPool`). 먼저 재고 효과가 있을 때만 넣기로 했고 (사용자 결정 2026-12-27), 잰 결과가 아래다 (`docs/experiments` 29 절).
+
+그림 하나는 1920x1080 에서 3.1 MB, 3840x2160 에서 12.4 MB 다. 그림마다 새 버퍼를 잡으면 두 가지 비용이 든다.
+
+| 비용 | 내용 | 잰 것 |
+| --- | --- | --- |
+| 페이지 폴트 | 운영체제에서 새로 받은 주소 범위의 페이지는 처음 쓸 때 커널에 들어가 0 으로 채운 물리 페이지를 받는다. 4 KiB 페이지로 3.1 MB 는 760 쪽, 12.4 MB 는 3,038 쪽이다. 다 쓴 범위를 운영체제에 돌려주면 다음 그림에서 되풀이한다 | Windows: 그림마다 761 번과 3,043 번. 쪽마다 한 번씩이다. Linux: 실행에 따라 0~45 번과 40~496 번. glibc 가 해제한 범위를 대부분 쥐고 있었다 |
+| 두 번 쓰기 | `std::vector` 는 만들 때 전체를 0 으로 채운다. 그 위에 그림을 복사하므로 같은 메모리를 두 번 쓴다 | Linux 에서 폴트가 0 번인 실행도 새 버퍼가 1.76 ms, 다시 쓴 버퍼가 1.11 ms 였다 (1920x1080) |
+
+버퍼를 다시 쓰면 페이지가 붙은 채로 남고 0 으로 채우는 일도 없다.
+
+| 그림 하나를 버퍼에 담는 시간 (평균) | 새 버퍼 | `BufferPool` |
+| --- | --- | --- |
+| Windows PC, 1920x1080 | 0.78~0.86 ms | 0.29~0.31 ms |
+| Windows PC, 3840x2160 | 2.98~3.05 ms | 1.19~1.30 ms |
+| Linux PC, 1920x1080 | 1.76~2.12 ms | 1.30~1.31 ms |
+| Linux PC, 3840x2160 | 8.83~12.20 ms | 4.21~4.22 ms |
+
+네 스레드가 1/30 초마다 그림 하나씩을 담는 조건이다. 수집 프로그램 전체에서의 효과 (탈락, CPU) 는 이 표가 아니라 1 시간 실행과 4K 측정에서 본다.
+
+| 항목 | 내용 |
+| --- | --- |
+| 책임 | 같은 크기의 바이트 버퍼를 빌려주고, 마지막 참조가 사라지면 돌려받는다 |
+| 제공 | `acquire(byteCount)`: 그 크기의 버퍼. 내용은 정해져 있지 않으며 받은 쪽이 전부 덮어쓴다. `get_stats()`: 새로 잡은 수, 다시 쓴 수, 돌려받지 않고 놓은 수, 쉬는 버퍼 수 |
+| 돌려받는 방법 | 버퍼는 `shared_ptr` 로 나간다. 참조가 0 이 되면 삭제자가 버퍼를 풀에 넣는다. 그림은 읽는 스레드에서 나가 캡처, 인코딩 스레드를 거치므로 마지막 참조가 어느 스레드에서 사라질지 정해져 있지 않다 |
+| 겹쳐 쓰지 않는 근거 | 풀에 들어오는 것은 참조가 0 이 된 버퍼뿐이다. 누군가 쥐고 있는 그림은 다시 나가지 않는다 |
+| 스레드 | 여러 스레드에서 부른다. 쉬는 버퍼 목록을 뮤텍스 하나로 지킨다. 잠근 동안 하는 일은 목록에서 포인터 하나를 넣거나 빼는 것이고, 채널마다 초당 30 번이다. 할당과 해제는 잠금 밖에서 한다 |
+| 상한 (P5) | 쉬는 버퍼는 `idleLimit` 개까지 둔다. 넘으면 돌려받지 않고 메모리를 놓는다. 데이터를 버리는 것이 아니므로 로그는 남기지 않고 수만 센다 |
+| 상한의 값 | 채널마다 `queue.frame_sets` + 미리 읽는 그림 수 (파일은 `capture.read_ahead_frames`, 스트림은 `capture.jitter_buffer_frames`) + 3. 한 채널에서 동시에 살아 있을 수 있는 그림 수다. 3 은 읽는 중, 캡처가 쥔 것, 인코딩 중인 것이다 (구현 가정). 기본 설정의 파일 채널은 15 개, 1920x1080 에서 47 MB 다 |
+| 크기가 다른 요청 | 쉬는 버퍼의 크기가 다르면 그 버퍼를 놓고 새로 잡는다 |
+| 풀보다 오래 사는 버퍼 | 삭제자는 풀을 약한 참조로 본다. 풀이 먼저 사라졌으면 버퍼는 그냥 해제된다 |
+| 실패 | 메모리를 잡지 못하면 `std::bad_alloc`. 고치기 전의 `make_shared` 와 같다 |
+| 적용하지 않은 곳 | 카메라 (`OpenCvCameraDevice`, `CcapCameraDevice`). 색 변환이 함께 있는 경로이고 그 경로에서는 재지 않았다 |
+| 설정 키 | 없음. 상한은 위의 기존 키에서 계산한다 |
+
 ## 5. Safety and Security Design
 
 - 기구를 움직이는 출력이 없으므로 안전 상태 기계는 해당 없음.
@@ -943,6 +981,8 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 
 | 대상 | 확인하는 것 |
 | --- | --- |
+| `BufferPool` | 요청한 크기, 돌려받은 버퍼를 다시 내줌, 누가 쥐고 있는 버퍼는 내주지 않음, 마지막 소유자가 놓을 때까지 돌려받지 않음, 쉬는 버퍼의 상한과 넘친 수, 상한 0, 크기가 다른 요청, 풀보다 오래 사는 버퍼, 다른 스레드에서 돌려주는 2,000 번의 내용과 집계 |
+| `FileVideoSource` 의 버퍼 | 놓은 그림의 버퍼에 다음 그림을 읽음 (풀의 집계로 확인), 쥐고 있는 여섯 장은 뒤의 그림을 읽는 동안 내용과 주소가 그대로임, 소스를 닫고 없앤 뒤에도 그림을 읽을 수 있음 |
 | `BoundedQueue` | 상한까지 수락, 상한에서 가장 오래된 것 버림과 누적 수, 거절 정책, 상한 0 보정 |
 | `StageQueue` | 밀려난 항목 반환, 닫은 뒤 남은 항목 배출, 빈 큐에서 기다리던 소비자가 닫힘에 깨어남, 생산자 4 + 소비자 1 에서 무손실, 넘칠 때 모든 항목의 행방이 계수와 일치 |
 | `LockFreeStageQueue` | 들어온 순서, 밀려난 항목 반환, 거절 정책, 상한 0 보정, 노드 재사용, 이동만 되는 항목, 소멸할 때와 거절, 밀어낼 때의 해제, 닫은 뒤 남은 항목 배출, 닫힘과 늦게 온 항목이 기다리던 소비자를 끝냄, 자리 기다리기의 네 경우, 생산자 4 + 소비자 1 에서 무손실과 생산자별 순서, 넘칠 때 모든 항목이 한 곳에만 감, 소비자 3 에서 중복 없음, 넣는 중에 닫아도 받은 항목을 잃지 않음, 넣는 중인 항목이 있으면 끝을 알리지 않음, 생산자 32 에서 계수 일치 |
@@ -1000,7 +1040,7 @@ collection-system/
 │   ├── server/                   # status_server executable, StatusServer, StatusStore, IStatusHistory, IControlPublisher
 │   ├── source/                   # IVideoSource and ISensorSource with their sources
 │   ├── storage/                  # SegmentWriter, ISegmentFile, NativeSegmentFile, IndexFile, SensorFileWriter
-│   └── util/                     # Logger, TickWaiter, TimeText, ServerUrl
+│   └── util/                     # Logger, TickWaiter, TimeText, ServerUrl, BufferPool
 ├── tests/                        # Catch2 tests and sample data
 ├── tools/                        # integration test, test video generator, convention check, layer check
 ├── build_3rdparty_window.bat     # x264, FFmpeg, OpenCV
