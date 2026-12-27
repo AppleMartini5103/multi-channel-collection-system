@@ -5,6 +5,14 @@
 
 FrameSetAssembler::FrameSetAssembler(size_t channelCount, size_t maxWaitingSets)
     : _channelCount(channelCount)
+    , _plan(nullptr)
+    , _maxWaitingSets(maxWaitingSets == 0 ? 1 : maxWaitingSets)
+    , _floorTick(0) {
+}
+
+FrameSetAssembler::FrameSetAssembler(const ChannelPlan& plan, size_t maxWaitingSets)
+    : _channelCount(plan.get_count_at(0))
+    , _plan(&plan)
     , _maxWaitingSets(maxWaitingSets == 0 ? 1 : maxWaitingSets)
     , _floorTick(0) {
 }
@@ -26,7 +34,7 @@ void FrameSetAssembler::add(video_frame frame, std::vector<frame_set>& ready) {
     }
     set.frames.push_back(std::move(frame));
 
-    if (set.frames.size() >= _channelCount) {
+    if (set.frames.size() >= get_expected_count(tick)) {
         release(inserted.first, ready);
     }
     while (_waiting.size() > _maxWaitingSets) {
@@ -48,7 +56,7 @@ frame_set_assembler_stats FrameSetAssembler::get_stats() const {
 void FrameSetAssembler::release(std::map<uint64_t, frame_set>::iterator last, std::vector<frame_set>& ready) {
     const auto end = std::next(last);
     for (auto item = _waiting.begin(); item != end; ++item) {
-        if (item->second.frames.size() >= _channelCount) {
+        if (item->second.frames.size() >= get_expected_count(item->first)) {
             _stats.completeTotal += 1;
         } else {
             _stats.incompleteTotal += 1;
@@ -57,4 +65,8 @@ void FrameSetAssembler::release(std::map<uint64_t, frame_set>::iterator last, st
         ready.push_back(std::move(item->second));
     }
     _waiting.erase(_waiting.begin(), end);
+}
+
+size_t FrameSetAssembler::get_expected_count(uint64_t tick) const {
+    return _plan != nullptr ? _plan->get_count_at(tick) : _channelCount;
 }
