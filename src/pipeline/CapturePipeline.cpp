@@ -231,8 +231,8 @@ pipeline_status CapturePipeline::get_status() const {
     {
         const std::lock_guard<std::mutex> lock(_gate.mutex);
         if (_gate.trigger != nullptr) {
-            snapshot.delayedTickTotal = _gate.trigger->get_delayedTotal();
-            snapshot.unwaitedTickTotal = _gate.trigger->get_unwaitedTotal();
+            snapshot.delayedTickTotal = _gate.trigger->get_delayed_total();
+            snapshot.unwaitedTickTotal = _gate.trigger->get_unwaited_total();
         }
     }
     snapshot.frameQueue = _frameQueue->get_stats();
