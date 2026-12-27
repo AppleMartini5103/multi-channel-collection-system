@@ -97,10 +97,11 @@ void logStatus(const pipeline_status& status) {
     for (const channel_status& channel : status.channels) {
         LOG_INFO(app, stat,
                  "channel id={} fps={:.2f} captured={} queue_length={} skipped_ticks={} worst_read_us={} "
-                 "worst_lateness_us={}",
+                 "worst_lateness_us={} storing={} write_failures={}",
                  channel.id, channel.fps, channel.capturedTotal, channel.queueLength, channel.skippedTickTotal,
                  std::chrono::duration_cast<std::chrono::microseconds>(channel.worstRead).count(),
-                 std::chrono::duration_cast<std::chrono::microseconds>(channel.worstLateness).count());
+                 std::chrono::duration_cast<std::chrono::microseconds>(channel.worstLateness).count(), channel.storing,
+                 channel.writeFailureTotal);
     }
     LOG_INFO(app, stat, "sync verified={} locked={} rejected={} last_offset_us={} worst_offset_us={} last_locked={}",
              status.sync.verifiedTotal, status.sync.lockedTotal, status.sync.rejectedTotal,

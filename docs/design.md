@@ -304,6 +304,8 @@ classDiagram
     CapturePipeline *-- FrameSetAssembler
     CapturePipeline *-- SyncVerifier
     CapturePipeline *-- SegmentWriter
+    SegmentWriter *-- ISegmentFile
+    ISegmentFile <|.. NativeSegmentFile
     CapturePipeline *-- IndexFile
     CapturePipeline *-- IStageQueue
     IStageQueue <|.. StageQueue
@@ -473,9 +475,9 @@ HTTP 는 구현되었다. `StatusReporter` 는 보낼 것을 쌓아 두지 않�
 
 | 기준 | 값 |
 | --- | --- |
-| 순간 | `timestamp`, `state`, `queue_length`, `sensor_status`, `stored_files` |
+| 순간 | `timestamp`, `state`, `queue_length`, `storing`, `sensor_status`, `stored_files` |
 | 직전 상태를 만든 뒤 | `fps`, `max_offset_ms`, `locked` |
-| 시작 이후 누적 | `rejected_sets`, `dropped_frames`, `dropped_packets` |
+| 시작 이후 누적 | `rejected_sets`, `dropped_frames`, `dropped_packets`, `write_failures` |
 
 `fps` 와 `locked` 는 누적값 두 개의 차이로 구한다. `StatusBuilder` 가 직전의 누적값을 기억한다. 최악값은 누적값의 차이로 구할 수 없으므로, 파이프라인이 "마지막으로 읽은 뒤의 최악값" 을 따로 들고 있다가 `takePeriodWorstOffset()` 에서 내주고 0 으로 되돌린다.
 이 값을 읽는 쪽은 하나여야 한다. 둘이 읽으면 뒤에 읽는 쪽이 빈 값을 받는다. 그래서 상태는 주기마다 한 번만 만들고 같은 내용을 HTTP 와 MQTT 로 보낸다. 한쪽만 실패하면 재시도는 실패한 쪽으로만 간다.
@@ -671,6 +673,38 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 
 4K 입력으로 두 구현을 견준 결과는 같았다. Linux PC 의 32 개 조건에서 통과한 조건과 통과하지 못한 조건이 같고, CPU 사용도 같다 (`docs/experiments` 27 절). 그래서 기본값을 바꾸지 않았다. wait-free 구현은 만들지 않는다 (사용자 결정 2026-12-27).
 
+### 4.16 쓰기가 실패한 채널은 다음 키프레임부터 다시 저장한다
+
+쓰기가 실패해도 그 채널을 빼지 않고 수집도 멈추지 않는다 (사용자 결정 2026-12-27). 실패한 동안의 패킷은 버리고 세며, 다시 쓸 수 있게 되면 그 채널은 저절로 돌아온다. 근거는 셋이다.
+
+- 실패의 격리. 채널마다 파일이 따로이므로 한 채널의 쓰기 실패가 다른 채널의 저장을 막을 이유가 없다.
+- 일시적인 실패와 영구적인 실패의 구분. 디스크가 가득 찬 것 (`ENOSPC`) 이나 잠깐의 입출력 오류는 자리가 나거나 장치가 돌아오면 사라진다. 이런 실패에 프로세스를 멈추면 사람이 다시 켜기 전까지 복구되지 않는다. 다시 시도하는 쪽이 가용성이 높다.
+- 스트림의 복호 가능성. H.264 의 그림은 앞의 그림을 참조하므로, 중간부터 쓴 파일은 다음 키프레임 (IDR) 까지 풀 수 없다. 그래서 새 파일은 키프레임에서만 시작한다.
+
+고치기 전에는 쓰기가 한 번 실패하면 그 구간이 끝날 때 (기본 180 초) 까지 그 채널의 모든 쓰기가 실패했다. `std::ofstream` 은 실패한 뒤 오류 상태로 남고, 그 상태를 푸는 코드가 없었기 때문이다.
+
+`SegmentWriter` 의 실패 처리 명세:
+
+| 항목 | 내용 |
+| --- | --- |
+| 실패의 감지 | 파일을 열지 못함, 쓰기가 요청한 바이트를 다 쓰지 못함 |
+| 실패한 파일 | 마지막으로 온전히 쓴 패킷의 끝으로 길이를 줄이고 닫는다. 쓴 패킷이 하나라도 있으면 색인에 남기고, 하나도 없으면 파일을 지운다 |
+| 실패한 뒤 | 키프레임이 아닌 패킷은 파일을 열지 않고 버린다. 키프레임이 오면 새 파일을 열어 다시 쓴다. 분할 방식 (`cut_mode`) 과 관계없이 키프레임에서만 다시 시작한다 |
+| 다시 열지 못하면 | 그 키프레임도 버리고 다음 키프레임을 기다린다. 횟수 제한은 없다 |
+| 키프레임 요청 | 저장 단계가 그 채널의 인코더에 키프레임을 요청한다. 요청은 실패한 직후 한 번, 그 뒤로는 눈금 `fps` 개 (1 초) 마다 한 번이다. 요청이 없으면 다음 키프레임은 x264 의 기본 간격 (최대 250 장, 30 fps 에서 8.3 초) 뒤에야 온다 |
+| 파일 이름 | 다시 연 파일도 시작 눈금의 시각으로 짓는다. 같은 구간 번호의 줄이 색인에 둘 이상 생길 수 있다 |
+| 세는 것 | 채널마다 저장하지 못한 패킷 수 (`write_failures`), 지금 저장 중인지 (`storing`). 상태 JSON 의 `channel_status[]` 와 `STAT` 로그에 싣는다 |
+| 로그 | 실패가 시작될 때 `ERROR` 한 줄, 돌아올 때 그동안 버린 수와 함께 `INFO` 한 줄. 버리는 패킷마다 남기지 않는다 (초당 30 줄이 된다) |
+| 파일 계층 | `ISegmentFile` (열기, 쓰기, 길이 줄이기, 닫기). 실제 구현은 운영체제의 파일 핸들을 직접 쓰는 `NativeSegmentFile`. 시험은 실패를 흉내 내는 가짜를 넣는다 |
+| 스레드 | 저장 스레드 하나. 락을 두지 않는다. 키프레임 요청은 채널마다의 `std::atomic<bool>` 하나로 인코딩 스레드에 건넨다 |
+| 큐 | 없음 |
+
+| 시간 | 계약 값 | 출처 |
+| --- | --- | --- |
+| 다시 쓸 수 있게 된 뒤 저장이 돌아오기까지 | 키프레임 요청 간격 1 초에 큐에 머무는 시간을 더한 것 | 구현의 가정. 사용자에게 "다음 키프레임부터, 길어도 1 초쯤" 으로 설명하고 승인받은 동작 (2026-12-27) 에 맞춘 값 |
+
+모든 채널이 한 디스크에 쓰므로 디스크가 가득 차면 네 채널이 함께 실패한다. 그때도 수집은 계속 돌고 (사용자 결정 2026-12-27), 상태의 `storing` 이 모두 false 가 된다. 인코딩은 그동안 헛돈다.
+
 ## 5. Safety and Security Design
 
 - 기구를 움직이는 출력이 없으므로 안전 상태 기계는 해당 없음.
@@ -702,6 +736,8 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | `channel_status[].id` | 정수 | 채널 번호. 0 부터 | 0~3 |
 | `channel_status[].fps` | 소수 1 자리 | 직전 상태 뒤에 캡처한 프레임 수를 경과 시간으로 나눈 값 | 0~1000 |
 | `channel_status[].queue_length` | 정수 | 그 채널의 인코딩 대기 프레임 수 | 음이 아닌 정수 |
+| `channel_status[].storing` | 불 | 그 채널이 지금 파일에 쓰이고 있으면 true. 쓰기가 실패한 뒤 다시 저장될 때까지 false (4.16 절, 사용자 결정 2026-12-27) | 불. 없으면 true 로 읽는다 |
+| `channel_status[].write_failures` | 정수 | 시작한 뒤 그 채널에서 저장하지 못한 패킷 수 (사용자 결정 2026-12-27) | 음이 아닌 정수. 없으면 0 으로 읽는다 |
 | `sync_status.max_offset_ms` | 소수 2 자리 | 직전 상태 뒤의 채널 간 시각 차이 최악값 | 0 이상 |
 | `sync_status.locked` | 불 | 직전 상태 뒤에 검증한 묶음이 있고 탈락이 없으면 true | 불 |
 | `sensor_status` | 객체 또는 null | 가장 최근 센서 표본. 소수 2 자리. 없으면 null | 숫자 셋 또는 null |
@@ -734,6 +770,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | MQTT 브로커 | 연결 시도가 3 초 안에 끝나지 않음, keepalive 20 초 (사용자 결정 2026-11-29) | 다시 연결한다. 기다림은 2 초에서 시작해 실패할 때마다 두 배, 최대 30 초. 연결되면 2 초로 돌아간다. 연결될 때마다 구독을 다시 건다. 끊긴 동안의 발행은 바로 실패한다 | 구현됨 |
 | 브로커의 응답 | 발행 뒤 3 초 안에 확인이 오지 않음 (구현의 가정. HTTP 응답 제한과 같은 값) | 수집기는 10 초 뒤 재시도 한 번, 서버는 503 응답 | 구현됨 |
 | 센서 CSV | 행 해석 실패 | 그 행을 건너뛰고 누적 수를 기록 | 구현됨 |
+| 영상 파일 쓰기 | 열기 실패, 쓰기가 다 쓰지 못함 (`SegmentWriter`, 4.16 절) | 그 파일을 닫고, 다음 키프레임부터 새 파일로 다시 쓴다. 채널을 빼거나 수집을 멈추지 않는다. 그동안의 패킷은 버리고 채널별로 센다 | 구현됨 |
 | 웹캠의 되풀이된 그림 | 직전 그림과 바이트가 모두 같음 (`WebcamVideoSource`, 4.14 절) | 그대로 내주고 수를 센다. 묶음은 통과한다 (사용자 결정 2026-12-12: 세어서 로그에만 남긴다). 상태 JSON 에는 넣지 않는다. 로그 `repeated picture` 에 누적 수를 1 초에 한 번까지 남기고 닫을 때 합계를 남긴다 (사용자 결정 2026-12-13) | 구현됨 |
 
 ## 8. Logging
@@ -893,6 +930,8 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `SimulatedSensorSource` | 범위 준수, 같은 시드의 재현, 잘못된 범위 거절 |
 | `CsvSensorSource` | 행 해석의 경계와 실패, 없는 파일, 머리 행과 주석과 깨진 행, 반복 재생, 유효한 행이 없는 파일에서 멈춤 |
 | `StatusJson`, `ControlCommand`, `ServerUrl` | 과제 형식대로의 출력과 반올림, 쓴 것을 다시 읽기, 형이 틀리거나 범위를 벗어난 필드의 거절, 믿을 수 없는 채널 목록, 모르는 명령, 범위 밖의 채널 수와 포트 |
+| `SegmentWriter` | 경계 뒤의 키프레임에서 새 파일, `plain_cut` 의 경계 분할, 파일 이름, 같은 초의 두 파일, 빈 패킷의 거절. 실패 주입 (가짜 파일): 실패한 파일을 온전한 패킷 끝에서 닫고 색인에 남김, 다음 키프레임까지 버리고 새 파일로 재개, `plain_cut` 에서도 키프레임을 기다림, 첫 쓰기가 실패한 파일은 남기지 않음, 열기가 계속 실패하면 키프레임마다 다시 시도, 디스크가 계속 가득 찬 경우, 거절된 패킷의 집계. 실제 파일: 폴더가 생긴 뒤 다시 저장 |
+| `NativeSegmentFile` | 쓴 순서대로의 바이트, 길이를 줄인 뒤 이어 쓰기, 같은 이름의 교체, 닫힌 상태의 모든 호출 거절, 빈 버퍼 |
 | `StatusBuilder` | 직전 상태 뒤의 fps, 탈락이 있던 주기와 회복한 주기의 `locked`, 묶음이 없던 주기의 0.00 과 false, 누적값이 다시 시작한 경우 |
 | `StatusReporter` | 주기마다 새 상태 하나, 실패 뒤 재시도 한 번과 그 시각, 재시도도 실패하면 다음 주기까지 보내지 않음, 던지는 전송기에서 생존, 주기를 기다리지 않는 정지 |
 | `CurlStatusSender` (통합) | 보낸 상태가 `GET /status` 로 나옴, 0 바이트가 든 본문과 `Content-Type`, 400 의 사유, 200 이 아닌 여섯 응답과 따라가지 않는 리다이렉트, 없는 서버, 제때 답하지 않는 서버에서 한도 안에 포기, 4 MiB 응답. TLS: 검증되는 서버, 다른 CA 와 없는 CA 파일, 다른 호스트의 인증서, 평문과 TLS 의 엇갈림 |
@@ -905,6 +944,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `SqliteStatusHistory`, `StatusServer` 의 이력 (통합) | 최신순, 빈 이력, 재시작 뒤에도 남음, 상한을 넘은 행의 삭제와 개수, 따옴표와 줄바꿈이 든 문자열, 열 수 없는 파일. 서버: 이력 없는 서버의 503, 받은 상태가 모두 기록됨, 거절된 상태는 기록되지 않음, `limit` 의 경계와 잘못된 값 7 가지, 쓰기와 읽기 실패의 500 |
 | `StatusServer` 의 부하 (통합) | 명령이 브로커를 기다리는 동안의 상태 수신, 스레드가 모두 바쁠 때 기다렸다 처리됨, 스레드와 대기 자리가 모두 찼을 때 즉시 끊김, 쉬는 keep-alive 클라이언트가 스레드를 쥐는 시간. 값을 정한 실험은 `[experiment]` 태그로 따로 돌린다 |
 | TLS (통합) | 시험 안에서 만든 CA 와 인증서로: HTTPS 로 보낸 상태가 저장됨, 다른 CA 의 인증서를 가진 서버에는 보내지 않음, 다른 호스트 이름의 인증서를 가진 서버에는 보내지 않음, 평문과 TLS 를 섞으면 실패, 읽을 수 없는 인증서나 맞지 않는 키로는 서버가 시작하지 않음 |
+| `CapturePipeline` 의 쓰기 실패 | 한 채널의 쓰기가 실패하는 동안 다른 채널은 모두 저장됨, 그 채널은 요청한 키프레임에서 새 파일로 돌아옴 (구간 경계도 인코더의 키프레임도 없는 실행에서 1 초 안팎), 두 파일 모두 단독으로 풀림, 채널별 실패 수의 합이 전체와 같음. 모든 채널이 쓰지 못해도 캡처와 인코딩은 끝까지 돎 |
 | `CapturePipeline` 의 정지 | 인코더가 밀린 상태에서 정지: 한도가 없으면 밀린 것을 전부 저장, 한도가 지나면 남은 것을 버리고 수를 기록하며 한도 근처에서 끝남 |
 | `SensorFileWriter` | 머리 행과 행의 형식, 소수 둘째 자리, 간격마다 새 파일, 세션 동안 이어지는 번호, 세션 시작 전의 표본, 쓸 수 없는 폴더 |
 | `SensorCollector` | 주기마다 한 번 읽기, 최신 표본 보관, 모든 표본의 기록, 세션 폴더가 생기기 전의 표본, 소스가 끝난 뒤의 마지막 표본, 잘못된 설정과 열 수 없는 소스 |
@@ -937,7 +977,7 @@ collection-system/
 │   ├── sensor/                   # SensorCollector
 │   ├── server/                   # status_server executable, StatusServer, StatusStore, IStatusHistory, IControlPublisher
 │   ├── source/                   # IVideoSource and ISensorSource with their sources
-│   ├── storage/                  # SegmentWriter, IndexFile, SensorFileWriter
+│   ├── storage/                  # SegmentWriter, ISegmentFile, NativeSegmentFile, IndexFile, SensorFileWriter
 │   └── util/                     # Logger, TickWaiter, TimeText, ServerUrl
 ├── tests/                        # Catch2 tests and sample data
 ├── tools/                        # integration test, test video generator, convention check, layer check

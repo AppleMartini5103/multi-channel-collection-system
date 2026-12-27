@@ -214,8 +214,10 @@ curl http://127.0.0.1:8080/status
 ```json
 {"collector_id":"collector01","timestamp":"2026-11-29 21:57:06.729","received_at":"2026-11-29 12:57:06.731",
  "state":"running","target_fps":30,
- "channel_status":[{"id":0,"fps":30.0,"queue_length":0},{"id":1,"fps":30.0,"queue_length":0},
-                   {"id":2,"fps":30.0,"queue_length":0},{"id":3,"fps":30.0,"queue_length":0}],
+ "channel_status":[{"id":0,"fps":30.0,"queue_length":0,"storing":true,"write_failures":0},
+                   {"id":1,"fps":30.0,"queue_length":0,"storing":true,"write_failures":0},
+                   {"id":2,"fps":30.0,"queue_length":0,"storing":true,"write_failures":0},
+                   {"id":3,"fps":30.0,"queue_length":0,"storing":true,"write_failures":0}],
  "sync_status":{"max_offset_ms":0.41,"locked":true},
  "sensor_status":{"temperature":24.51,"humidity":60.2,"acceleration":0.03},
  "stored_files":["collector01_20261129_215346/ch0_20261129_215346.h264","..."],
@@ -674,7 +676,7 @@ src/
   pipeline/      CapturePipeline, TickTrigger, FrameClock, FrameSetAssembler, SyncVerifier, StageQueue, LockFreeStageQueue
   source/        IVideoSource and ISensorSource with their implementations
   encoder/       IEncoder, X264Encoder, FfmpegEncoder
-  storage/       SegmentWriter, IndexFile, SensorFileWriter
+  storage/       SegmentWriter, ISegmentFile, NativeSegmentFile, IndexFile, SensorFileWriter
   sensor/        SensorCollector
   network/       StatusReporter, HTTP and MQTT status senders, MqttClient, address checks
   protocol/      status JSON and control JSON, shared by the collector and the server

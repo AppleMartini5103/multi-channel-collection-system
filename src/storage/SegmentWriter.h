@@ -4,12 +4,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "encoder/IEncoder.h"
 #include "model/SegmentCutMode.h"
+#include "storage/ISegmentFile.h"
 
 // one finished file, as written to the index
 struct segment_record {
@@ -31,6 +32,7 @@ struct segment_writer_config {
     uint64_t segmentTicks = 0;  // length of one file in capture ticks: interval in seconds * fps
     segment_cut_mode cutMode = segment_cut_mode::force_keyframe;
     std::chrono::system_clock::time_point tickZeroTime;  // wall clock time of tick 0, for the file names
+    segment_file_factory_t makeFile;  // makes the file of a segment. empty: a file of the operating system
 };
 
 /**
@@ -38,6 +40,10 @@ struct segment_writer_config {
  *
  * the boundary is counted in capture ticks, so it does not depend on when the store thread runs.
  * file I/O blocks: use from the store thread only
+ *
+ * a failed open or write does not end the channel (design 4.16): the file is closed with what was
+ * written, the packets up to the next keyframe are dropped and counted, and that keyframe starts
+ * a new file
  */
 class SegmentWriter {
 public:
@@ -49,9 +55,24 @@ public:
 
     /**
      * @param closed a record is appended for every file this call finished
-     * @return false when the packet could not be written. the reason is logged
+     * @return false when the packet was not stored. the start and the end of a failure are logged
      */
     bool write(const encoded_packet& packet, std::vector<segment_record>& closed);
+
+    /**
+     * @return false from a failed open or write until a keyframe is stored again
+     */
+    bool isStoring() const;
+
+    /**
+     * @return true while only a keyframe can be stored: the caller may ask the encoder for one
+     */
+    bool needsKeyframe() const;
+
+    /**
+     * @return packets of this channel that were not stored since the writer was made
+     */
+    uint64_t get_failure_total() const;
 
     /**
      * @brief finishes the file in progress
@@ -61,9 +82,14 @@ public:
 private:
     bool openSegment(const encoded_packet& packet);
     void closeSegment(std::vector<segment_record>& closed);
+    void abandonSegment(std::vector<segment_record>& closed);
+    bool dropPacket();
 
     segment_writer_config _config;
-    std::ofstream _file;
+    std::unique_ptr<ISegmentFile> _file;
     segment_record _current;
     bool _isOpen;
+    bool _awaitingKeyframe;      // a failure happened: nothing is stored before the next keyframe
+    uint64_t _failureTotal;      // packets not stored since the writer was made
+    uint64_t _lostSinceFailure;  // packets not stored since the failure in progress began
 };

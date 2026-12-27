@@ -352,6 +352,7 @@ add_library(collector_core STATIC
   src/encoder/X264Encoder.cpp
   # storage
   src/storage/IndexFile.cpp
+  src/storage/NativeSegmentFile.cpp
   src/storage/SegmentWriter.cpp
   src/storage/SensorFileWriter.cpp
 )
@@ -407,6 +408,7 @@ add_executable(collector_tests
   tests/NetworkStreamVideoSourceTest.cpp
   tests/JitterBufferVideoSourceTest.cpp
   tests/ReadAheadVideoSourceTest.cpp
+  tests/NativeSegmentFileTest.cpp
   tests/SegmentWriterTest.cpp
   tests/SensorCollectorTest.cpp
   tests/SensorFileWriterTest.cpp

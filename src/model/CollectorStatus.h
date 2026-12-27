@@ -42,6 +42,9 @@ struct channel_report {
     size_t id = 0;
     double fps = 0.0;          // frames captured per second since the previous status
     uint64_t queueLength = 0;  // frames of this channel waiting for the encode stage, right now
+    // false from a failed write until the channel is stored again (design 4.16, user decision 2026-12-27)
+    bool storing = true;
+    uint64_t writeFailures = 0;  // packets of this channel that were not stored, since the start
 };
 
 // what the collector reports to the server and the broker (assignment 3.4, user decision 2026-11-29).
