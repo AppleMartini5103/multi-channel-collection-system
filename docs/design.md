@@ -838,6 +838,8 @@ build_project_window.bat            REM configure, build, run the tests
 build_project_window.bat rebuild    REM wipe build\ first
 ```
 
+`build_project_window.bat` 은 구성과 빌드를 코드 페이지 65001 에서 하고 끝나면 콘솔을 원래대로 돌려놓는다. 컴파일러는 "포함 파일" 안내 문구를 콘솔의 코드 페이지로 쓰고, Ninja 는 그 문구로만 소스가 어느 헤더에 의존하는지 안다. 구성할 때와 다른 코드 페이지에서 빌드하면 문구를 알아보지 못해 헤더를 하나도 기록하지 못하고, 그 뒤로 헤더만 고친 변경을 놓친다. 파일 두 개짜리 프로젝트로 확인했다 (2026-12-27): 구성과 빌드가 949 와 65001 로 엇갈린 두 경우에만 헤더 수정 뒤에 `no work to do` 가 나왔다. 스크립트가 구성한 `build\` 에는 표시 파일 (`.configured_under_code_page_65001`) 을 두고, 표시가 없는 폴더는 한 번 새로 만든다. 스크립트를 거치지 않고 `cmake --build build` 를 직접 돌릴 때는 같은 코드 페이지의 콘솔이어야 한다.
+
 | Library | Version | Purpose | 상태 |
 | --- | --- | --- | --- |
 | libuv | 1.51.0 | 이벤트 루프. 프로젝트와 함께 소스에서 빌드 | 사용 중 |
