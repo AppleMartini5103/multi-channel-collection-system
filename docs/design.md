@@ -122,6 +122,23 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | `MqttClient` | 감시 1 개와 라이브러리의 스레드 | 이벤트 | 브로커 연결을 유지하고, 받은 명령을 검사해 큐로 넘긴다 |
 | `StatusServer` (별도 프로그램) | 작업 4 개 | 요청이 올 때 | 상태를 받아 보관하고, 조회에 답하고, 명령을 브로커로 발행한다 |
 
+`CapturePipeline` 은 스레드를 세우고 끝을 모으는 일만 한다. 단계마다 하는 일은 단계 클래스에 있다 (2026-12-27 에 나눔. 고치기 전에는 한 클래스의 세 함수였다).
+
+| 클래스 | 스레드 | 책임 | 아는 것 |
+| --- | --- | --- | --- |
+| `CapturePipeline` | 부르는 쪽 | 설정 검사, 단계 스레드의 시작과 합류, 단계가 던진 예외를 결과로 모음 | 단계 클래스 셋과 `StageContext` |
+| `CaptureStage` | 채널마다 1 개 | 소스를 열고, 눈금마다 그림에 시각을 찍어 프레임 큐에 넣는다 | `IVideoSource`, `StageContext` |
+| `EncodeStage` | 1 개 | 프레임을 눈금별로 묶어 검증하고, 통과한 묶음을 인코딩해 패킷 큐에 넣는다 | `IEncoder`, `FrameSetAssembler`, `SyncVerifier`, `StageContext` |
+| `StoreStage` | 1 개 | 패킷을 구간 파일에 쓰고 색인을 남긴다. 쓰기가 실패한 채널의 키프레임을 요청한다 | `SegmentWriter`, `IndexFile`, `StageContext` |
+| `StageContext` | 없음 (여러 스레드가 부름) | 단계들이 함께 쓰는 것: 두 큐, 시작 관문과 공통 시계, 정지 요청, 상태 | `IStageQueue`, `TickTrigger`, `FrameClock` |
+
+나눈 근거:
+
+- 단계는 서로를 모른다. 앞 단계의 출력 큐와 뒤 단계의 입력 큐만 안다 (파이프와 필터). 한 단계의 내부를 바꿔도 다른 단계의 코드는 그대로다.
+- 여러 스레드가 함께 쓰는 변수는 `StageContext` 한 곳에 모았다. 어떤 변수를 어떤 잠금이 지키는지가 한 클래스 안에서 닫힌다. 고치기 전에는 세 함수가 같은 클래스의 멤버를 모두 볼 수 있어, 함수 하나를 읽어서는 그 변수를 누가 더 쓰는지 알 수 없었다.
+- 단계 하나를 스레드 없이 시험할 수 있다. 큐에 손으로 넣고 `run()` 을 부른 뒤 반대쪽 큐나 파일을 본다. 고치기 전에는 캡처부터 저장까지 다 돌려야 인코딩 단계 하나를 볼 수 있었다.
+- 바깥에서 보는 동작은 그대로다. `CapturePipeline` 의 공개 함수, 설정, 상태, 로그, 파일 형식을 바꾸지 않았다.
+
 처음 설계는 libuv 이벤트 루프 하나에 컴포넌트를 올리는 것이었고, 그 뼈대 (`UvLoop`, `MessageBus`, `StateSlot`) 를 먼저 만들었다. 채택하지 않았고 2026-12-27 에 코드와 libuv 를 뺐다 (사용자 결정 2026-12-27, 경과는 `docs/experiments` 28 절). 이벤트 루프는 기다림이 많고 계산이 짧은 일 (소켓, 타이머) 을 스레드 하나에 모으는 구조다. 이 시스템의 일은 반대다. 영상 해독, 인코딩, 파일 쓰기는 CPU 나 디스크를 오래 쥐는 블로킹 작업이라 루프에 올리면 루프 전체가 멈춘다. 그래서 과제 3.2 가 요구한 대로 단계마다 전용 스레드를 두고 상한 있는 큐로 이었다. 루프가 맡으려던 일 가운데 남는 것은 "결정은 한 곳에서" 뿐이고, 그것은 주 스레드가 한다. 파이프라인을 세우고 내리는 결정은 주 스레드 하나만 하고, 다른 스레드의 요청은 상한이 있는 큐로만 들어온다. 쓰지 않는 코드를 남겨 두면 읽는 사람이 구조를 잘못 짐작하고, 빌드와 정적 분석이 쓰지 않는 것까지 떠안는다.
 
 ### 3.4 스레드 모델
@@ -299,16 +316,23 @@ classDiagram
     IControlTarget <|.. CollectorController
     CollectorController *-- CapturePipeline
     CollectorController *-- SensorCollector
-    CapturePipeline o-- IVideoSource
-    CapturePipeline o-- IEncoder
-    CapturePipeline *-- TickTrigger
-    CapturePipeline *-- FrameSetAssembler
-    CapturePipeline *-- SyncVerifier
-    CapturePipeline *-- SegmentWriter
+    CapturePipeline *-- StageContext
+    CapturePipeline *-- CaptureStage
+    CapturePipeline *-- EncodeStage
+    CapturePipeline *-- StoreStage
+    CaptureStage o-- IVideoSource
+    CaptureStage o-- StageContext
+    EncodeStage o-- StageContext
+    StoreStage o-- StageContext
+    EncodeStage o-- IEncoder
+    StageContext *-- TickTrigger
+    EncodeStage *-- FrameSetAssembler
+    EncodeStage *-- SyncVerifier
+    StoreStage *-- SegmentWriter
     SegmentWriter *-- ISegmentFile
     ISegmentFile <|.. NativeSegmentFile
-    CapturePipeline *-- IndexFile
-    CapturePipeline *-- IStageQueue
+    StoreStage *-- IndexFile
+    StageContext *-- IStageQueue
     IStageQueue <|.. StageQueue
     IStageQueue <|.. LockFreeStageQueue
     SensorCollector o-- ISensorSource
@@ -1034,7 +1058,7 @@ collection-system/
 │   ├── encoder/                  # IEncoder, X264Encoder, FfmpegEncoder
 │   ├── model/                    # VideoFrame, DecodedPicture, SensorSample, ValueRange, SegmentCutMode, CaptureLimits, CollectorStatus
 │   ├── network/                  # StatusReporter, IStatusSender and its senders, MqttClient
-│   ├── pipeline/                 # CapturePipeline, TickTrigger, IStageQueue, StageQueue, LockFreeStageQueue, FrameClock, FrameSetAssembler, SyncVerifier
+│   ├── pipeline/                 # CapturePipeline, CaptureStage, EncodeStage, StoreStage, StageContext, TickTrigger, IStageQueue, StageQueue, LockFreeStageQueue, FrameClock, FrameSetAssembler, SyncVerifier
 │   ├── protocol/                 # StatusJson, ControlCommand
 │   ├── sensor/                   # SensorCollector
 │   ├── server/                   # status_server executable, StatusServer, StatusStore, IStatusHistory, IControlPublisher
