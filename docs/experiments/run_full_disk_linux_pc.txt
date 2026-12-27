@@ -1,0 +1,345 @@
+[I][00:47:32.762][128253] [config ][CFG ] loaded collector_id=collector01 channels=4 fps=30 preset=veryfast zerolatency=false segment_s=10 cut_mode=force_keyframe queue_frame_sets=8 queue_packets=64 queue_backend=mutex tick_wait=spin rejected_set=drop
+[I][00:47:32.762][128253] [app    ][CMD ] action action=start count=0 running=false effects=1
+[I][00:47:32.762][128253] [app    ][LIFE] pipeline started channels=4 fps=30 segment_s=10 cut_mode=force_keyframe
+[I][00:47:32.762][128253] [sensor ][LIFE] opened source=simulated_sensor seed=1
+[I][00:47:32.762][128253] [sensor ][LIFE] sensor collector started source=simulated_sensor period_ms=100
+[I][00:47:32.762][128253] [app    ][LIFE] collection started channels=4
+[I][00:47:32.763][128253] [mqtt   ][LIFE] mqtt client started broker=tcp://127.0.0.1:1883 client_id=collector01
+[I][00:47:32.764][128265] [mqtt   ][NET ] connected broker=tcp://127.0.0.1:1883 client_id=collector01
+[I][00:47:32.764][128265] [mqtt   ][NET ] subscribed topic=video/control qos=1
+[I][00:47:32.764][128253] [status ][CFG ] http client sender=curl_status_sender
+[I][00:47:32.764][128253] [status ][LIFE] status reporter started senders=2 period_ms=20000 retry_delay_ms=10000
+[I][00:47:32.772][128256] [capture][LIFE] opened url=output/testvideo/ch1_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][00:47:32.772][128255] [capture][LIFE] opened url=output/testvideo/ch0_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][00:47:32.772][128255] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][00:47:32.772][128256] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][00:47:32.772][128258] [capture][LIFE] opened url=output/testvideo/ch3_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][00:47:32.772][128257] [capture][LIFE] opened url=output/testvideo/ch2_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][00:47:32.772][128258] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][00:47:32.772][128257] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][00:47:32.794][128255] [capture][LIFE] first picture channel=0 first_read_ms=20 dropped_before_start=0
+[I][00:47:32.794][128256] [capture][LIFE] first picture channel=1 first_read_ms=21 dropped_before_start=0
+[I][00:47:32.794][128257] [capture][LIFE] first picture channel=2 first_read_ms=21 dropped_before_start=0
+[I][00:47:32.794][128258] [capture][LIFE] first picture channel=3 first_read_ms=21 dropped_before_start=0
+[I][00:47:32.810][128259] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][00:47:32.828][128259] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][00:47:32.838][128259] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][00:47:32.846][128259] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][00:47:34.084][128260] [store  ][LIFE] segment opened channel=0 segment=0 file=ch0_20261228_004732.h264 keyframe=true
+[I][00:47:34.084][128260] [store  ][LIFE] segment opened channel=1 segment=0 file=ch1_20261228_004732.h264 keyframe=true
+[I][00:47:34.084][128260] [store  ][LIFE] segment opened channel=2 segment=0 file=ch2_20261228_004732.h264 keyframe=true
+[I][00:47:34.084][128260] [store  ][LIFE] segment opened channel=3 segment=0 file=ch3_20261228_004732.h264 keyframe=true
+[I][00:47:44.077][128260] [store  ][LIFE] segment closed channel=0 segment=0 file=ch0_20261228_004732.h264 packets=300 bytes=6108665 sync_us=80
+[I][00:47:44.077][128260] [store  ][LIFE] segment opened channel=0 segment=1 file=ch0_20261228_004742.h264 keyframe=true
+[I][00:47:44.077][128260] [store  ][LIFE] segment closed channel=1 segment=0 file=ch1_20261228_004732.h264 packets=300 bytes=6108665 sync_us=6
+[I][00:47:44.077][128260] [store  ][LIFE] segment opened channel=1 segment=1 file=ch1_20261228_004742.h264 keyframe=true
+[I][00:47:44.077][128260] [store  ][LIFE] segment closed channel=2 segment=0 file=ch2_20261228_004732.h264 packets=300 bytes=6108665 sync_us=4
+[I][00:47:44.077][128260] [store  ][LIFE] segment opened channel=2 segment=1 file=ch2_20261228_004742.h264 keyframe=true
+[I][00:47:44.077][128260] [store  ][LIFE] segment closed channel=3 segment=0 file=ch3_20261228_004732.h264 packets=300 bytes=6108665 sync_us=4
+[I][00:47:44.077][128260] [store  ][LIFE] segment opened channel=3 segment=1 file=ch3_20261228_004742.h264 keyframe=true
+[E][00:47:51.207][128260] [store  ][SYS ] storing stopped reason=write_failed channel=3 tick=514 file=ch3_20261228_004742.h264
+[I][00:47:51.207][128260] [store  ][LIFE] segment closed channel=3 segment=1 file=ch3_20261228_004742.h264 packets=214 bytes=4349699 sync_us=80
+[E][00:47:51.239][128260] [store  ][SYS ] storing stopped reason=write_failed channel=0 tick=516 file=ch0_20261228_004742.h264
+[I][00:47:51.239][128260] [store  ][LIFE] segment closed channel=0 segment=1 file=ch0_20261228_004742.h264 packets=215 bytes=4372736 sync_us=53
+[E][00:47:51.239][128260] [store  ][SYS ] storing stopped reason=write_failed channel=1 tick=516 file=ch1_20261228_004742.h264
+[I][00:47:51.239][128260] [store  ][LIFE] segment closed channel=1 segment=1 file=ch1_20261228_004742.h264 packets=215 bytes=4372736 sync_us=6
+[E][00:47:51.239][128260] [store  ][SYS ] storing stopped reason=write_failed channel=2 tick=516 file=ch2_20261228_004742.h264
+[I][00:47:51.239][128260] [store  ][LIFE] segment closed channel=2 segment=1 file=ch2_20261228_004742.h264 packets=215 bytes=4372736 sync_us=5
+[I][00:47:52.304][128260] [store  ][LIFE] segment opened channel=3 segment=1 file=ch3_20261228_004751.h264 keyframe=true
+[W][00:47:52.304][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004751.h264
+[I][00:47:52.342][128260] [store  ][LIFE] segment opened channel=0 segment=1 file=ch0_20261228_004751.h264 keyframe=true
+[W][00:47:52.342][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004751.h264
+[I][00:47:52.342][128260] [store  ][LIFE] segment opened channel=1 segment=1 file=ch1_20261228_004751.h264 keyframe=true
+[W][00:47:52.342][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004751.h264
+[I][00:47:52.342][128260] [store  ][LIFE] segment opened channel=2 segment=1 file=ch2_20261228_004751.h264 keyframe=true
+[W][00:47:52.342][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004751.h264
+[I][00:47:52.800][128253] [app    ][STAT] channel id=0 fps=30.00 captured=595 queue_length=0 skipped_ticks=0 worst_read_us=20 worst_lateness_us=4 storing=false write_failures=47 picture_age_us=155331 worst_picture_age_us=297772
+[I][00:47:52.800][128253] [app    ][STAT] channel id=1 fps=30.00 captured=595 queue_length=0 skipped_ticks=0 worst_read_us=14 worst_lateness_us=4 storing=false write_failures=47 picture_age_us=153763 worst_picture_age_us=296808
+[I][00:47:52.800][128253] [app    ][STAT] channel id=2 fps=30.00 captured=595 queue_length=0 skipped_ticks=0 worst_read_us=18 worst_lateness_us=4 storing=false write_failures=47 picture_age_us=156982 worst_picture_age_us=296877
+[I][00:47:52.800][128253] [app    ][STAT] channel id=3 fps=30.00 captured=595 queue_length=0 skipped_ticks=0 worst_read_us=20 worst_lateness_us=4 storing=false write_failures=48 picture_age_us=156542 worst_picture_age_us=285243
+[I][00:47:52.800][128253] [app    ][STAT] sync verified=595 locked=595 rejected=0 last_offset_us=0 worst_offset_us=1 last_locked=true
+[I][00:47:52.800][128253] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0 backend=mutex
+[I][00:47:52.800][128253] [app    ][STAT] trigger delayed_ticks=0 unwaited_ticks=0
+[I][00:47:52.800][128253] [app    ][STAT] output encoded_sets=594 stored_packets=2059 write_failures=189 discarded_at_stop=0 directory=/dev/shm/cs_full/out/collector01_20261228_004732
+[I][00:47:53.274][128260] [store  ][LIFE] segment opened channel=3 segment=1 file=ch3_20261228_004752.h264 keyframe=true
+[W][00:47:53.275][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004752.h264
+[I][00:47:53.341][128260] [store  ][LIFE] segment opened channel=0 segment=1 file=ch0_20261228_004752.h264 keyframe=true
+[W][00:47:53.341][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004752.h264
+[I][00:47:53.341][128260] [store  ][LIFE] segment opened channel=1 segment=1 file=ch1_20261228_004752.h264 keyframe=true
+[W][00:47:53.341][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004752.h264
+[I][00:47:53.341][128260] [store  ][LIFE] segment opened channel=2 segment=1 file=ch2_20261228_004752.h264 keyframe=true
+[W][00:47:53.341][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004752.h264
+[I][00:47:54.075][128260] [store  ][LIFE] segment opened channel=0 segment=2 file=ch0_20261228_004752.h264 keyframe=true
+[W][00:47:54.075][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004752.h264
+[I][00:47:54.075][128260] [store  ][LIFE] segment opened channel=1 segment=2 file=ch1_20261228_004752.h264 keyframe=true
+[W][00:47:54.075][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004752.h264
+[I][00:47:54.075][128260] [store  ][LIFE] segment opened channel=2 segment=2 file=ch2_20261228_004752.h264 keyframe=true
+[W][00:47:54.075][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004752.h264
+[I][00:47:54.075][128260] [store  ][LIFE] segment opened channel=3 segment=2 file=ch3_20261228_004752.h264 keyframe=true
+[W][00:47:54.075][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004752.h264
+[I][00:47:54.309][128260] [store  ][LIFE] segment opened channel=3 segment=2 file=ch3_20261228_004753.h264 keyframe=true
+[W][00:47:54.309][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004753.h264
+[I][00:47:54.344][128260] [store  ][LIFE] segment opened channel=0 segment=2 file=ch0_20261228_004753.h264 keyframe=true
+[W][00:47:54.344][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004753.h264
+[I][00:47:54.344][128260] [store  ][LIFE] segment opened channel=1 segment=2 file=ch1_20261228_004753.h264 keyframe=true
+[W][00:47:54.344][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004753.h264
+[I][00:47:54.344][128260] [store  ][LIFE] segment opened channel=2 segment=2 file=ch2_20261228_004753.h264 keyframe=true
+[W][00:47:54.344][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004753.h264
+[I][00:47:55.339][128260] [store  ][LIFE] segment opened channel=3 segment=2 file=ch3_20261228_004754.h264 keyframe=true
+[W][00:47:55.340][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004754.h264
+[I][00:47:55.371][128260] [store  ][LIFE] segment opened channel=0 segment=2 file=ch0_20261228_004754.h264 keyframe=true
+[W][00:47:55.372][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004754.h264
+[I][00:47:55.372][128260] [store  ][LIFE] segment opened channel=1 segment=2 file=ch1_20261228_004754.h264 keyframe=true
+[W][00:47:55.372][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004754.h264
+[I][00:47:55.372][128260] [store  ][LIFE] segment opened channel=2 segment=2 file=ch2_20261228_004754.h264 keyframe=true
+[W][00:47:55.372][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004754.h264
+[I][00:47:56.344][128260] [store  ][LIFE] segment opened channel=0 segment=2 file=ch0_20261228_004755.h264 keyframe=true
+[W][00:47:56.344][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004755.h264
+[I][00:47:56.344][128260] [store  ][LIFE] segment opened channel=1 segment=2 file=ch1_20261228_004755.h264 keyframe=true
+[W][00:47:56.345][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004755.h264
+[I][00:47:56.345][128260] [store  ][LIFE] segment opened channel=2 segment=2 file=ch2_20261228_004755.h264 keyframe=true
+[W][00:47:56.345][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004755.h264
+[I][00:47:56.345][128260] [store  ][LIFE] segment opened channel=3 segment=2 file=ch3_20261228_004755.h264 keyframe=true
+[W][00:47:56.345][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004755.h264
+[I][00:47:57.340][128260] [store  ][LIFE] segment opened channel=0 segment=2 file=ch0_20261228_004756.h264 keyframe=true
+[W][00:47:57.340][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004756.h264
+[I][00:47:57.340][128260] [store  ][LIFE] segment opened channel=1 segment=2 file=ch1_20261228_004756.h264 keyframe=true
+[W][00:47:57.340][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004756.h264
+[I][00:47:57.340][128260] [store  ][LIFE] segment opened channel=2 segment=2 file=ch2_20261228_004756.h264 keyframe=true
+[W][00:47:57.340][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004756.h264
+[I][00:47:57.341][128260] [store  ][LIFE] segment opened channel=3 segment=2 file=ch3_20261228_004756.h264 keyframe=true
+[W][00:47:57.341][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004756.h264
+[I][00:47:58.341][128260] [store  ][LIFE] segment opened channel=0 segment=2 file=ch0_20261228_004757.h264 keyframe=true
+[W][00:47:58.341][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004757.h264
+[I][00:47:58.341][128260] [store  ][LIFE] segment opened channel=1 segment=2 file=ch1_20261228_004757.h264 keyframe=true
+[W][00:47:58.341][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004757.h264
+[I][00:47:58.341][128260] [store  ][LIFE] segment opened channel=2 segment=2 file=ch2_20261228_004757.h264 keyframe=true
+[W][00:47:58.341][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004757.h264
+[I][00:47:58.341][128260] [store  ][LIFE] segment opened channel=3 segment=2 file=ch3_20261228_004757.h264 keyframe=true
+[W][00:47:58.341][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004757.h264
+[I][00:47:59.375][128260] [store  ][LIFE] segment opened channel=0 segment=2 file=ch0_20261228_004758.h264 keyframe=true
+[W][00:47:59.375][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004758.h264
+[I][00:47:59.375][128260] [store  ][LIFE] segment opened channel=1 segment=2 file=ch1_20261228_004758.h264 keyframe=true
+[W][00:47:59.375][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004758.h264
+[I][00:47:59.375][128260] [store  ][LIFE] segment opened channel=2 segment=2 file=ch2_20261228_004758.h264 keyframe=true
+[W][00:47:59.375][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004758.h264
+[I][00:47:59.375][128260] [store  ][LIFE] segment opened channel=3 segment=2 file=ch3_20261228_004758.h264 keyframe=true
+[W][00:47:59.375][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004758.h264
+[I][00:48:00.375][128260] [store  ][LIFE] segment opened channel=0 segment=2 file=ch0_20261228_004759.h264 keyframe=true
+[W][00:48:00.376][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004759.h264
+[I][00:48:00.376][128260] [store  ][LIFE] segment opened channel=1 segment=2 file=ch1_20261228_004759.h264 keyframe=true
+[W][00:48:00.376][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004759.h264
+[I][00:48:00.376][128260] [store  ][LIFE] segment opened channel=2 segment=2 file=ch2_20261228_004759.h264 keyframe=true
+[W][00:48:00.376][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004759.h264
+[I][00:48:00.376][128260] [store  ][LIFE] segment opened channel=3 segment=2 file=ch3_20261228_004759.h264 keyframe=true
+[W][00:48:00.376][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004759.h264
+[I][00:48:01.439][128260] [store  ][LIFE] segment opened channel=0 segment=2 file=ch0_20261228_004800.h264 keyframe=true
+[W][00:48:01.439][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004800.h264
+[I][00:48:01.439][128260] [store  ][LIFE] segment opened channel=1 segment=2 file=ch1_20261228_004800.h264 keyframe=true
+[W][00:48:01.439][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004800.h264
+[I][00:48:01.439][128260] [store  ][LIFE] segment opened channel=2 segment=2 file=ch2_20261228_004800.h264 keyframe=true
+[W][00:48:01.439][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004800.h264
+[I][00:48:01.439][128260] [store  ][LIFE] segment opened channel=3 segment=2 file=ch3_20261228_004800.h264 keyframe=true
+[W][00:48:01.439][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004800.h264
+[I][00:48:02.444][128260] [store  ][LIFE] segment opened channel=0 segment=2 file=ch0_20261228_004801.h264 keyframe=true
+[W][00:48:02.444][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004801.h264
+[I][00:48:02.444][128260] [store  ][LIFE] segment opened channel=1 segment=2 file=ch1_20261228_004801.h264 keyframe=true
+[W][00:48:02.444][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004801.h264
+[I][00:48:02.444][128260] [store  ][LIFE] segment opened channel=2 segment=2 file=ch2_20261228_004801.h264 keyframe=true
+[W][00:48:02.444][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004801.h264
+[I][00:48:02.444][128260] [store  ][LIFE] segment opened channel=3 segment=2 file=ch3_20261228_004801.h264 keyframe=true
+[W][00:48:02.444][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004801.h264
+[I][00:48:03.472][128260] [store  ][LIFE] segment opened channel=0 segment=2 file=ch0_20261228_004802.h264 keyframe=true
+[W][00:48:03.472][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004802.h264
+[I][00:48:03.473][128260] [store  ][LIFE] segment opened channel=1 segment=2 file=ch1_20261228_004802.h264 keyframe=true
+[W][00:48:03.473][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004802.h264
+[I][00:48:03.473][128260] [store  ][LIFE] segment opened channel=2 segment=2 file=ch2_20261228_004802.h264 keyframe=true
+[W][00:48:03.473][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004802.h264
+[I][00:48:03.473][128260] [store  ][LIFE] segment opened channel=3 segment=2 file=ch3_20261228_004802.h264 keyframe=true
+[W][00:48:03.473][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004802.h264
+[I][00:48:04.075][128260] [store  ][LIFE] segment opened channel=0 segment=3 file=ch0_20261228_004802.h264 keyframe=true
+[W][00:48:04.075][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004802.h264
+[I][00:48:04.076][128260] [store  ][LIFE] segment opened channel=1 segment=3 file=ch1_20261228_004802.h264 keyframe=true
+[W][00:48:04.076][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004802.h264
+[I][00:48:04.076][128260] [store  ][LIFE] segment opened channel=2 segment=3 file=ch2_20261228_004802.h264 keyframe=true
+[W][00:48:04.076][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004802.h264
+[I][00:48:04.076][128260] [store  ][LIFE] segment opened channel=3 segment=3 file=ch3_20261228_004802.h264 keyframe=true
+[W][00:48:04.076][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004802.h264
+[I][00:48:04.471][128260] [store  ][LIFE] segment opened channel=0 segment=3 file=ch0_20261228_004803.h264 keyframe=true
+[W][00:48:04.471][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004803.h264
+[I][00:48:04.471][128260] [store  ][LIFE] segment opened channel=1 segment=3 file=ch1_20261228_004803.h264 keyframe=true
+[W][00:48:04.471][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004803.h264
+[I][00:48:04.472][128260] [store  ][LIFE] segment opened channel=2 segment=3 file=ch2_20261228_004803.h264 keyframe=true
+[W][00:48:04.472][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004803.h264
+[I][00:48:04.472][128260] [store  ][LIFE] segment opened channel=3 segment=3 file=ch3_20261228_004803.h264 keyframe=true
+[W][00:48:04.472][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004803.h264
+[I][00:48:05.474][128260] [store  ][LIFE] segment opened channel=0 segment=3 file=ch0_20261228_004804.h264 keyframe=true
+[W][00:48:05.474][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004804.h264
+[I][00:48:05.474][128260] [store  ][LIFE] segment opened channel=1 segment=3 file=ch1_20261228_004804.h264 keyframe=true
+[W][00:48:05.474][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004804.h264
+[I][00:48:05.474][128260] [store  ][LIFE] segment opened channel=2 segment=3 file=ch2_20261228_004804.h264 keyframe=true
+[W][00:48:05.474][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004804.h264
+[I][00:48:05.474][128260] [store  ][LIFE] segment opened channel=3 segment=3 file=ch3_20261228_004804.h264 keyframe=true
+[W][00:48:05.474][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004804.h264
+[I][00:48:06.477][128260] [store  ][LIFE] segment opened channel=0 segment=3 file=ch0_20261228_004805.h264 keyframe=true
+[W][00:48:06.477][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004805.h264
+[I][00:48:06.477][128260] [store  ][LIFE] segment opened channel=1 segment=3 file=ch1_20261228_004805.h264 keyframe=true
+[W][00:48:06.477][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004805.h264
+[I][00:48:06.477][128260] [store  ][LIFE] segment opened channel=2 segment=3 file=ch2_20261228_004805.h264 keyframe=true
+[W][00:48:06.477][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004805.h264
+[I][00:48:06.477][128260] [store  ][LIFE] segment opened channel=3 segment=3 file=ch3_20261228_004805.h264 keyframe=true
+[W][00:48:06.477][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004805.h264
+[I][00:48:07.513][128260] [store  ][LIFE] segment opened channel=0 segment=3 file=ch0_20261228_004806.h264 keyframe=true
+[W][00:48:07.513][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004806.h264
+[I][00:48:07.513][128260] [store  ][LIFE] segment opened channel=1 segment=3 file=ch1_20261228_004806.h264 keyframe=true
+[W][00:48:07.513][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004806.h264
+[I][00:48:07.513][128260] [store  ][LIFE] segment opened channel=2 segment=3 file=ch2_20261228_004806.h264 keyframe=true
+[W][00:48:07.513][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004806.h264
+[I][00:48:07.514][128260] [store  ][LIFE] segment opened channel=3 segment=3 file=ch3_20261228_004806.h264 keyframe=true
+[W][00:48:07.514][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004806.h264
+[I][00:48:08.472][128260] [store  ][LIFE] segment opened channel=0 segment=3 file=ch0_20261228_004807.h264 keyframe=true
+[W][00:48:08.472][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004807.h264
+[I][00:48:08.472][128260] [store  ][LIFE] segment opened channel=1 segment=3 file=ch1_20261228_004807.h264 keyframe=true
+[W][00:48:08.473][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004807.h264
+[I][00:48:08.473][128260] [store  ][LIFE] segment opened channel=2 segment=3 file=ch2_20261228_004807.h264 keyframe=true
+[W][00:48:08.473][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004807.h264
+[I][00:48:08.473][128260] [store  ][LIFE] segment opened channel=3 segment=3 file=ch3_20261228_004807.h264 keyframe=true
+[W][00:48:08.473][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004807.h264
+[I][00:48:09.510][128260] [store  ][LIFE] segment opened channel=0 segment=3 file=ch0_20261228_004808.h264 keyframe=true
+[W][00:48:09.510][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004808.h264
+[I][00:48:09.510][128260] [store  ][LIFE] segment opened channel=1 segment=3 file=ch1_20261228_004808.h264 keyframe=true
+[W][00:48:09.510][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004808.h264
+[I][00:48:09.510][128260] [store  ][LIFE] segment opened channel=2 segment=3 file=ch2_20261228_004808.h264 keyframe=true
+[W][00:48:09.510][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004808.h264
+[I][00:48:09.510][128260] [store  ][LIFE] segment opened channel=3 segment=3 file=ch3_20261228_004808.h264 keyframe=true
+[W][00:48:09.510][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004808.h264
+[I][00:48:10.541][128260] [store  ][LIFE] segment opened channel=0 segment=3 file=ch0_20261228_004809.h264 keyframe=true
+[W][00:48:10.541][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004809.h264
+[I][00:48:10.541][128260] [store  ][LIFE] segment opened channel=1 segment=3 file=ch1_20261228_004809.h264 keyframe=true
+[W][00:48:10.541][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004809.h264
+[I][00:48:10.541][128260] [store  ][LIFE] segment opened channel=2 segment=3 file=ch2_20261228_004809.h264 keyframe=true
+[W][00:48:10.541][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004809.h264
+[I][00:48:10.541][128260] [store  ][LIFE] segment opened channel=3 segment=3 file=ch3_20261228_004809.h264 keyframe=true
+[W][00:48:10.541][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004809.h264
+[I][00:48:11.571][128260] [store  ][LIFE] segment opened channel=0 segment=3 file=ch0_20261228_004810.h264 keyframe=true
+[W][00:48:11.571][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004810.h264
+[I][00:48:11.571][128260] [store  ][LIFE] segment opened channel=1 segment=3 file=ch1_20261228_004810.h264 keyframe=true
+[W][00:48:11.572][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004810.h264
+[I][00:48:11.572][128260] [store  ][LIFE] segment opened channel=2 segment=3 file=ch2_20261228_004810.h264 keyframe=true
+[W][00:48:11.572][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004810.h264
+[I][00:48:11.572][128260] [store  ][LIFE] segment opened channel=3 segment=3 file=ch3_20261228_004810.h264 keyframe=true
+[W][00:48:11.572][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004810.h264
+[I][00:48:12.509][128260] [store  ][LIFE] segment opened channel=0 segment=3 file=ch0_20261228_004811.h264 keyframe=true
+[W][00:48:12.509][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004811.h264
+[I][00:48:12.509][128260] [store  ][LIFE] segment opened channel=1 segment=3 file=ch1_20261228_004811.h264 keyframe=true
+[W][00:48:12.509][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004811.h264
+[I][00:48:12.509][128260] [store  ][LIFE] segment opened channel=2 segment=3 file=ch2_20261228_004811.h264 keyframe=true
+[W][00:48:12.509][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004811.h264
+[I][00:48:12.509][128260] [store  ][LIFE] segment opened channel=3 segment=3 file=ch3_20261228_004811.h264 keyframe=true
+[W][00:48:12.509][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004811.h264
+[I][00:48:12.840][128253] [app    ][STAT] channel id=0 fps=30.00 captured=1196 queue_length=0 skipped_ticks=0 worst_read_us=20 worst_lateness_us=4 storing=false write_failures=648 picture_age_us=157246 worst_picture_age_us=297772
+[I][00:48:12.840][128253] [app    ][STAT] channel id=1 fps=30.00 captured=1196 queue_length=0 skipped_ticks=0 worst_read_us=23 worst_lateness_us=4 storing=false write_failures=648 picture_age_us=159414 worst_picture_age_us=296808
+[I][00:48:12.840][128253] [app    ][STAT] channel id=2 fps=30.00 captured=1196 queue_length=0 skipped_ticks=0 worst_read_us=18 worst_lateness_us=4 storing=false write_failures=648 picture_age_us=157449 worst_picture_age_us=296877
+[I][00:48:12.840][128253] [app    ][STAT] channel id=3 fps=30.00 captured=1196 queue_length=0 skipped_ticks=0 worst_read_us=20 worst_lateness_us=4 storing=false write_failures=649 picture_age_us=156733 worst_picture_age_us=285243
+[I][00:48:12.840][128253] [app    ][STAT] sync verified=1196 locked=1196 rejected=0 last_offset_us=0 worst_offset_us=1 last_locked=true
+[I][00:48:12.840][128253] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0 backend=mutex
+[I][00:48:12.840][128253] [app    ][STAT] trigger delayed_ticks=0 unwaited_ticks=0
+[I][00:48:12.840][128253] [app    ][STAT] output encoded_sets=1195 stored_packets=2059 write_failures=2593 discarded_at_stop=0 directory=/dev/shm/cs_full/out/collector01_20261228_004732
+[I][00:48:13.539][128260] [store  ][LIFE] segment opened channel=0 segment=3 file=ch0_20261228_004812.h264 keyframe=true
+[W][00:48:13.540][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004812.h264
+[I][00:48:13.540][128260] [store  ][LIFE] segment opened channel=1 segment=3 file=ch1_20261228_004812.h264 keyframe=true
+[W][00:48:13.540][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004812.h264
+[I][00:48:13.540][128260] [store  ][LIFE] segment opened channel=2 segment=3 file=ch2_20261228_004812.h264 keyframe=true
+[W][00:48:13.540][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004812.h264
+[I][00:48:13.540][128260] [store  ][LIFE] segment opened channel=3 segment=3 file=ch3_20261228_004812.h264 keyframe=true
+[W][00:48:13.540][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004812.h264
+[I][00:48:14.072][128260] [store  ][LIFE] segment opened channel=0 segment=4 file=ch0_20261228_004812.h264 keyframe=true
+[W][00:48:14.073][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004812.h264
+[I][00:48:14.073][128260] [store  ][LIFE] segment opened channel=1 segment=4 file=ch1_20261228_004812.h264 keyframe=true
+[W][00:48:14.073][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004812.h264
+[I][00:48:14.073][128260] [store  ][LIFE] segment opened channel=2 segment=4 file=ch2_20261228_004812.h264 keyframe=true
+[W][00:48:14.073][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004812.h264
+[I][00:48:14.073][128260] [store  ][LIFE] segment opened channel=3 segment=4 file=ch3_20261228_004812.h264 keyframe=true
+[W][00:48:14.073][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004812.h264
+[I][00:48:14.576][128260] [store  ][LIFE] segment opened channel=0 segment=4 file=ch0_20261228_004813.h264 keyframe=true
+[W][00:48:14.576][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004813.h264
+[I][00:48:14.576][128260] [store  ][LIFE] segment opened channel=1 segment=4 file=ch1_20261228_004813.h264 keyframe=true
+[W][00:48:14.576][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004813.h264
+[I][00:48:14.576][128260] [store  ][LIFE] segment opened channel=2 segment=4 file=ch2_20261228_004813.h264 keyframe=true
+[W][00:48:14.576][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004813.h264
+[I][00:48:14.576][128260] [store  ][LIFE] segment opened channel=3 segment=4 file=ch3_20261228_004813.h264 keyframe=true
+[W][00:48:14.576][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004813.h264
+[I][00:48:15.575][128260] [store  ][LIFE] segment opened channel=0 segment=4 file=ch0_20261228_004814.h264 keyframe=true
+[W][00:48:15.575][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=0 file=ch0_20261228_004814.h264
+[I][00:48:15.575][128260] [store  ][LIFE] segment opened channel=1 segment=4 file=ch1_20261228_004814.h264 keyframe=true
+[W][00:48:15.575][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=1 file=ch1_20261228_004814.h264
+[I][00:48:15.576][128260] [store  ][LIFE] segment opened channel=2 segment=4 file=ch2_20261228_004814.h264 keyframe=true
+[W][00:48:15.576][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=2 file=ch2_20261228_004814.h264
+[I][00:48:15.576][128260] [store  ][LIFE] segment opened channel=3 segment=4 file=ch3_20261228_004814.h264 keyframe=true
+[W][00:48:15.576][128260] [store  ][LIFE] segment removed reason=no_packet_written channel=3 file=ch3_20261228_004814.h264
+[I][00:48:16.610][128260] [store  ][LIFE] segment opened channel=0 segment=4 file=ch0_20261228_004815.h264 keyframe=true
+[I][00:48:16.610][128260] [store  ][LIFE] storing resumed channel=0 tick=1276 file=ch0_20261228_004815.h264 lost_packets=761
+[I][00:48:16.610][128260] [store  ][LIFE] segment opened channel=1 segment=4 file=ch1_20261228_004815.h264 keyframe=true
+[I][00:48:16.610][128260] [store  ][LIFE] storing resumed channel=1 tick=1276 file=ch1_20261228_004815.h264 lost_packets=761
+[I][00:48:16.610][128260] [store  ][LIFE] segment opened channel=2 segment=4 file=ch2_20261228_004815.h264 keyframe=true
+[I][00:48:16.610][128260] [store  ][LIFE] storing resumed channel=2 tick=1276 file=ch2_20261228_004815.h264 lost_packets=761
+[I][00:48:16.610][128260] [store  ][LIFE] segment opened channel=3 segment=4 file=ch3_20261228_004815.h264 keyframe=true
+[I][00:48:16.611][128260] [store  ][LIFE] storing resumed channel=3 tick=1276 file=ch3_20261228_004815.h264 lost_packets=762
+[I][00:48:24.073][128260] [store  ][LIFE] segment closed channel=0 segment=4 file=ch0_20261228_004815.h264 packets=224 bytes=4557487 sync_us=102
+[I][00:48:24.074][128260] [store  ][LIFE] segment opened channel=0 segment=5 file=ch0_20261228_004822.h264 keyframe=true
+[I][00:48:24.074][128260] [store  ][LIFE] segment closed channel=1 segment=4 file=ch1_20261228_004815.h264 packets=224 bytes=4557487 sync_us=15
+[I][00:48:24.074][128260] [store  ][LIFE] segment opened channel=1 segment=5 file=ch1_20261228_004822.h264 keyframe=true
+[I][00:48:24.074][128260] [store  ][LIFE] segment closed channel=2 segment=4 file=ch2_20261228_004815.h264 packets=224 bytes=4557487 sync_us=13
+[I][00:48:24.074][128260] [store  ][LIFE] segment opened channel=2 segment=5 file=ch2_20261228_004822.h264 keyframe=true
+[I][00:48:24.074][128260] [store  ][LIFE] segment closed channel=3 segment=4 file=ch3_20261228_004815.h264 packets=224 bytes=4557487 sync_us=17
+[I][00:48:24.074][128260] [store  ][LIFE] segment opened channel=3 segment=5 file=ch3_20261228_004822.h264 keyframe=true
+[I][00:48:32.827][128269] [capture][LIFE] file restarted path=output/testvideo/ch3_1920x1080_30fps_60s.mp4 loops=1
+[I][00:48:32.827][128270] [capture][LIFE] file restarted path=output/testvideo/ch2_1920x1080_30fps_60s.mp4 loops=1
+[I][00:48:32.827][128267] [capture][LIFE] file restarted path=output/testvideo/ch0_1920x1080_30fps_60s.mp4 loops=1
+[I][00:48:32.827][128268] [capture][LIFE] file restarted path=output/testvideo/ch1_1920x1080_30fps_60s.mp4 loops=1
+[I][00:48:32.876][128253] [app    ][STAT] channel id=0 fps=30.00 captured=1797 queue_length=0 skipped_ticks=0 worst_read_us=20 worst_lateness_us=5 storing=true write_failures=761 picture_age_us=158872 worst_picture_age_us=297772
+[I][00:48:32.876][128253] [app    ][STAT] channel id=1 fps=30.00 captured=1797 queue_length=0 skipped_ticks=0 worst_read_us=23 worst_lateness_us=5 storing=true write_failures=761 picture_age_us=158994 worst_picture_age_us=296808
+[I][00:48:32.876][128253] [app    ][STAT] channel id=2 fps=30.00 captured=1797 queue_length=0 skipped_ticks=0 worst_read_us=18 worst_lateness_us=5 storing=true write_failures=761 picture_age_us=155703 worst_picture_age_us=296877
+[I][00:48:32.876][128253] [app    ][STAT] channel id=3 fps=30.00 captured=1797 queue_length=0 skipped_ticks=0 worst_read_us=20 worst_lateness_us=5 storing=true write_failures=762 picture_age_us=155750 worst_picture_age_us=285243
+[I][00:48:32.876][128253] [app    ][STAT] sync verified=1797 locked=1797 rejected=0 last_offset_us=0 worst_offset_us=1 last_locked=true
+[I][00:48:32.876][128253] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=3 packet_high=4 packet_dropped=0 backend=mutex
+[I][00:48:32.876][128253] [app    ][STAT] trigger delayed_ticks=0 unwaited_ticks=0
+[I][00:48:32.876][128253] [app    ][STAT] output encoded_sets=1797 stored_packets=4011 write_failures=3045 discarded_at_stop=0 directory=/dev/shm/cs_full/out/collector01_20261228_004732
+[I][00:48:34.072][128260] [store  ][LIFE] segment closed channel=0 segment=5 file=ch0_20261228_004822.h264 packets=300 bytes=6181132 sync_us=139
+[I][00:48:34.072][128260] [store  ][LIFE] segment opened channel=0 segment=6 file=ch0_20261228_004832.h264 keyframe=true
+[I][00:48:34.073][128260] [store  ][LIFE] segment closed channel=1 segment=5 file=ch1_20261228_004822.h264 packets=300 bytes=6181132 sync_us=16
+[I][00:48:34.073][128260] [store  ][LIFE] segment opened channel=1 segment=6 file=ch1_20261228_004832.h264 keyframe=true
+[I][00:48:34.073][128260] [store  ][LIFE] segment closed channel=2 segment=5 file=ch2_20261228_004822.h264 packets=300 bytes=6181132 sync_us=10
+[I][00:48:34.073][128260] [store  ][LIFE] segment opened channel=2 segment=6 file=ch2_20261228_004832.h264 keyframe=true
+[I][00:48:34.073][128260] [store  ][LIFE] segment closed channel=3 segment=5 file=ch3_20261228_004822.h264 packets=300 bytes=6181132 sync_us=12
+[I][00:48:34.073][128260] [store  ][LIFE] segment opened channel=3 segment=6 file=ch3_20261228_004832.h264 keyframe=true
+[I][00:48:44.073][128260] [store  ][LIFE] segment closed channel=0 segment=6 file=ch0_20261228_004832.h264 packets=300 bytes=6107931 sync_us=59
+[I][00:48:44.074][128260] [store  ][LIFE] segment opened channel=0 segment=7 file=ch0_20261228_004842.h264 keyframe=true
+[I][00:48:44.074][128260] [store  ][LIFE] segment closed channel=1 segment=6 file=ch1_20261228_004832.h264 packets=300 bytes=6107931 sync_us=13
+[I][00:48:44.074][128260] [store  ][LIFE] segment opened channel=1 segment=7 file=ch1_20261228_004842.h264 keyframe=true
+[I][00:48:44.074][128260] [store  ][LIFE] segment closed channel=2 segment=6 file=ch2_20261228_004832.h264 packets=300 bytes=6107931 sync_us=13
+[I][00:48:44.074][128260] [store  ][LIFE] segment opened channel=2 segment=7 file=ch2_20261228_004842.h264 keyframe=true
+[I][00:48:44.074][128260] [store  ][LIFE] segment closed channel=3 segment=6 file=ch3_20261228_004832.h264 packets=300 bytes=6107931 sync_us=8
+[I][00:48:44.074][128260] [store  ][LIFE] segment opened channel=3 segment=7 file=ch3_20261228_004842.h264 keyframe=true
+[I][00:48:47.804][128253] [app    ][CMD ] action action=shutdown count=0 running=true effects=1
+[I][00:48:47.805][128253] [app    ][LIFE] pipeline stop requested
+[I][00:48:47.849][128260] [app    ][LIFE] drain started stage=store queued=32
+[I][00:48:47.975][128259] [encode ][STAT] encode stage ended complete_sets=2245 incomplete_sets=0 late_frames=0 discarded=0 unlocked_stored=0
+[I][00:48:47.975][128260] [store  ][LIFE] segment closed channel=0 segment=7 file=ch0_20261228_004842.h264 packets=145 bytes=2928415 sync_us=20
+[I][00:48:47.975][128260] [store  ][LIFE] segment closed channel=1 segment=7 file=ch1_20261228_004842.h264 packets=145 bytes=2928415 sync_us=4
+[I][00:48:47.975][128260] [store  ][LIFE] segment closed channel=2 segment=7 file=ch2_20261228_004842.h264 packets=145 bytes=2928415 sync_us=3
+[I][00:48:47.975][128260] [store  ][LIFE] segment closed channel=3 segment=7 file=ch3_20261228_004842.h264 packets=145 bytes=2928415 sync_us=3
+[I][00:48:47.975][128260] [store  ][STAT] store stage ended segments=24 discarded=0 index_failures=0 unlocked_rows=0 directory=/dev/shm/cs_full/out/collector01_20261228_004732
+[I][00:48:47.975][128261] [app    ][LIFE] pipeline ended ok=true error=none
+[I][00:48:47.975][128253] [sensor ][LIFE] sensor collector stopped read_total=753 written_total=752 write_failures=0 unsaved_total=1
+[I][00:48:47.980][128253] [app    ][LIFE] collection stopped ok=true reason=none
+[I][00:48:47.980][128253] [status ][LIFE] status reporter stopped sent_total=6 failed_total=0 retry_total=0
+[I][00:48:48.080][128253] [mqtt   ][LIFE] mqtt client stopped connect_total=1 lost_total=0 published_total=3 received_total=0
+[I][00:48:48.080][128253] [app    ][STAT] channel id=0 fps=30.00 captured=2245 queue_length=0 skipped_ticks=0 worst_read_us=20 worst_lateness_us=5 storing=true write_failures=761 picture_age_us=146915 worst_picture_age_us=297772
+[I][00:48:48.080][128253] [app    ][STAT] channel id=1 fps=30.00 captured=2245 queue_length=0 skipped_ticks=0 worst_read_us=23 worst_lateness_us=5 storing=true write_failures=761 picture_age_us=152285 worst_picture_age_us=296808
+[I][00:48:48.080][128253] [app    ][STAT] channel id=2 fps=30.00 captured=2245 queue_length=0 skipped_ticks=0 worst_read_us=18 worst_lateness_us=5 storing=true write_failures=761 picture_age_us=151988 worst_picture_age_us=296877
+[I][00:48:48.080][128253] [app    ][STAT] channel id=3 fps=30.00 captured=2245 queue_length=0 skipped_ticks=0 worst_read_us=20 worst_lateness_us=5 storing=true write_failures=762 picture_age_us=150862 worst_picture_age_us=285243
+[I][00:48:48.080][128253] [app    ][STAT] sync verified=2245 locked=2245 rejected=0 last_offset_us=0 worst_offset_us=1 last_locked=true
+[I][00:48:48.080][128253] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=32 packet_dropped=0 backend=mutex
+[I][00:48:48.080][128253] [app    ][STAT] trigger delayed_ticks=0 unwaited_ticks=0
+[I][00:48:48.080][128253] [app    ][STAT] output encoded_sets=2245 stored_packets=5935 write_failures=3045 discarded_at_stop=0 directory=/dev/shm/cs_full/out/collector01_20261228_004732
