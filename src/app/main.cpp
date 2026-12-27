@@ -108,9 +108,11 @@ void logStatus(const pipeline_status& status) {
              std::chrono::duration_cast<std::chrono::microseconds>(status.sync.worstOffset).count(),
              status.sync.lastLocked);
     LOG_INFO(app, stat,
-             "queues frame_size={} frame_high={} frame_dropped={} packet_size={} packet_high={} packet_dropped={}",
+             "queues frame_size={} frame_high={} frame_dropped={} packet_size={} packet_high={} packet_dropped={} "
+             "backend={}",
              status.frameQueue.size, status.frameQueue.highWater, status.frameQueue.droppedTotal,
-             status.packetQueue.size, status.packetQueue.highWater, status.packetQueue.droppedTotal);
+             status.packetQueue.size, status.packetQueue.highWater, status.packetQueue.droppedTotal,
+             toText(status.queueBackend));
     LOG_INFO(app, stat, "trigger delayed_ticks={} unwaited_ticks={}", status.delayedTickTotal,
              status.unwaitedTickTotal);
     LOG_INFO(app, stat, "output encoded_sets={} stored_packets={} write_failures={} discarded_at_stop={} directory={}",
@@ -239,9 +241,10 @@ int run(int argc, char** argv) {
     const app_config& config = *loaded.config;
     LOG_INFO(config, cfg,
              "loaded collector_id={} channels={} fps={} preset={} zerolatency={} segment_s={} cut_mode={} "
-             "queue_frame_sets={} queue_packets={}",
+             "queue_frame_sets={} queue_packets={} queue_backend={}",
              config.collectorId, config.channels.size(), config.fps, config.encoderPreset, config.encoderZeroLatency,
-             config.segmentSeconds, toText(config.cutMode), config.queueFrameSets, config.queuePackets);
+             config.segmentSeconds, toText(config.cutMode), config.queueFrameSets, config.queuePackets,
+             config.queueBackend == queue_backend::lock_free ? "lock_free" : "mutex");
 
     std::signal(SIGINT, onStopSignal);
     std::signal(SIGTERM, onStopSignal);

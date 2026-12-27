@@ -246,6 +246,16 @@ config_load_result parseAppConfig(const std::string& text) {
         if (config.queuePackets < 1 || config.queuePackets > MAX_QUEUE_PACKETS) {
             return refuse("queue.packets must be between 1 and 65536");
         }
+        if (queue.contains("backend")) {
+            const json_t& backend = queue.at("backend");
+            if (backend.is_string() && backend.get<std::string>() == "mutex") {
+                config.queueBackend = queue_backend::mutex;
+            } else if (backend.is_string() && backend.get<std::string>() == "lock_free") {
+                config.queueBackend = queue_backend::lock_free;
+            } else {
+                return refuse("queue.backend must be \"mutex\" or \"lock_free\"");
+            }
+        }
 
         const json_t shutdown = section(document, "shutdown");
         const int64_t drainLimitMs = shutdown.value("drain_limit_ms", static_cast<int64_t>(config.drainLimit.count()));

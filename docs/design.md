@@ -142,7 +142,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
  status_server process:  4 worker threads, one listener, one MQTT supervisor
 ```
 
-- 과제 3.2 의 "캡처 스레드 → 인코딩 스레드 → 저장 스레드" 가 단계 스레드다. 단계 사이의 큐는 `std::mutex` 와 `std::condition_variable` 로 만든 `StageQueue` 다.
+- 과제 3.2 의 "캡처 스레드 → 인코딩 스레드 → 저장 스레드" 가 단계 스레드다. 단계 사이의 큐는 `std::mutex` 와 `std::condition_variable` 로 만든 `StageQueue` 다. 설정으로 락 없는 구현을 대신 고를 수 있다 (4.15 절).
 - 단계 스레드의 종료와 예외는 `std::promise` / `std::future` 로 전달한다. `CapturePipeline::wait()` 가 모든 스레드를 합류시킨 뒤 첫 실패의 이유를 돌려준다.
 - 캡처 스레드는 채널마다 하나, 인코딩 스레드와 저장 스레드는 하나씩이다. 인코딩 스레드가 프레임을 눈금별로 묶고, 검증하고, 채널마다의 인코더를 차례로 부른다.
 - 신호 스레드 하나가 눈금마다 모든 캡처 스레드를 함께 푼다 (4.11 절).
@@ -303,7 +303,9 @@ classDiagram
     CapturePipeline *-- SyncVerifier
     CapturePipeline *-- SegmentWriter
     CapturePipeline *-- IndexFile
-    CapturePipeline *-- StageQueue
+    CapturePipeline *-- IStageQueue
+    IStageQueue <|.. StageQueue
+    IStageQueue <|.. LockFreeStageQueue
     SensorCollector o-- ISensorSource
     SensorCollector *-- SensorFileWriter
     StatusReporter o-- IStatusSender
@@ -632,6 +634,28 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | 단위 (가짜 장치) | 같은 그림이 두 번 더 오면 둘 다 내주고 2 를 센다. 다른 그림이 오면 늘지 않는다. 다시 열면 0 에서 시작하고 첫 그림은 세지 않는다. 크기 검사에 걸린 그림은 세지 않는다. 되풀이가 잇달아 와도 경고는 한 줄이고, 닫을 때의 줄에 합계가 있다. 되풀이가 없으면 경고가 없다 |
 | 현장 확인 | 실제 카메라에서 되풀이가 생기는 조건. 노출이 길 때 생기는 것까지 확인했다 (`docs/experiments` 18.4 절) |
 
+### 4.15 단계 사이의 큐는 설정으로 고른다
+
+단계 사이의 큐는 두 가지 구현이 있고 `queue.backend` 로 고른다 (사용자 결정 2026-12-27). 기본값은 `mutex` 다. 과제 3.2 가 `std::mutex` 와 `std::condition_variable` 로 만든 큐를 요구하므로 그 구현이 기본이고, `lock_free` 는 같은 조건에서 견주려고 더한 것이다.
+
+두 구현은 `IStageQueue<T>` 하나를 따른다. `CapturePipeline` 은 이 인터페이스만 알고, 어느 구현을 만들지는 `makeStageQueue` 가 설정을 보고 정한다. 프레임 큐와 패킷 큐가 같은 구현을 쓴다. 제어 명령 큐는 `mutex` 구현 그대로다.
+
+`LockFreeStageQueue<T>` 의 명세:
+
+| 항목 | 내용 |
+| --- | --- |
+| 책임 | 여러 생산자와 여러 소비자 사이에서 항목을 들어온 순서로 넘긴다. 상한이 있다 |
+| 자료구조 | Michael 과 Scott 의 연결 리스트 큐. 노드는 만들 때 한 번 잡은 배열에서 꺼내 쓰고 돌려준다. 머리, 꼬리, 다음 노드, 빈 노드 목록은 번호와 세대 수를 한 64 비트 값에 담아 `compare_exchange` 로 바꾼다. 세대 수가 다시 쓰인 노드를 같은 노드로 잘못 보는 것 (ABA) 을 막는다 |
+| 진행 보장 | lock-free. 어느 스레드가 멈춰 있어도 다른 스레드 가운데 하나는 유한한 걸음 안에 넣기나 꺼내기를 끝낸다. 스레드 하나하나가 유한한 걸음 안에 끝난다는 보장 (wait-free) 은 없다 |
+| 락 | 없다. `std::mutex` 와 `std::condition_variable` 을 쓰지 않는다. 항목을 담는 메모리의 할당과 해제는 표준 할당자를 거친다 |
+| 상한과 넘침 | `mutex` 구현과 같다. `drop_oldest` 는 가장 오래된 항목을 꺼내 호출자에게 돌려주고 새 항목을 넣는다. `reject` 는 새 항목을 받지 않는다. 생산자가 동시에 넣는 순간에는 항목 수가 상한을 생산자 수만큼까지 넘을 수 있다. 노드는 상한보다 16 개 더 잡는다 (구현이 정한 값). 그것도 모자라면 새 항목을 받지 않고 거절로 센다 |
+| 빈 큐에서 기다리기 | 1 ms 씩 잠들며 다시 본다 (사용자 결정 2026-12-27). 항목 하나가 많아야 그만큼 늦게 꺼내진다. `waitForRoom` 도 같은 간격으로 본다 |
+| 닫기 | 닫은 뒤의 넣기는 거절한다. 남은 항목은 모두 꺼낼 수 있고, 그 뒤에 `popWait` 가 빈 값을 돌려준다. 닫는 순간에 넣는 중이던 항목은 잃지 않는다: 넣는 중인 생산자의 수를 세고, 그 수가 0 이고 큐가 빈 것을 본 뒤에만 끝을 알린다 |
+| 통계 | 넣은 수, 꺼낸 수, 버린 수, 거절한 수, 지금 크기, 가장 컸던 크기. 모두 원자 변수 |
+| 스레드 | 어느 스레드에서나 부를 수 있다. 자기 스레드는 없다 |
+| 실패 | 상한 0 은 1 로 고친다. 노드가 모자라면 거절한다. 예외를 내지 않는다 (항목의 이동이 예외를 내지 않는다는 전제) |
+| 설정 키 | `queue.backend`: `mutex` (기본), `lock_free` |
+
 ## 5. Safety and Security Design
 
 - 기구를 움직이는 출력이 없으므로 안전 상태 기계는 해당 없음.
@@ -738,6 +762,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | `storage.cut_mode` | `force_keyframe` | `force_keyframe`, `plain_cut` |
 | `queue.frame_sets` | 8 | 1~1024 |
 | `queue.packets` | 64 | 1~65536 |
+| `queue.backend` | `mutex` | `mutex`, `lock_free`. 프레임 큐와 패킷 큐의 구현 (4.15 절) |
 | `shutdown.drain_limit_ms` | 30000 | 0~600000. 0 은 제한 없음 |
 | `status.server_url` | 비어 있음. 상태를 보내지 않음 | `http://host[:port]` 또는 `https://host[:port]`. 경로와 다른 스킴은 거절 |
 | `status.http_client` | `curl` | `httplib` (cpp-httplib) 또는 `curl` (libcurl). 다른 값은 거절. 상태를 HTTP 로 보내는 구현을 고른다. 두 구현의 계약 (전송마다 새 연결, 200 만 성공, 연결 한도 + 응답 한도 안에 끝남, `https` 는 `tls.ca_file` 과 호스트 이름으로 검증) 은 같다. 사용자 결정 2026-12-06. 기본값은 2026-12-24 에 `httplib` 에서 `curl` 로 바꿨다 (사용자 결정): 전송 한 번이 Windows 에서 10.86 ms 대 0.348 ms, Linux 에서 0.101 ms 대 0.113 ms 이고 수집 결과는 같다 (`docs/experiments` 21.3, 22, 24.1, 24.4 절) |
@@ -839,12 +864,14 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 
 ## 11. Test Strategy
 
-단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 278 개 시험 중 274 개, 10,584 개 단언이 통과한다 (Windows x64, `Release`, 2026-12-22). Ubuntu 24.04 의 GCC 13.3 에서도 같은 278 개 중 274 개, 10,891 개 단언이 통과한다 (2026-12-22). 실제 브로커가 필요한 시험 4 개는 환경 변수가 없으면 건너뛴다. 평문 2 개는 `MQTT_TEST_BROKER`, TLS 2 개는 `MQTT_TEST_TLS_BROKER` 와 `MQTT_TEST_CA_FILE` 이다.
+단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 308 개 시험 중 304 개, 51,198 개 단언이 통과한다 (Windows x64, `Release`, 2026-12-27). Ubuntu 24.04 의 GCC 13.3 에서도 같은 308 개 중 304 개, 51,507 개 단언이 통과한다 (2026-12-27). 실제 브로커가 필요한 시험 4 개는 환경 변수가 없으면 건너뛴다. 평문 2 개는 `MQTT_TEST_BROKER`, TLS 2 개는 `MQTT_TEST_TLS_BROKER` 와 `MQTT_TEST_CA_FILE` 이다.
 
 | 대상 | 확인하는 것 |
 | --- | --- |
 | `BoundedQueue` | 상한까지 수락, 상한에서 가장 오래된 것 버림과 누적 수, 거절 정책, 상한 0 보정 |
 | `StageQueue` | 밀려난 항목 반환, 닫은 뒤 남은 항목 배출, 빈 큐에서 기다리던 소비자가 닫힘에 깨어남, 생산자 4 + 소비자 1 에서 무손실, 넘칠 때 모든 항목의 행방이 계수와 일치 |
+| `LockFreeStageQueue` | 들어온 순서, 밀려난 항목 반환, 거절 정책, 상한 0 보정, 노드 재사용, 이동만 되는 항목, 소멸할 때와 거절, 밀어낼 때의 해제, 닫은 뒤 남은 항목 배출, 닫힘과 늦게 온 항목이 기다리던 소비자를 끝냄, 자리 기다리기의 네 경우, 생산자 4 + 소비자 1 에서 무손실과 생산자별 순서, 넘칠 때 모든 항목이 한 곳에만 감, 소비자 3 에서 중복 없음, 넣는 중에 닫아도 받은 항목을 잃지 않음, 넣는 중인 항목이 있으면 끝을 알리지 않음, 생산자 32 에서 계수 일치 |
+| `makeStageQueue` | 설정대로 두 구현을 만듦, 넘침 정책 전달, 모르는 값은 `mutex` 큐 |
 | `SyncVerifier` | 2 ms 이내 잠김, 정확히 2 ms 는 잠김, 2 ms + 1 µs 는 거절, 채널 누락, 채널 중복, 다른 눈금의 프레임, 누적 통계 |
 | `FrameClock` | 눈금 시각, 30 fps 에서 한 시간 뒤에도 오차 없음, 다음 눈금 계산의 경계, 20~30 fps 전 범위 |
 | `SimulatedSensorSource` | 범위 준수, 같은 시드의 재현, 잘못된 범위 거절 |
@@ -869,7 +896,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `NetworkStreamVideoSource` (통합) | 루프백의 HTTP 서버가 내주는 HLS 와 MP4 로: 주소 검사, 없는 스트림의 첫 열기 실패와 그 시간, 스트림이 끝난 뒤의 재접속, 서버가 내려간 동안의 `retry` 와 재시도 간격, 서버가 돌아온 뒤의 복구 |
 
 실행 파일 전체의 통합 시험은 `tools/run_integration_test.sh` 다. 샘플 영상 4 채널과 샘플 센서 CSV 로 수집기를 15 초 돌린 뒤 종료 코드, 모든 묶음의 통과, 최악 차이, 간격별 영상 파일과 인덱스, 센서 파일의 머리 행과 이어지는 번호, 큐의 버림을 검사하고, ffprobe 가 있으면 저장된 영상을 디코딩해 인덱스의 수와 맞춰 본다. 검사 17 개가 통과한다 (`docs/experiments/integration_test.txt`).
-새니타이저 빌드(`address`, `thread`)는 Linux 에서 실행해야 하고 아직 하지 않았다.
+스레드 새니타이저 빌드 (`-DPROJECT_SANITIZER=thread`) 는 Linux PC 에서 큐와 파이프라인의 시험에만 돌렸다 (2026-12-27). `StageQueue`, `LockFreeStageQueue`, `makeStageQueue` 의 시험 38 개를 세 번, `CapturePipeline` 의 시험 13 개를 한 번 돌려 경고가 없었다. 커널의 주소 무작위화 때문에 그대로는 시작하지 못해 `setarch $(uname -m) -R` 로 돌렸다. 나머지 시험과 `address` 빌드는 아직 하지 않았다.
 
 ## 12. Source Layout
 
@@ -889,7 +916,7 @@ collection-system/
 │   ├── encoder/                  # IEncoder, X264Encoder, FfmpegEncoder
 │   ├── model/                    # VideoFrame, SensorSample, CaptureLimits, CollectorStatus
 │   ├── network/                  # StatusReporter, IStatusSender and its senders, MqttClient, ServerUrl
-│   ├── pipeline/                 # CapturePipeline, TickTrigger, StageQueue, FrameClock, FrameSetAssembler, SyncVerifier
+│   ├── pipeline/                 # CapturePipeline, TickTrigger, IStageQueue, StageQueue, LockFreeStageQueue, FrameClock, FrameSetAssembler, SyncVerifier
 │   ├── protocol/                 # StatusJson, ControlCommand
 │   ├── sensor/                   # SensorCollector
 │   ├── server/                   # status_server executable, StatusServer, StatusStore, IStatusHistory, IControlPublisher
@@ -928,6 +955,7 @@ collection-system/
 | ccap 으로 읽는 웹캠 (`CcapCameraDevice`, `capture.channels[].backend`) | 구현됨. Windows 에서 시험과 60 초 실행. 가진 카메라에서 ccap 은 초당 15 장만 주어 30 fps 에서 묶음의 절반이 탈락한다 (`docs/experiments` 18 절). 이유는 확인하지 못함. Linux 에서는 번호 N 을 경로 `/dev/videoN` 으로 연다. ccap 은 번호를 받으면 카메라의 이름으로 바꾸어 그 이름을 가진 첫 장치 파일을 여는데, Linux 는 카메라마다 그림을 내지 않는 장치 파일을 하나 더 만들고 이름이 같아서, 그 파일이 먼저 잡히면 열리지 않는다 (카메라 두 대를 꽂은 Ubuntu 24.04 에서 번호 0~3 모두 실패, 2026-12-14). 고친 뒤 같은 장비에서 수집기를 8 초씩 돌려 확인했다: 번호 0 과 2 는 열리고, 그림을 내지 않는 장치 파일인 1 과 없는 5 는 `device_not_available` 로 끝난다 (2026-12-22). 두 카메라로 100 회씩 쟀다 (`docs/experiments` 24.5, 24.6 절). 카메라가 한 대뿐인 Linux 장비에서는 번호 0 으로 열어 100 회씩 쟀다 (25.5, 25.6 절). Linux 에서 ccap 은 카메라가 놓여 있는 형식 그대로 연다. 압축하지 않은 형식에 놓인 C920 은 1920x1080 을 초당 5 장만 낸다. 카메라 쪽의 형식을 요청하는 코드는 없다 (25.9 절) |
 | 영상 입력의 네트워크 구현 (`NetworkStreamVideoSource`, RTSP 와 HTTP 위의 HLS) | 구현됨. HLS 는 자동 시험, RTSP 는 공개 스트림 네 개를 네 채널로 받아 확인함 (`docs/experiments` 7 절). https 는 받지 않음. FFmpeg 를 TLS 없이 빌드했다 |
 | libx264 인코더 `X264Encoder` (`IEncoder`) | 구현됨 |
+| 락 없는 단계 큐 (`LockFreeStageQueue`, `queue.backend`) | 구현됨. 기본값은 `mutex` 큐 그대로다 (4.15 절). Windows 와 Linux 에서 단위 시험 통과 |
 | libavcodec 을 거치는 libx264 인코더 (`FfmpegEncoder`, `encoder.backend`) | 구현됨. Windows 에서 시험과 60 초 실행 (`docs/experiments` 19 절). Linux 에서 인코더만 100 회, 수집기 30 초 100 회 (24.2, 24.3 절) |
 | 캡처, 인코딩, 저장 단계 스레드와 `std::future` 종료 전파 (`CapturePipeline`) | 구현됨 |
 | 간격별 영상 파일 분할 (`SegmentWriter`), 인덱스 파일 (`IndexFile`) | 구현됨 |

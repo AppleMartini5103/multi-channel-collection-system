@@ -45,6 +45,12 @@ enum class http_client_kind {
     curl      // libcurl, CurlStatusSender
 };
 
+// the queue between the stages of the pipeline. user decision 2026-12-27
+enum class queue_backend {
+    mutex,     // std::mutex and std::condition_variable, StageQueue
+    lock_free  // LockFreeStageQueue
+};
+
 // defaults: user decision 2026-11-28 unless a line says otherwise
 struct app_config {
     std::string collectorId = "collector01";
@@ -67,8 +73,9 @@ struct app_config {
     std::filesystem::path outputDir = "output";
     uint64_t segmentSeconds = 180;
     segment_cut_mode cutMode = segment_cut_mode::force_keyframe;
-    size_t queueFrameSets = 8;  // provisional until the benchmark, user decision 2026-11-29
-    size_t queuePackets = 64;   // provisional until the benchmark, user decision 2026-11-29
+    size_t queueFrameSets = 8;                          // provisional until the benchmark, user decision 2026-11-29
+    size_t queuePackets = 64;                           // provisional until the benchmark, user decision 2026-11-29
+    queue_backend queueBackend = queue_backend::mutex;  // the assignment asks for this one
     std::chrono::milliseconds drainLimit{30000};
     // status report (assignment 3.4). keys: user decision 2026-11-29
     std::string statusServerUrl;  // http://host[:port]. empty: the status is not sent

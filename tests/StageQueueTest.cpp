@@ -175,3 +175,17 @@ TEST_CASE("StageQueue ends the wait for room without room when it is closed") {
     REQUIRE_FALSE(room);
     REQUIRE(waited < LIMIT);
 }
+
+TEST_CASE("StageQueue is used through the stage queue interface") {
+    StageQueue<int> concrete(2, overflow_policy::drop_oldest);
+    IStageQueue<int>& queue = concrete;
+
+    REQUIRE(queue.push(1).result == push_result::accepted);
+    REQUIRE(queue.get_capacity() == 2);
+    REQUIRE(queue.tryPop() == 1);
+    queue.close();
+    REQUIRE(queue.isClosed());
+    REQUIRE_FALSE(queue.popWait().has_value());
+    REQUIRE_FALSE(queue.waitForRoom(std::chrono::milliseconds(1)));
+    REQUIRE(queue.get_stats().poppedTotal == 1);
+}

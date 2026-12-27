@@ -19,7 +19,8 @@
 #include "model/CollectorStatus.h"
 #include "model/VideoFrame.h"
 #include "pipeline/FrameClock.h"
-#include "pipeline/StageQueue.h"
+#include "pipeline/IStageQueue.h"
+#include "pipeline/StageQueueFactory.h"
 #include "pipeline/TickTrigger.h"
 #include "source/IVideoSource.h"
 #include "storage/SegmentWriter.h"
@@ -32,6 +33,8 @@ struct pipeline_config {
     int encoderThreads = 0;
     size_t frameQueueCapacity = 0;   // frames waiting between capture and encode, all channels together
     size_t packetQueueCapacity = 0;  // packets waiting between encode and store, all channels together
+    // the implementation of both queues. the mutex queue is the one the assignment asks for
+    stage_queue_backend queueBackend = stage_queue_backend::mutex;
     std::filesystem::path outputRoot;
     uint64_t segmentSeconds = 0;
     segment_cut_mode cutMode = segment_cut_mode::force_keyframe;
@@ -57,6 +60,7 @@ struct pipeline_status {
     sync_stats sync;
     stage_queue_stats frameQueue;
     stage_queue_stats packetQueue;
+    stage_queue_backend queueBackend = stage_queue_backend::mutex;
     uint64_t encodedSetTotal = 0;
     uint64_t storedPacketTotal = 0;
     uint64_t writeFailureTotal = 0;
@@ -160,8 +164,9 @@ private:
     encoder_factory_t _encoderFactory;
     size_t _channelCount;
 
-    StageQueue<video_frame> _frameQueue;
-    StageQueue<queued_packet> _packetQueue;
+    // built once in the constructor and never replaced
+    const std::unique_ptr<IStageQueue<video_frame>> _frameQueue;
+    const std::unique_ptr<IStageQueue<queued_packet>> _packetQueue;
     start_gate _gate;
 
     std::atomic<bool> _stopRequested;

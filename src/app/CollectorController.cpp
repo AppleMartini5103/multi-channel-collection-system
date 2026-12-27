@@ -87,6 +87,8 @@ pipeline_config makePipelineConfig(const app_config& config, size_t channelCount
     // the frame queue is counted in frames; the configuration counts whole sets
     pipeline.frameQueueCapacity = config.queueFrameSets * channelCount;
     pipeline.packetQueueCapacity = config.queuePackets;
+    pipeline.queueBackend =
+        config.queueBackend == queue_backend::lock_free ? stage_queue_backend::lock_free : stage_queue_backend::mutex;
     pipeline.outputRoot = config.outputDir;
     pipeline.segmentSeconds = config.segmentSeconds;
     pipeline.cutMode = config.cutMode;

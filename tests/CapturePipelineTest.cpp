@@ -15,9 +15,11 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "encoder/X264Encoder.h"
 #include "pipeline/CapturePipeline.h"
+#include "pipeline/StageQueueFactory.h"
 #include "source/FfmpegReader.h"
 
 namespace {
@@ -128,8 +130,10 @@ private:
     std::filesystem::path _path;
 };
 
-pipeline_config makeConfig(const std::filesystem::path& outputRoot) {
+pipeline_config makeConfig(const std::filesystem::path& outputRoot,
+                           stage_queue_backend backend = stage_queue_backend::mutex) {
     pipeline_config config;
+    config.queueBackend = backend;
     config.collectorId = "test";
     config.fps = TEST_FPS;
     config.encoderPreset = "ultrafast";
@@ -233,12 +237,15 @@ TEST_CASE("CapturePipeline refuses a channel count or a rate outside the allowed
 
 TEST_CASE("CapturePipeline stores every verified set as a decodable segment file per channel") {
     constexpr uint64_t PICTURE_COUNT = 75;  // 2.5 seconds: the run crosses two segment boundaries
+    const stage_queue_backend backend = GENERATE(stage_queue_backend::mutex, stage_queue_backend::lock_free);
+    CAPTURE(toText(backend));
     TempDirectory directory("collector_pipeline_store");
-    CapturePipeline pipeline(makeConfig(directory.get_path()), makeSources(TEST_CHANNEL_COUNT, PICTURE_COUNT),
+    CapturePipeline pipeline(makeConfig(directory.get_path(), backend), makeSources(TEST_CHANNEL_COUNT, PICTURE_COUNT),
                              makeEncoder);
     REQUIRE(pipeline.start());
     const pipeline_result result = pipeline.wait();
     const pipeline_status status = pipeline.get_status();
+    REQUIRE(status.queueBackend == backend);
 
     INFO("verified=" << status.sync.verifiedTotal << " locked=" << status.sync.lockedTotal << " rejected="
                      << status.sync.rejectedTotal << " worst_offset_us=" << status.sync.worstOffset.count() / 1000);
@@ -298,8 +305,11 @@ TEST_CASE("CapturePipeline carries an exception of a capture thread to the calle
 }
 
 TEST_CASE("CapturePipeline ends on a stop request and saves what was queued") {
+    const stage_queue_backend backend = GENERATE(stage_queue_backend::mutex, stage_queue_backend::lock_free);
+    CAPTURE(toText(backend));
     TempDirectory directory("collector_pipeline_stop");
-    CapturePipeline pipeline(makeConfig(directory.get_path()), makeSources(TEST_CHANNEL_COUNT, ENDLESS), makeEncoder);
+    CapturePipeline pipeline(makeConfig(directory.get_path(), backend), makeSources(TEST_CHANNEL_COUNT, ENDLESS),
+                             makeEncoder);
     REQUIRE(pipeline.start());
 
     // wait for real progress instead of a fixed time
@@ -364,8 +374,9 @@ std::unique_ptr<IEncoder> makeSlowEncoder() {
 }
 
 // a pipeline whose encode stage falls behind, stopped once enough frames are waiting
-pipeline_config makeBacklogConfig(const std::filesystem::path& outputRoot, std::chrono::milliseconds drainLimit) {
-    pipeline_config config = makeConfig(outputRoot);
+pipeline_config makeBacklogConfig(const std::filesystem::path& outputRoot, std::chrono::milliseconds drainLimit,
+                                  stage_queue_backend backend) {
+    pipeline_config config = makeConfig(outputRoot, backend);
     config.frameQueueCapacity = TEST_CHANNEL_COUNT * 200;
     config.drainLimit = drainLimit;
     return config;
@@ -385,8 +396,10 @@ bool waitForBacklog(const CapturePipeline& pipeline) {
 }  // namespace
 
 TEST_CASE("CapturePipeline saves a long backlog at a stop when there is no drain limit") {
+    const stage_queue_backend backend = GENERATE(stage_queue_backend::mutex, stage_queue_backend::lock_free);
+    CAPTURE(toText(backend));
     TempDirectory directory("collector_pipeline_drain_all");
-    CapturePipeline pipeline(makeBacklogConfig(directory.get_path(), std::chrono::milliseconds(0)),
+    CapturePipeline pipeline(makeBacklogConfig(directory.get_path(), std::chrono::milliseconds(0), backend),
                              makeSources(TEST_CHANNEL_COUNT, ENDLESS), makeSlowEncoder);
     REQUIRE(pipeline.start());
     REQUIRE(waitForBacklog(pipeline));
@@ -411,8 +424,10 @@ TEST_CASE("CapturePipeline saves a long backlog at a stop when there is no drain
 
 TEST_CASE("CapturePipeline gives up what is left when the drain limit runs out, and counts it") {
     constexpr std::chrono::milliseconds DRAIN_LIMIT(300);
+    const stage_queue_backend backend = GENERATE(stage_queue_backend::mutex, stage_queue_backend::lock_free);
+    CAPTURE(toText(backend));
     TempDirectory directory("collector_pipeline_drain_limit");
-    CapturePipeline pipeline(makeBacklogConfig(directory.get_path(), DRAIN_LIMIT),
+    CapturePipeline pipeline(makeBacklogConfig(directory.get_path(), DRAIN_LIMIT, backend),
                              makeSources(TEST_CHANNEL_COUNT, ENDLESS), makeSlowEncoder);
     REQUIRE(pipeline.start());
     REQUIRE(waitForBacklog(pipeline));
@@ -494,8 +509,10 @@ std::unique_ptr<IEncoder> makeBurstFlushEncoder() {
 }  // namespace
 
 TEST_CASE("CapturePipeline saves every packet an encoder gives at the end, also more than the queue holds") {
+    const stage_queue_backend backend = GENERATE(stage_queue_backend::mutex, stage_queue_backend::lock_free);
+    CAPTURE(toText(backend));
     TempDirectory directory("collector_pipeline_flush_burst");
-    pipeline_config config = makeConfig(directory.get_path());
+    pipeline_config config = makeConfig(directory.get_path(), backend);
     config.packetQueueCapacity = SMALL_PACKET_QUEUE;
     CapturePipeline pipeline(config, makeSources(TEST_CHANNEL_COUNT, ENDLESS), makeBurstFlushEncoder);
     REQUIRE(pipeline.start());
