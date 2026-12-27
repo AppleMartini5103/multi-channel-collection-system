@@ -130,7 +130,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | `CaptureStage` | 채널마다 1 개 | 소스를 열고, 눈금마다 그림에 시각을 찍어 프레임 큐에 넣는다. 그림이 눈금까지 기다린 시간을 센다 (4.1 절) | `IVideoSource`, `StageContext` |
 | `EncodeStage` | 1 개 | 프레임을 눈금별로 묶어 검증하고, 통과한 묶음을 인코딩해 패킷 큐에 넣는다 | `EncoderGroup`, `FrameSetAssembler`, `SyncVerifier`, `StageContext` |
 | `EncoderGroup` | 1 개, 스레드는 채널마다 1 개 | 한 묶음의 그림을 채널마다의 스레드에서 함께 인코딩하고 모두 끝나면 돌아온다 (4.19 절) | `IEncoder` |
-| `StoreStage` | 1 개 | 패킷을 구간 파일에 쓰고 색인을 남긴다. 쓰기가 실패한 채널의 키프레임을 요청한다 | `SegmentWriter`, `IndexFile`, `StageContext` |
+| `StoreStage` | 1 개 | 패킷을 구간 파일에 쓰고 색인을 남긴다. 설정이 `store` 이면 탈락한 묶음의 목록 (`unlocked.csv`) 을 쓴다. 쓰기가 실패한 채널의 키프레임을 요청한다 | `SegmentWriter`, `IndexFile`, `StageContext` |
 | `StageContext` | 없음 (여러 스레드가 부름) | 단계들이 함께 쓰는 것: 두 큐, 시작 관문과 공통 시계, 정지 요청, 상태 | `IStageQueue`, `TickTrigger`, `FrameClock` |
 
 나눈 근거:
@@ -334,6 +334,7 @@ classDiagram
     SegmentWriter *-- ISegmentFile
     ISegmentFile <|.. NativeSegmentFile
     StoreStage *-- IndexFile
+    StoreStage *-- UnlockedFile
     StageContext *-- IStageQueue
     IStageQueue <|.. StageQueue
     IStageQueue <|.. LockFreeStageQueue
@@ -495,7 +496,7 @@ sequenceDiagram
 
 ### 4.3 검증을 통과한 묶음만 인코딩한다
 
-과제 3.3 은 "동기화 보장: 프레임 타임스탬프 검증 후 인코딩" 을 요구한다. 2 ms 를 넘은 묶음, 채널이 빠진 묶음은 인코딩하지 않고 기록한다.
+과제 3.3 은 "동기화 보장: 프레임 타임스탬프 검증 후 인코딩" 을 요구한다. 2 ms 를 넘은 묶음, 채널이 빠진 묶음은 인코딩하지 않고 기록한다. 설정으로 저장하게 바꿀 수 있고, 그때는 탈락한 눈금을 따로 적는다 (4.21 절).
 판정은 한 가지다. 묶음의 가장 늦은 타임스탬프에서 가장 이른 타임스탬프를 뺀 값이 2 ms 이하인가. 이 값이 상태 JSON 의 `max_offset_ms`, 통과 여부가 `locked` 다.
 
 ### 4.4 큐에는 상한이 있고, 넘치면 가장 오래된 것을 버린다
@@ -871,6 +872,29 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 - 판정이 보는 채널 간 차이도 늘었지만 (Linux PC 12 us 에서 131 us) 허용값 2,000 us 안이다. 잰 범위에서는 `sleep` 도 탈락이 없다.
 - 기본값은 `spin` 으로 둔다. 허용값까지의 여유가 더 크고, 드는 코어는 두 장비 모두 남는다. 코어가 모자라 인코딩이 밀리는 장비에서는 `sleep` 을 권한다. 부하가 큰 조건과 1 시간 실행으로는 `sleep` 을 재지 않았다.
 
+### 4.21 탈락한 묶음을 버릴지 저장할지는 설정으로 고른다
+
+판정에서 탈락한 묶음을 어떻게 할지는 `sync.rejected_set` 으로 고른다 (사용자 결정 2026-12-27). 기본값은 지금까지와 같은 `drop` 이다. 과제 3.3 의 "타임스탬프 검증 후 인코딩" 을 그대로 따른다.
+
+`drop` 은 채널 하나의 문제를 모든 채널의 손실로 키운다. 채널 하나가 눈금을 놓치면 멀쩡한 나머지 채널의 그림도 버린다. 채널이 N 개이고 채널마다 눈금을 놓칠 확률이 p 이면 묶음을 잃을 확률은 1 - (1 - p)^N 이고, p 가 작을 때 N p 에 가깝다. 채널이 넷이면 한 채널일 때의 네 배다. 버릴지 말지는 데이터를 쓰는 쪽의 사정이다. 판정 (기준) 과 그 뒤의 처리 (정책) 를 나누어, 판정은 그대로 두고 처리만 고르게 한다.
+
+`store` 는 검증되지 않은 데이터를 검증된 데이터와 같은 파일에 넣는다. 그래서 어느 눈금이 탈락했는지와 어느 채널이 저장되었는지를 반드시 함께 남긴다. 기록이 없으면 통과한 묶음과 구별할 수 없고, 채널이 빠진 눈금에서는 "모든 채널 파일의 k 번째 그림은 같은 눈금" 이라는 성질이 깨진 것을 알 수 없다.
+
+| 항목 | 내용 |
+| --- | --- |
+| 설정 키 | `sync.rejected_set`: `drop` (기본), `store`. 다른 값은 시작을 거절한다 |
+| `drop` | 탈락한 묶음은 인코딩하지 않는다. `unlocked.csv` 를 만들지 않는다 |
+| `store` | 탈락한 묶음에 있는 채널의 그림을 인코딩해 저장하고, 묶음마다 `unlocked.csv` 에 한 줄을 쓴다 |
+| `unlocked.csv` | 세션 폴더에 둔다. 열은 `tick, verdict, max_offset_us, stored_channels` (사용자 결정 2026-12-27) |
+| `verdict` 의 값 | `offset_exceeded` (채널은 다 있으나 2 ms 를 넘음), `incomplete_set` (채널이 빠짐). 구현이 정한 이름이다 |
+| `stored_channels` 의 값 | 인코딩한 채널 번호를 작은 것부터 `;` 로 이은 것. 예: `0;1;3`. 구분자는 구현이 정했다 |
+| 저장하지 않는 것 | 채널 번호가 범위 밖이거나 겹치는 묶음, 눈금이 섞인 묶음 (`tick_mismatch`). 인코더에 넘길 수 없다 (P3). 줄도 쓰지 않는다 |
+| 집계 | 판정의 집계 (`verified`, `locked`, `rejected`) 는 두 값에서 같다. 탈락했지만 저장한 묶음의 수는 `pipeline_status.unlockedStoredTotal` 과 인코딩 단계의 종료 로그에 있다. 상태 JSON 은 바뀌지 않는다 |
+| 키프레임 | 구간의 첫 그림을 키프레임으로 만드는 일을 채널마다 따로 센다. 구간의 첫 눈금에 빠진 채널은 그 구간에서 처음 인코딩되는 그림이 키프레임이 된다 |
+| 기록이 가는 길 | 인코딩 스레드가 판정 결과를 패킷 큐에 그 묶음의 패킷보다 먼저 넣고, 저장 스레드가 파일에 쓴다. 파일 쓰기는 저장 스레드에서만 한다 (P2). 새 큐는 없다. 패킷 큐가 넘치면 기록도 패킷처럼 버려지고 큐가 센다 (P5) |
+| 디스크에 내리는 때 | 구간 파일을 닫을 때와 끝날 때 (4.17 절과 같은 때). 줄마다 내리면 채널 하나가 죽은 동안 초당 30 번 내리게 되어 저장 스레드가 밀린다 |
+| 파일의 크기 | 모든 눈금이 탈락해도 한 줄이 40 바이트 안팎이라 한 시간에 4 MB 안팎이다. 상한은 두지 않았다 |
+
 ## 5. Safety and Security Design
 
 - 기구를 움직이는 출력이 없으므로 안전 상태 기계는 해당 없음.
@@ -982,6 +1006,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | `queue.frame_sets` | 8 | 1~1024 |
 | `queue.packets` | 64 | 1~65536 |
 | `queue.backend` | `mutex` | `mutex`, `lock_free`. 프레임 큐와 패킷 큐의 구현 (4.15 절) |
+| `sync.rejected_set` | `drop` | `drop`, `store`. 판정에서 탈락한 묶음을 버릴지 저장할지 (4.21 절) |
 | `shutdown.drain_limit_ms` | 30000 | 0~600000. 0 은 제한 없음 |
 | `status.server_url` | 비어 있음. 상태를 보내지 않음 | `http://host[:port]` 또는 `https://host[:port]`. 경로와 다른 스킴은 거절 |
 | `status.http_client` | `curl` | `httplib` (cpp-httplib) 또는 `curl` (libcurl). 다른 값은 거절. 상태를 HTTP 로 보내는 구현을 고른다. 두 구현의 계약 (전송마다 새 연결, 200 만 성공, 연결 한도 + 응답 한도 안에 끝남, `https` 는 `tls.ca_file` 과 호스트 이름으로 검증) 은 같다. 사용자 결정 2026-12-06. 기본값은 2026-12-24 에 `httplib` 에서 `curl` 로 바꿨다 (사용자 결정): 전송 한 번이 Windows 에서 10.86 ms 대 0.348 ms, Linux 에서 0.101 ms 대 0.113 ms 이고 수집 결과는 같다 (`docs/experiments` 21.3, 22, 24.1, 24.4 절) |
@@ -1118,6 +1143,8 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `EncoderGroup` | 가짜 인코더로: 모든 채널의 패킷을 모두 끝난 뒤에 돌려줌, 네 인코더가 동시에 `encode()` 안에 있음 (서로를 기다리는 가짜 인코더), 인코더마다 늘 같은 스레드이고 부른 쪽과 다른 스레드, 채널 안의 그림 순서, 일부 채널만 있는 묶음과 빈 묶음, 실패한 인코더와 예외는 그 묶음의 실패이고 나머지는 끝까지 기다림, 채널 번호가 겹치거나 범위 밖이면 아무것도 인코딩하지 않음 (P3), 멈춘 뒤에만 부른 쪽 스레드에서 flush 와 close, 인코더가 없는 그룹 |
 | 눈금을 기다리는 방법 (4.20 절) | `TickTrigger` 의 모든 시험을 `spin` 과 `sleep` 두 값으로: 눈금마다 한 번 풀림, 늦게 온 스레드는 다음 눈금, 정지에 깨어남, 집계. 늦는 스레드를 기다려 함께 풂 (`delayedTotal`). `sleep` 에서 기다리는 스레드의 CPU 시간이 `spin` 의 절반 아래 (스레드 CPU 시간으로 잼). `CapturePipeline` 이 `sleep` 으로 묶음을 저장. `AppConfig`: 두 값과 기본값, 다른 값의 거절 |
 | `StoreStage` (단독) | 손으로 넣은 패킷으로: 채널별 파일과 색인의 줄 수, 없는 채널의 패킷 거절과 나머지의 저장, 쓰기가 실패한 채널만 키프레임 요청, 출력 폴더를 만들지 못하면 예외, 시작하지 못한 실행은 아무것도 쓰지 않음 |
+| `UnlockedFile` | 머리줄과 묶음마다 한 줄 (`tick,verdict,max_offset_us,stored_channels`), 채널을 `;` 로 이음, 저장한 채널이 없는 줄, 열지 않았거나 닫은 뒤의 거절, 없는 폴더, 다시 열면 새 목록 |
+| 탈락한 묶음의 저장 (4.21 절) | `EncodeStage`: `store` 에서 2 ms 를 넘은 묶음을 인코딩하고 기록을 패킷보다 먼저 넣음, 채널이 빠진 묶음은 있는 채널만 인코딩하고 기록에 적음, 구간의 첫 눈금에 빠진 채널은 처음 오는 그림이 키프레임, `drop` 에서는 기록이 없음, 없는 채널 번호가 든 묶음은 저장하지 않음 (P3), 판정의 집계는 그대로. `StoreStage`: 기록을 `unlocked.csv` 에 쓰고 패킷으로 세지 않음, 탈락이 없어도 머리줄만 있는 파일, `drop` 에서는 파일이 없고 기록을 무시. `CapturePipeline`: 느린 채널 하나로 탈락을 만들어 저장한 패킷 수와 목록의 줄 수를 확인. `AppConfig`: 두 값과 기본값, 다른 값과 모르는 키의 거절 |
 | `CapturePipeline` 의 쓰기 실패 | 한 채널의 쓰기가 실패하는 동안 다른 채널은 모두 저장됨, 그 채널은 요청한 키프레임에서 새 파일로 돌아옴 (구간 경계도 인코더의 키프레임도 없는 실행에서 1 초 안팎), 두 파일 모두 단독으로 풀림, 채널별 실패 수의 합이 전체와 같음. 모든 채널이 쓰지 못해도 캡처와 인코딩은 끝까지 돎 |
 | `CapturePipeline` 의 정지 | 인코더가 밀린 상태에서 정지: 한도가 없으면 밀린 것을 전부 저장, 한도가 지나면 남은 것을 버리고 수를 기록하며 한도 근처에서 끝남 |
 | `SensorFileWriter` | 머리 행과 행의 형식, 소수 둘째 자리, 간격마다 새 파일, 세션 동안 이어지는 번호, 세션 시작 전의 표본, 쓸 수 없는 폴더 |
@@ -1151,7 +1178,7 @@ collection-system/
 │   ├── sensor/                   # SensorCollector
 │   ├── server/                   # status_server executable, StatusServer, StatusStore, IStatusHistory, IControlPublisher
 │   ├── source/                   # IVideoSource and ISensorSource with their sources
-│   ├── storage/                  # SegmentWriter, ISegmentFile, NativeSegmentFile, IndexFile, SensorFileWriter
+│   ├── storage/                  # SegmentWriter, ISegmentFile, NativeSegmentFile, IndexFile, UnlockedFile, SensorFileWriter
 │   └── util/                     # Logger, TickWaiter, TimeText, ServerUrl, BufferPool
 ├── tests/                        # Catch2 tests and sample data
 ├── tools/                        # integration test, test video generator, convention check, layer check

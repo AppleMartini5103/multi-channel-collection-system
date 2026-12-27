@@ -92,8 +92,8 @@ pipeline_config makeConfig() {
 }
 
 // a context whose start gate is open, as it is once every source has its first picture
-std::unique_ptr<StageContext> makeOpenContext() {
-    std::unique_ptr<StageContext> context = std::make_unique<StageContext>(makeConfig(), CHANNELS);
+std::unique_ptr<StageContext> makeOpenContext(const pipeline_config& config = makeConfig()) {
+    std::unique_ptr<StageContext> context = std::make_unique<StageContext>(config, CHANNELS);
     context->prepare();
     video_source_info info;
     info.width = WIDTH;
@@ -128,6 +128,13 @@ void pushSet(StageContext& context, uint64_t tick, std::chrono::microseconds spa
     for (size_t channel = 0; channel < CHANNELS; ++channel) {
         pushFrame(context, channel, tick, base + spacing * static_cast<int>(channel));
     }
+}
+
+pipeline_config makeStoreConfig(segment_cut_mode cutMode = segment_cut_mode::plain_cut) {
+    pipeline_config config = makeConfig();
+    config.rejectedSet = rejected_set_policy::store;
+    config.cutMode = cutMode;
+    return config;
 }
 
 std::vector<queued_packet> takePackets(StageContext& context) {
@@ -256,4 +263,131 @@ TEST_CASE("EncodeStage empties its queue and encodes nothing when the run never 
     REQUIRE(log->made == 0);
     REQUIRE(context.get_frame_queue().get_stats().size == 0);
     REQUIRE(takePackets(context).empty());
+}
+
+TEST_CASE("EncodeStage in store mode encodes a set whose stamps are too far apart and records it first") {
+    const std::unique_ptr<StageContext> context = makeOpenContext(makeStoreConfig());
+    const std::shared_ptr<encoder_log> log = std::make_shared<encoder_log>();
+    pushSet(*context, 0, std::chrono::microseconds(1500));  // 3 ms from the first to the last
+    pushSet(*context, 1, std::chrono::microseconds(100));
+    context->get_frame_queue().close();
+
+    EncodeStage stage(*context, makeFactory(log));
+    stage.run();
+
+    const std::vector<queued_packet> items = takePackets(*context);
+    REQUIRE(items.size() == 1 + CHANNELS * 2);
+    // the record comes before the packets of its set, and only the rejected set has one
+    REQUIRE(items[0].unlocked.has_value());
+    REQUIRE(items[0].unlocked->tick == 0);
+    REQUIRE(items[0].unlocked->verdict == sync_verdict::offset_exceeded);
+    REQUIRE(items[0].unlocked->maxOffset == std::chrono::microseconds(3000));
+    REQUIRE(items[0].unlocked->storedChannels == std::vector<size_t>{0, 1, 2});
+    for (size_t index = 1; index < items.size(); ++index) {
+        REQUIRE_FALSE(items[index].unlocked.has_value());
+        REQUIRE(items[index].channel == (index - 1) % CHANNELS);
+        REQUIRE(items[index].packet.tick == (index - 1) / CHANNELS);
+    }
+    // the verdict counts as before: storing a set does not make it locked
+    const pipeline_status status = context->get_status();
+    REQUIRE(status.sync.rejectedTotal == 1);
+    REQUIRE(status.sync.lockedTotal == 1);
+    REQUIRE(status.encodedSetTotal == 1);
+    REQUIRE(status.unlockedStoredTotal == 1);
+    context->requestStop();
+}
+
+TEST_CASE("EncodeStage in store mode encodes the channels a set has and names them in the record") {
+    const std::unique_ptr<StageContext> context = makeOpenContext(makeStoreConfig());
+    const std::shared_ptr<encoder_log> log = std::make_shared<encoder_log>();
+    const capture_clock_t::time_point now = capture_clock_t::now();
+    pushFrame(*context, 2, 0, now);
+    pushFrame(*context, 0, 0, now);
+    pushSet(*context, 1, std::chrono::microseconds(100));
+    context->get_frame_queue().close();
+
+    EncodeStage stage(*context, makeFactory(log));
+    stage.run();
+
+    const std::vector<queued_packet> items = takePackets(*context);
+    REQUIRE(items.size() == 1 + 2 + CHANNELS);
+    REQUIRE(items[0].unlocked.has_value());
+    REQUIRE(items[0].unlocked->verdict == sync_verdict::incomplete_set);
+    REQUIRE(items[0].unlocked->storedChannels == std::vector<size_t>{0, 2});
+    REQUIRE(items[1].channel == 0);
+    REQUIRE(items[1].packet.tick == 0);
+    REQUIRE(items[2].channel == 2);
+    REQUIRE(items[2].packet.tick == 0);
+    // the encoder of the missing channel was not called for that tick
+    for (const encoder_log::call& call : log->calls) {
+        REQUIRE_FALSE((call.encoder == 1 && call.tick == 0));
+    }
+    REQUIRE(context->get_status().unlockedStoredTotal == 1);
+    REQUIRE(context->get_status().encodedSetTotal == 1);
+    context->requestStop();
+}
+
+TEST_CASE("EncodeStage gives a channel that missed the first tick of a segment its keyframe at its first picture") {
+    const std::unique_ptr<StageContext> context = makeOpenContext(makeStoreConfig(segment_cut_mode::force_keyframe));
+    const std::shared_ptr<encoder_log> log = std::make_shared<encoder_log>();
+    const capture_clock_t::time_point now = capture_clock_t::now();
+    pushFrame(*context, 0, 0, now);
+    pushFrame(*context, 2, 0, now);
+    pushSet(*context, 1, std::chrono::microseconds(100));
+    pushSet(*context, 2, std::chrono::microseconds(100));
+    context->get_frame_queue().close();
+
+    EncodeStage stage(*context, makeFactory(log));
+    stage.run();
+
+    REQUIRE(log->calls.size() == 2 + CHANNELS * 2);
+    for (const encoder_log::call& call : log->calls) {
+        INFO("encoder=" << call.encoder << " tick=" << call.tick);
+        // channels 0 and 2 start the segment at tick 0, channel 1 at tick 1. nobody at tick 2
+        const bool first = call.encoder == 1 ? call.tick == 1 : call.tick == 0;
+        REQUIRE(call.forcedKeyframe == first);
+    }
+    context->requestStop();
+}
+
+TEST_CASE("EncodeStage in drop mode puts no record into the queue") {
+    const std::unique_ptr<StageContext> context = makeOpenContext();
+    const std::shared_ptr<encoder_log> log = std::make_shared<encoder_log>();
+    pushSet(*context, 0, std::chrono::microseconds(1500));
+    pushFrame(*context, 0, 1, capture_clock_t::now());
+    context->get_frame_queue().close();
+
+    EncodeStage stage(*context, makeFactory(log));
+    stage.run();
+
+    REQUIRE(takePackets(*context).empty());
+    REQUIRE(log->calls.empty());
+    REQUIRE(context->get_status().unlockedStoredTotal == 0);
+    REQUIRE(context->get_status().sync.rejectedTotal == 2);
+    context->requestStop();
+}
+
+TEST_CASE("EncodeStage in store mode stores nothing of a set that names a channel that does not exist") {
+    const std::unique_ptr<StageContext> context = makeOpenContext(makeStoreConfig());
+    const std::shared_ptr<encoder_log> log = std::make_shared<encoder_log>();
+    const capture_clock_t::time_point now = capture_clock_t::now();
+    // P3: the channel of a frame came through a queue
+    pushFrame(*context, 0, 0, now);
+    video_frame stray;
+    stray.channel = CHANNELS + 3;
+    stray.tick = 0;
+    stray.timestamp = now;
+    stray.width = WIDTH;
+    stray.height = HEIGHT;
+    stray.pixels = std::make_shared<const std::vector<uint8_t>>(16, uint8_t{9});
+    context->get_frame_queue().push(std::move(stray));
+    context->get_frame_queue().close();
+
+    EncodeStage stage(*context, makeFactory(log));
+    stage.run();
+
+    REQUIRE(takePackets(*context).empty());
+    REQUIRE(log->calls.empty());
+    REQUIRE(context->get_status().unlockedStoredTotal == 0);
+    context->requestStop();
 }

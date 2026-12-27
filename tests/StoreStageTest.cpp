@@ -98,6 +98,27 @@ void pushPacket(StageContext& context, size_t channel, uint64_t tick, bool keyfr
     context.get_packet_queue().push(std::move(item));
 }
 
+void pushRecord(StageContext& context, uint64_t tick, std::vector<size_t> channels) {
+    queued_packet item;
+    unlocked_set_record record;
+    record.tick = tick;
+    record.verdict = sync_verdict::incomplete_set;
+    record.storedChannels = std::move(channels);
+    item.unlocked = std::move(record);
+    context.get_packet_queue().push(std::move(item));
+}
+
+std::string readLine(const std::filesystem::path& path, size_t wanted) {
+    std::ifstream file(path);
+    std::string line;
+    for (size_t number = 0; std::getline(file, line); ++number) {
+        if (number == wanted) {
+            return line;
+        }
+    }
+    return "";
+}
+
 size_t countLines(const std::filesystem::path& path) {
     std::ifstream file(path);
     std::string line;
@@ -211,4 +232,68 @@ TEST_CASE("StoreStage empties its queue and writes nothing when the run never st
 
     REQUIRE(context.get_packet_queue().get_stats().size == 0);
     REQUIRE(std::filesystem::is_empty(directory.get_path()));
+}
+
+TEST_CASE("StoreStage in store mode lists the rejected sets in unlocked.csv and stores their packets") {
+    TempDirectory directory("collector_store_stage_unlocked");
+    pipeline_config config = makeConfig(directory.get_path());
+    config.rejectedSet = rejected_set_policy::store;
+    const std::unique_ptr<StageContext> context = makeOpenContext(config);
+    for (size_t channel = 0; channel < CHANNELS; ++channel) {
+        pushPacket(*context, channel, 0, true);
+    }
+    pushRecord(*context, 1, {0, 2});
+    pushPacket(*context, 0, 1, false);
+    pushPacket(*context, 2, 1, false);
+    pushRecord(*context, 2, {1});
+    pushPacket(*context, 1, 2, false);
+    context->get_packet_queue().close();
+
+    StoreStage stage(*context);
+    stage.run();
+
+    const pipeline_status status = context->get_status();
+    // a record is no packet: it is neither stored nor a failure
+    REQUIRE(status.storedPacketTotal == 6);
+    REQUIRE(status.writeFailureTotal == 0);
+    const std::filesystem::path list = status.sessionDirectory / "unlocked.csv";
+    REQUIRE(countLines(list) == 3);
+    REQUIRE(readLine(list, 0) == "tick,verdict,max_offset_us,stored_channels");
+    REQUIRE(readLine(list, 1) == "1,incomplete_set,0,0;2");
+    REQUIRE(readLine(list, 2) == "2,incomplete_set,0,1");
+    context->requestStop();
+}
+
+TEST_CASE("StoreStage in store mode makes the list even when no set was rejected") {
+    TempDirectory directory("collector_store_stage_unlocked_empty");
+    pipeline_config config = makeConfig(directory.get_path());
+    config.rejectedSet = rejected_set_policy::store;
+    const std::unique_ptr<StageContext> context = makeOpenContext(config);
+    pushPacket(*context, 0, 0, true);
+    context->get_packet_queue().close();
+
+    StoreStage stage(*context);
+    stage.run();
+
+    // the header alone says: this run was allowed to store rejected sets and had none
+    REQUIRE(countLines(context->get_status().sessionDirectory / "unlocked.csv") == 1);
+    context->requestStop();
+}
+
+TEST_CASE("StoreStage in drop mode makes no list and ignores a record") {
+    TempDirectory directory("collector_store_stage_no_list");
+    const std::unique_ptr<StageContext> context = makeOpenContext(makeConfig(directory.get_path()));
+    pushPacket(*context, 0, 0, true);
+    pushRecord(*context, 1, {0});
+    pushPacket(*context, 0, 1, false);
+    context->get_packet_queue().close();
+
+    StoreStage stage(*context);
+    stage.run();
+
+    const pipeline_status status = context->get_status();
+    REQUIRE(status.storedPacketTotal == 2);
+    REQUIRE(status.writeFailureTotal == 0);
+    REQUIRE_FALSE(std::filesystem::exists(status.sessionDirectory / "unlocked.csv"));
+    context->requestStop();
 }

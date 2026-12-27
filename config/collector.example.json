@@ -30,6 +30,9 @@
     "frame_sets": 8,
     "packets": 64
   },
+  "sync": {
+    "rejected_set": "drop"
+  },
   "shutdown": {
     "drain_limit_ms": 30000
   },

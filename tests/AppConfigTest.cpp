@@ -454,6 +454,39 @@ TEST_CASE("AppConfig chooses how the capture threads wait for a tick by name", "
     }
 }
 
+TEST_CASE("AppConfig chooses what happens to a rejected set by name", "[config]") {
+    // without the section: the set is dropped, as the assignment asks (user decision 2026-12-27)
+    const config_load_result plain = parseAppConfig(withSection(R"("queue": { "packets": 64 })"));
+    REQUIRE(plain.config.has_value());
+    REQUIRE(plain.config->rejectedSet == rejected_set::drop);
+
+    const config_load_result empty = parseAppConfig(withSection(R"("sync": {})"));
+    REQUIRE(empty.config.has_value());
+    REQUIRE(empty.config->rejectedSet == rejected_set::drop);
+
+    const config_load_result drop = parseAppConfig(withSection(R"("sync": { "rejected_set": "drop" })"));
+    REQUIRE(drop.config.has_value());
+    REQUIRE(drop.config->rejectedSet == rejected_set::drop);
+
+    const config_load_result store = parseAppConfig(withSection(R"("sync": { "rejected_set": "store" })"));
+    REQUIRE(store.config.has_value());
+    REQUIRE(store.config->rejectedSet == rejected_set::store);
+
+    for (const char* text : {R"("sync": { "rejected_set": "" })", R"("sync": { "rejected_set": "STORE" })",
+                             R"("sync": { "rejected_set": "keep" })", R"("sync": { "rejected_set": 1 })",
+                             R"("sync": { "rejected_set": null })", R"("sync": { "rejected_set": true })",
+                             R"("sync": { "rejected_set": ["store"] })"}) {
+        const config_load_result refused = parseAppConfig(withSection(text));
+        REQUIRE_FALSE(refused.config.has_value());
+        REQUIRE(refused.error.find("sync.rejected_set") != std::string::npos);
+    }
+
+    // the section knows this one key
+    const config_load_result unknown = parseAppConfig(withSection(R"("sync": { "tolerance_ms": 2 })"));
+    REQUIRE_FALSE(unknown.config.has_value());
+    REQUIRE(unknown.error.find("sync.tolerance_ms") != std::string::npos);
+}
+
 TEST_CASE("AppConfig refuses a key it does not know and names it") {
     SECTION("a section that does not exist") {
         const config_load_result refused = parseAppConfig(withSection(R"("storege": { "output_dir": "out" })"));

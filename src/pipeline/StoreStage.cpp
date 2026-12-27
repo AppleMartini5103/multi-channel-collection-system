@@ -11,6 +11,7 @@
 #include "pipeline/DrainReporter.h"
 #include "storage/IndexFile.h"
 #include "storage/SegmentWriter.h"
+#include "storage/UnlockedFile.h"
 #include "util/log/Logger.h"
 #include "util/time/TimeText.h"
 
@@ -43,6 +44,12 @@ void StoreStage::run() {
     if (!index.open(directory / "index.csv")) {
         throw std::runtime_error("index file could not be opened in " + directory.string());
     }
+    // design 4.21: made only when rejected sets may be stored. its header alone then says there were none
+    UnlockedFile unlocked;
+    const bool listsUnlocked = config.rejectedSet == rejected_set_policy::store;
+    if (listsUnlocked && !unlocked.open(directory / "unlocked.csv")) {
+        throw std::runtime_error("unlocked list could not be opened in " + directory.string());
+    }
     std::vector<std::unique_ptr<SegmentWriter>> writers;
     writers.reserve(_context.get_channel_count());
     for (size_t channel = 0; channel < _context.get_channel_count(); ++channel) {
@@ -65,6 +72,11 @@ void StoreStage::run() {
     uint64_t discarded = 0;
     uint64_t failures = 0;
     const auto recordClosed = [&]() {
+        if (!closed.empty() && listsUnlocked && !unlocked.sync()) {
+            // the list goes to the disk when a segment file does (design 4.17): not per row
+            failures += 1;
+            LOG_ERROR(store, sys, "unlocked list sync failed rows={}", unlocked.get_row_total());
+        }
         for (const segment_record& record : closed) {
             if (!index.append(record)) {
                 failures += 1;
@@ -91,6 +103,15 @@ void StoreStage::run() {
                 continue;
             }
             drain.report(_context.get_packet_queue().get_stats().size);
+        }
+        if (item->unlocked.has_value()) {
+            // the record of a rejected set that is stored. not a packet: nothing of it goes to a segment file
+            if (!listsUnlocked) {
+                LOG_WARN(store, prot, "unlocked record ignored reason=policy_is_drop tick={}", item->unlocked->tick);
+            } else if (!unlocked.append(*item->unlocked)) {
+                failures += 1;
+            }
+            continue;
         }
         // P3: the channel index travelled through a queue; it is checked before it is used
         if (item->channel >= writers.size()) {
@@ -126,9 +147,10 @@ void StoreStage::run() {
     }
     recordClosed();
     index.close();
+    unlocked.close();
 
-    LOG_INFO(store, stat, "store stage ended segments={} discarded={} index_failures={} directory={}",
-             index.get_row_total(), discarded, failures, directory.string());
+    LOG_INFO(store, stat, "store stage ended segments={} discarded={} index_failures={} unlocked_rows={} directory={}",
+             index.get_row_total(), discarded, failures, unlocked.get_row_total(), directory.string());
     _context.updateStatus([&](pipeline_status& status) {
         status.discardedAtStopTotal += discarded;
         status.writeFailureTotal += failures;

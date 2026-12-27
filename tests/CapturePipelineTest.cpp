@@ -76,6 +76,9 @@ public:
         if (_failure == fake_failure::read_throws) {
             throw std::runtime_error("fake read failure");
         }
+        if (readDelay.count() > 0) {
+            std::this_thread::sleep_for(readDelay);
+        }
         video_read_result result;
         const uint64_t index = readTotal.fetch_add(1);
         if (_pictureCount != ENDLESS && index >= _pictureCount) {
@@ -105,6 +108,8 @@ public:
     std::atomic<uint64_t> readTotal{0};
     // set before the pipeline starts: the pictures say they arrived this long before the read returned
     std::optional<std::chrono::nanoseconds> arrivalAge;
+    // set before the pipeline starts: every read takes this long, so the channel misses ticks
+    std::chrono::milliseconds readDelay{0};
 
 private:
     uint64_t _pictureCount;
@@ -338,6 +343,49 @@ TEST_CASE("CapturePipeline stores its sets when the capture threads sleep until 
     for (const channel_status& channel : status.channels) {
         REQUIRE(channel.capturedTotal > 0);
     }
+}
+
+TEST_CASE("CapturePipeline in store mode keeps the pictures of the sets a slow channel misses, and lists them") {
+    // the last channel takes longer than a period for every picture: about every other set lacks it
+    constexpr std::chrono::milliseconds SLOW_READ(50);
+    constexpr uint64_t SLOW_PICTURES = 20;
+    TempDirectory directory("collector_pipeline_rejected_store");
+    pipeline_config config = makeConfig(directory.get_path());
+    config.rejectedSet = rejected_set_policy::store;
+    config.releaseWaitLimit = std::chrono::milliseconds(0);
+    std::vector<std::unique_ptr<IVideoSource>> sources;
+    for (size_t channel = 0; channel < TEST_CHANNEL_COUNT; ++channel) {
+        const bool slow = channel + 1 == TEST_CHANNEL_COUNT;
+        std::unique_ptr<FakeVideoSource> source =
+            std::make_unique<FakeVideoSource>(slow ? SLOW_PICTURES : ENDLESS, fake_failure::none);
+        if (slow) {
+            source->readDelay = SLOW_READ;
+        }
+        sources.push_back(std::move(source));
+    }
+    CapturePipeline pipeline(config, std::move(sources), makeEncoder);
+    REQUIRE(pipeline.start());
+    REQUIRE(pipeline.wait().ok);
+
+    const pipeline_status status = pipeline.get_status();
+    INFO("rejected=" << status.sync.rejectedTotal << " unlocked_stored=" << status.unlockedStoredTotal
+                     << " encoded=" << status.encodedSetTotal << " stored_packets=" << status.storedPacketTotal);
+    REQUIRE(status.sync.rejectedTotal > 0);
+    REQUIRE(status.unlockedStoredTotal > 0);
+    REQUIRE(status.unlockedStoredTotal <= status.sync.rejectedTotal);
+    // more was stored than the locked sets alone hold
+    REQUIRE(status.storedPacketTotal > status.encodedSetTotal * TEST_CHANNEL_COUNT);
+
+    uint64_t rows = 0;
+    std::ifstream list(status.sessionDirectory / "unlocked.csv");
+    REQUIRE(list.is_open());
+    std::string line;
+    REQUIRE(std::getline(list, line));
+    REQUIRE(line == "tick,verdict,max_offset_us,stored_channels");
+    while (std::getline(list, line)) {
+        rows += 1;
+    }
+    REQUIRE(rows == status.unlockedStoredTotal);
 }
 
 TEST_CASE("CapturePipeline reports the failure of a source that cannot be opened") {
