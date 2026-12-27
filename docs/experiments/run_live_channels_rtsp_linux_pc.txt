@@ -1,0 +1,159 @@
+[I][00:45:50.085][127722] [config ][CFG ] loaded collector_id=collector01 channels=4 fps=30 preset=veryfast zerolatency=false segment_s=10 cut_mode=force_keyframe queue_frame_sets=8 queue_packets=64 queue_backend=mutex tick_wait=spin rejected_set=drop
+[I][00:45:50.085][127722] [app    ][CMD ] action action=start count=0 running=false effects=1
+[I][00:45:50.085][127722] [app    ][LIFE] pipeline started channels=4 fps=30 segment_s=10 cut_mode=force_keyframe
+[I][00:45:50.085][127722] [sensor ][LIFE] opened source=simulated_sensor seed=1
+[I][00:45:50.085][127722] [sensor ][LIFE] sensor collector started source=simulated_sensor period_ms=100
+[I][00:45:50.085][127722] [app    ][LIFE] collection started channels=4
+[I][00:45:50.086][127722] [mqtt   ][LIFE] mqtt client started broker=tcp://127.0.0.1:1883 client_id=collector01
+[I][00:45:50.086][127734] [mqtt   ][NET ] connected broker=tcp://127.0.0.1:1883 client_id=collector01
+[I][00:45:50.086][127734] [mqtt   ][NET ] subscribed topic=video/control qos=1
+[I][00:45:50.087][127722] [status ][CFG ] http client sender=curl_status_sender
+[I][00:45:50.087][127722] [status ][LIFE] status reporter started senders=2 period_ms=20000 retry_delay_ms=10000
+[I][00:45:50.095][127725] [capture][LIFE] opened url=output/testvideo/ch1_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][00:45:50.095][127724] [capture][LIFE] opened url=output/testvideo/ch0_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][00:45:50.095][127726] [capture][LIFE] opened url=output/testvideo/ch2_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][00:45:50.095][127725] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][00:45:50.095][127726] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][00:45:50.095][127724] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][00:45:55.106][127727] [capture][LIFE] opened url=rtsp://210.99.70.120:1935/live/cctv003.stream codec=h264 width=640 height=480 fps=0.000 threads=1
+[I][00:45:55.106][127727] [capture][LIFE] jitter buffer started source=network_stream_video depth=3
+[I][00:45:55.178][127727] [capture][LIFE] first picture channel=3 first_read_ms=72 dropped_before_start=0
+[I][00:45:55.178][127724] [capture][LIFE] first picture channel=0 first_read_ms=20 dropped_before_start=0
+[I][00:45:55.178][127725] [capture][LIFE] first picture channel=1 first_read_ms=20 dropped_before_start=0
+[I][00:45:55.178][127726] [capture][LIFE] first picture channel=2 first_read_ms=20 dropped_before_start=0
+[I][00:45:55.185][127728] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][00:45:55.191][127728] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][00:45:55.197][127728] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][00:45:55.202][127728] [encode ][LIFE] opened encoder=x264 width=640 height=480 fps=30 preset=veryfast zerolatency=false threads=0
+[I][00:45:56.360][127729] [store  ][LIFE] segment opened channel=3 segment=0 file=ch3_20261228_004555.h264 keyframe=true
+[I][00:45:56.459][127729] [store  ][LIFE] segment opened channel=0 segment=0 file=ch0_20261228_004555.h264 keyframe=true
+[I][00:45:56.459][127729] [store  ][LIFE] segment opened channel=1 segment=0 file=ch1_20261228_004555.h264 keyframe=true
+[I][00:45:56.459][127729] [store  ][LIFE] segment opened channel=2 segment=0 file=ch2_20261228_004555.h264 keyframe=true
+[I][00:46:06.359][127729] [store  ][LIFE] segment closed channel=3 segment=0 file=ch3_20261228_004555.h264 packets=300 bytes=284067 sync_us=5611
+[I][00:46:06.359][127729] [store  ][LIFE] segment opened channel=3 segment=1 file=ch3_20261228_004605.h264 keyframe=true
+[I][00:46:06.472][127729] [store  ][LIFE] segment closed channel=0 segment=0 file=ch0_20261228_004555.h264 packets=300 bytes=6108665 sync_us=18376
+[I][00:46:06.472][127729] [store  ][LIFE] segment opened channel=0 segment=1 file=ch0_20261228_004605.h264 keyframe=true
+[I][00:46:06.491][127729] [store  ][LIFE] segment closed channel=1 segment=0 file=ch1_20261228_004555.h264 packets=300 bytes=6108665 sync_us=17419
+[I][00:46:06.491][127729] [store  ][LIFE] segment opened channel=1 segment=1 file=ch1_20261228_004605.h264 keyframe=true
+[I][00:46:06.507][127729] [store  ][LIFE] segment closed channel=2 segment=0 file=ch2_20261228_004555.h264 packets=300 bytes=6108665 sync_us=13928
+[I][00:46:06.507][127729] [store  ][LIFE] segment opened channel=2 segment=1 file=ch2_20261228_004605.h264 keyframe=true
+[I][00:46:10.109][127722] [app    ][CMD ] action action=set_channels count=3 running=true effects=1
+[I][00:46:10.109][127722] [app    ][LIFE] channel leaves channel=3 from_tick=442 channels=3
+[I][00:46:10.109][127722] [app    ][STAT] channel id=0 fps=30.00 captured=442 queue_length=0 skipped_ticks=0 worst_read_us=15 worst_lateness_us=2 storing=true write_failures=0 picture_age_us=158219 worst_picture_age_us=5369627
+[I][00:46:10.109][127722] [app    ][STAT] channel id=1 fps=30.00 captured=442 queue_length=0 skipped_ticks=0 worst_read_us=13 worst_lateness_us=3 storing=true write_failures=0 picture_age_us=157196 worst_picture_age_us=5369796
+[I][00:46:10.109][127722] [app    ][STAT] channel id=2 fps=30.00 captured=442 queue_length=0 skipped_ticks=0 worst_read_us=14 worst_lateness_us=3 storing=true write_failures=0 picture_age_us=156206 worst_picture_age_us=5369619
+[I][00:46:10.109][127722] [app    ][STAT] sync verified=442 locked=442 rejected=0 last_offset_us=0 worst_offset_us=2 last_locked=true
+[I][00:46:10.109][127722] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=6 packet_dropped=0 backend=mutex
+[I][00:46:10.109][127722] [app    ][STAT] trigger delayed_ticks=0 unwaited_ticks=0
+[I][00:46:10.109][127722] [app    ][STAT] output encoded_sets=442 stored_packets=1643 write_failures=0 discarded_at_stop=0 directory=output/live_rtsp/out/collector01_20261228_004555
+[I][00:46:10.110][127727] [capture][LIFE] channel left channel=3 reason=count_changed
+[I][00:46:10.110][127727] [capture][LIFE] jitter buffer stopped source=network_stream_video refill_total=0
+[I][00:46:10.122][127728] [encode ][LIFE] channel left channel=3 from_tick=442
+[I][00:46:10.126][127729] [store  ][LIFE] segment closed channel=3 segment=1 file=ch3_20261228_004605.h264 packets=142 bytes=154428 sync_us=3994
+[I][00:46:10.127][127729] [store  ][LIFE] channel left channel=3
+[I][00:46:16.475][127729] [store  ][LIFE] segment closed channel=0 segment=1 file=ch0_20261228_004605.h264 packets=300 bytes=6221958 sync_us=19967
+[I][00:46:16.475][127729] [store  ][LIFE] segment opened channel=0 segment=2 file=ch0_20261228_004615.h264 keyframe=true
+[I][00:46:16.495][127729] [store  ][LIFE] segment closed channel=1 segment=1 file=ch1_20261228_004605.h264 packets=300 bytes=6221958 sync_us=18403
+[I][00:46:16.496][127729] [store  ][LIFE] segment opened channel=1 segment=2 file=ch1_20261228_004615.h264 keyframe=true
+[I][00:46:16.516][127729] [store  ][LIFE] segment closed channel=2 segment=1 file=ch2_20261228_004605.h264 packets=300 bytes=6221958 sync_us=18585
+[I][00:46:16.516][127729] [store  ][LIFE] segment opened channel=2 segment=2 file=ch2_20261228_004615.h264 keyframe=true
+[I][00:46:25.229][127722] [app    ][CMD ] action action=set_channels count=4 running=true effects=1
+[I][00:46:25.229][127722] [app    ][LIFE] channel comes channel=3
+[I][00:46:26.469][127729] [store  ][LIFE] segment closed channel=0 segment=2 file=ch0_20261228_004615.h264 packets=300 bytes=6101915 sync_us=17403
+[I][00:46:26.469][127729] [store  ][LIFE] segment opened channel=0 segment=3 file=ch0_20261228_004625.h264 keyframe=true
+[I][00:46:26.485][127729] [store  ][LIFE] segment closed channel=1 segment=2 file=ch1_20261228_004615.h264 packets=300 bytes=6101915 sync_us=14598
+[I][00:46:26.486][127729] [store  ][LIFE] segment opened channel=1 segment=3 file=ch1_20261228_004625.h264 keyframe=true
+[I][00:46:26.503][127729] [store  ][LIFE] segment closed channel=2 segment=2 file=ch2_20261228_004615.h264 packets=300 bytes=6101915 sync_us=16149
+[I][00:46:26.504][127729] [store  ][LIFE] segment opened channel=2 segment=3 file=ch2_20261228_004625.h264 keyframe=true
+[I][00:46:27.991][127844] [capture][LIFE] opened url=rtsp://210.99.70.120:1935/live/cctv003.stream codec=h264 width=640 height=480 fps=0.000 threads=1
+[I][00:46:27.991][127844] [capture][LIFE] jitter buffer started source=network_stream_video depth=3
+[I][00:46:28.002][127844] [capture][LIFE] channel joined channel=3 first_tick=979 first_read_ms=2773
+[I][00:46:28.017][127728] [encode ][LIFE] opened encoder=x264 width=640 height=480 fps=30 preset=veryfast zerolatency=false threads=0
+[I][00:46:28.017][127728] [encode ][LIFE] channel joined channel=3 from_tick=979
+[I][00:46:28.988][127729] [store  ][LIFE] segment opened channel=3 segment=3 file=ch3_20261228_004628.h264 keyframe=true
+[I][00:46:30.136][127722] [app    ][STAT] channel id=0 fps=30.00 captured=1043 queue_length=0 skipped_ticks=0 worst_read_us=23 worst_lateness_us=3 storing=true write_failures=0 picture_age_us=155182 worst_picture_age_us=5369627
+[I][00:46:30.136][127722] [app    ][STAT] channel id=1 fps=30.00 captured=1043 queue_length=0 skipped_ticks=0 worst_read_us=25 worst_lateness_us=3 storing=true write_failures=0 picture_age_us=156239 worst_picture_age_us=5369796
+[I][00:46:30.136][127722] [app    ][STAT] channel id=2 fps=30.00 captured=1043 queue_length=0 skipped_ticks=0 worst_read_us=27 worst_lateness_us=3 storing=true write_failures=0 picture_age_us=155182 worst_picture_age_us=5369619
+[I][00:46:30.136][127722] [app    ][STAT] channel id=3 fps=30.00 captured=506 queue_length=0 skipped_ticks=0 worst_read_us=32 worst_lateness_us=3 storing=true write_failures=0 picture_age_us=164436 worst_picture_age_us=299477
+[I][00:46:30.136][127722] [app    ][STAT] sync verified=1043 locked=1043 rejected=0 last_offset_us=0 worst_offset_us=2 last_locked=true
+[I][00:46:30.136][127722] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=30 packet_dropped=0 backend=mutex
+[I][00:46:30.136][127722] [app    ][STAT] trigger delayed_ticks=0 unwaited_ticks=0
+[I][00:46:30.136][127722] [app    ][STAT] output encoded_sets=1043 stored_packets=3510 write_failures=0 discarded_at_stop=0 directory=output/live_rtsp/out/collector01_20261228_004555
+[I][00:46:36.364][127729] [store  ][LIFE] segment closed channel=3 segment=3 file=ch3_20261228_004628.h264 packets=221 bytes=122947 sync_us=9212
+[I][00:46:36.364][127729] [store  ][LIFE] segment opened channel=3 segment=4 file=ch3_20261228_004635.h264 keyframe=true
+[I][00:46:36.473][127729] [store  ][LIFE] segment closed channel=0 segment=3 file=ch0_20261228_004625.h264 packets=300 bytes=6213903 sync_us=17626
+[I][00:46:36.473][127729] [store  ][LIFE] segment opened channel=0 segment=4 file=ch0_20261228_004635.h264 keyframe=true
+[I][00:46:36.493][127729] [store  ][LIFE] segment closed channel=1 segment=3 file=ch1_20261228_004625.h264 packets=300 bytes=6213903 sync_us=18451
+[I][00:46:36.494][127729] [store  ][LIFE] segment opened channel=1 segment=4 file=ch1_20261228_004635.h264 keyframe=true
+[I][00:46:36.510][127729] [store  ][LIFE] segment closed channel=2 segment=3 file=ch2_20261228_004625.h264 packets=300 bytes=6213903 sync_us=14525
+[I][00:46:36.510][127729] [store  ][LIFE] segment opened channel=2 segment=4 file=ch2_20261228_004635.h264 keyframe=true
+[I][00:46:40.349][127722] [app    ][CMD ] action action=set_channels count=3 running=true effects=1
+[I][00:46:40.349][127722] [app    ][LIFE] channel leaves channel=3 from_tick=1350 channels=3
+[I][00:46:40.377][127844] [capture][LIFE] channel left channel=3 reason=count_changed
+[I][00:46:40.377][127844] [capture][LIFE] jitter buffer stopped source=network_stream_video refill_total=0
+[I][00:46:40.388][127728] [encode ][LIFE] channel left channel=3 from_tick=1350
+[I][00:46:40.395][127729] [store  ][LIFE] segment closed channel=3 segment=4 file=ch3_20261228_004635.h264 packets=150 bytes=100392 sync_us=7300
+[I][00:46:40.397][127729] [store  ][LIFE] channel left channel=3
+[I][00:46:46.471][127729] [store  ][LIFE] segment closed channel=0 segment=4 file=ch0_20261228_004635.h264 packets=300 bytes=6062493 sync_us=17099
+[I][00:46:46.471][127729] [store  ][LIFE] segment opened channel=0 segment=5 file=ch0_20261228_004645.h264 keyframe=true
+[I][00:46:46.489][127729] [store  ][LIFE] segment closed channel=1 segment=4 file=ch1_20261228_004635.h264 packets=300 bytes=6062493 sync_us=15836
+[I][00:46:46.489][127729] [store  ][LIFE] segment opened channel=1 segment=5 file=ch1_20261228_004645.h264 keyframe=true
+[I][00:46:46.508][127729] [store  ][LIFE] segment closed channel=2 segment=4 file=ch2_20261228_004635.h264 packets=300 bytes=6062493 sync_us=17018
+[I][00:46:46.508][127729] [store  ][LIFE] segment opened channel=2 segment=5 file=ch2_20261228_004645.h264 keyframe=true
+[I][00:46:50.167][127722] [app    ][STAT] channel id=0 fps=30.00 captured=1644 queue_length=0 skipped_ticks=0 worst_read_us=23 worst_lateness_us=3 storing=true write_failures=0 picture_age_us=159290 worst_picture_age_us=5369627
+[I][00:46:50.167][127722] [app    ][STAT] channel id=1 fps=30.00 captured=1644 queue_length=0 skipped_ticks=0 worst_read_us=26 worst_lateness_us=3 storing=true write_failures=0 picture_age_us=158874 worst_picture_age_us=5369796
+[I][00:46:50.167][127722] [app    ][STAT] channel id=2 fps=30.00 captured=1644 queue_length=0 skipped_ticks=0 worst_read_us=27 worst_lateness_us=3 storing=true write_failures=0 picture_age_us=157576 worst_picture_age_us=5369619
+[I][00:46:50.167][127722] [app    ][STAT] sync verified=1644 locked=1644 rejected=0 last_offset_us=0 worst_offset_us=2 last_locked=true
+[I][00:46:50.167][127722] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=30 packet_dropped=0 backend=mutex
+[I][00:46:50.167][127722] [app    ][STAT] trigger delayed_ticks=0 unwaited_ticks=0
+[I][00:46:50.167][127722] [app    ][STAT] output encoded_sets=1644 stored_packets=5649 write_failures=0 discarded_at_stop=0 directory=output/live_rtsp/out/collector01_20261228_004555
+[I][00:46:50.467][127722] [app    ][CMD ] action action=set_channels count=4 running=true effects=1
+[I][00:46:50.467][127722] [app    ][LIFE] channel comes channel=3
+[I][00:46:54.090][127879] [capture][LIFE] opened url=rtsp://210.99.70.120:1935/live/cctv003.stream codec=h264 width=640 height=480 fps=0.000 threads=1
+[I][00:46:54.091][127879] [capture][LIFE] jitter buffer started source=network_stream_video depth=3
+[I][00:46:54.101][127879] [capture][LIFE] channel joined channel=3 first_tick=1762 first_read_ms=3633
+[I][00:46:54.116][127728] [encode ][LIFE] opened encoder=x264 width=640 height=480 fps=30 preset=veryfast zerolatency=false threads=0
+[I][00:46:54.116][127728] [encode ][LIFE] channel joined channel=3 from_tick=1762
+[I][00:46:55.086][127729] [store  ][LIFE] segment opened channel=3 segment=5 file=ch3_20261228_004654.h264 keyframe=true
+[I][00:46:55.212][127737] [capture][LIFE] file restarted path=output/testvideo/ch0_1920x1080_30fps_60s.mp4 loops=1
+[I][00:46:55.212][127738] [capture][LIFE] file restarted path=output/testvideo/ch2_1920x1080_30fps_60s.mp4 loops=1
+[I][00:46:55.212][127736] [capture][LIFE] file restarted path=output/testvideo/ch1_1920x1080_30fps_60s.mp4 loops=1
+[I][00:46:56.360][127729] [store  ][LIFE] segment closed channel=3 segment=5 file=ch3_20261228_004654.h264 packets=38 bytes=59171 sync_us=4931
+[I][00:46:56.360][127729] [store  ][LIFE] segment opened channel=3 segment=6 file=ch3_20261228_004655.h264 keyframe=true
+[I][00:46:56.472][127729] [store  ][LIFE] segment closed channel=0 segment=5 file=ch0_20261228_004645.h264 packets=300 bytes=6181132 sync_us=18102
+[I][00:46:56.473][127729] [store  ][LIFE] segment opened channel=0 segment=6 file=ch0_20261228_004655.h264 keyframe=true
+[I][00:46:56.489][127729] [store  ][LIFE] segment closed channel=1 segment=5 file=ch1_20261228_004645.h264 packets=300 bytes=6181132 sync_us=14497
+[I][00:46:56.489][127729] [store  ][LIFE] segment opened channel=1 segment=6 file=ch1_20261228_004655.h264 keyframe=true
+[I][00:46:56.505][127729] [store  ][LIFE] segment closed channel=2 segment=5 file=ch2_20261228_004645.h264 packets=300 bytes=6181132 sync_us=14416
+[I][00:46:56.505][127729] [store  ][LIFE] segment opened channel=2 segment=6 file=ch2_20261228_004655.h264 keyframe=true
+[I][00:47:06.358][127729] [store  ][LIFE] segment closed channel=3 segment=6 file=ch3_20261228_004655.h264 packets=300 bytes=201001 sync_us=5253
+[I][00:47:06.359][127729] [store  ][LIFE] segment opened channel=3 segment=7 file=ch3_20261228_004705.h264 keyframe=true
+[I][00:47:06.480][127729] [store  ][LIFE] segment closed channel=0 segment=6 file=ch0_20261228_004655.h264 packets=300 bytes=6107931 sync_us=21925
+[I][00:47:06.480][127729] [store  ][LIFE] segment opened channel=0 segment=7 file=ch0_20261228_004705.h264 keyframe=true
+[I][00:47:06.500][127729] [store  ][LIFE] segment closed channel=1 segment=6 file=ch1_20261228_004655.h264 packets=300 bytes=6107931 sync_us=16430
+[I][00:47:06.501][127729] [store  ][LIFE] segment opened channel=1 segment=7 file=ch1_20261228_004705.h264 keyframe=true
+[I][00:47:06.517][127729] [store  ][LIFE] segment closed channel=2 segment=6 file=ch2_20261228_004655.h264 packets=300 bytes=6107931 sync_us=14503
+[I][00:47:06.517][127729] [store  ][LIFE] segment opened channel=2 segment=7 file=ch2_20261228_004705.h264 keyframe=true
+[I][00:47:10.093][127722] [app    ][CMD ] action action=shutdown count=0 running=true effects=1
+[I][00:47:10.094][127722] [app    ][LIFE] pipeline stop requested
+[I][00:47:10.096][127879] [capture][LIFE] jitter buffer stopped source=network_stream_video refill_total=0
+[I][00:47:10.137][127729] [app    ][LIFE] drain started stage=store queued=32
+[I][00:47:10.230][127728] [encode ][STAT] encode stage ended complete_sets=2242 incomplete_sets=0 late_frames=0 discarded=0 unlocked_stored=0
+[I][00:47:10.241][127729] [store  ][LIFE] segment closed channel=0 segment=7 file=ch0_20261228_004705.h264 packets=142 bytes=2866430 sync_us=10484
+[I][00:47:10.248][127729] [store  ][LIFE] segment closed channel=1 segment=7 file=ch1_20261228_004705.h264 packets=142 bytes=2866430 sync_us=7644
+[I][00:47:10.256][127729] [store  ][LIFE] segment closed channel=2 segment=7 file=ch2_20261228_004705.h264 packets=142 bytes=2866430 sync_us=7583
+[I][00:47:10.258][127729] [store  ][LIFE] segment closed channel=3 segment=7 file=ch3_20261228_004705.h264 packets=142 bytes=113344 sync_us=2056
+[I][00:47:10.265][127729] [store  ][STAT] store stage ended segments=31 discarded=0 index_failures=0 unlocked_rows=0 directory=output/live_rtsp/out/collector01_20261228_004555
+[I][00:47:10.267][127730] [app    ][LIFE] pipeline ended ok=true error=none
+[I][00:47:10.267][127722] [sensor ][LIFE] sensor collector stopped read_total=802 written_total=751 write_failures=0 unsaved_total=51
+[I][00:47:10.271][127722] [app    ][LIFE] collection stopped ok=true reason=none
+[I][00:47:10.271][127722] [status ][LIFE] status reporter stopped sent_total=8 failed_total=0 retry_total=0
+[I][00:47:10.372][127722] [mqtt   ][LIFE] mqtt client stopped connect_total=1 lost_total=0 published_total=4 received_total=4
+[I][00:47:10.372][127722] [app    ][STAT] channel id=0 fps=30.00 captured=2242 queue_length=0 skipped_ticks=0 worst_read_us=23 worst_lateness_us=3 storing=true write_failures=0 picture_age_us=158295 worst_picture_age_us=5369627
+[I][00:47:10.372][127722] [app    ][STAT] channel id=1 fps=30.00 captured=2242 queue_length=0 skipped_ticks=0 worst_read_us=26 worst_lateness_us=3 storing=true write_failures=0 picture_age_us=157581 worst_picture_age_us=5369796
+[I][00:47:10.372][127722] [app    ][STAT] channel id=2 fps=30.00 captured=2242 queue_length=0 skipped_ticks=0 worst_read_us=27 worst_lateness_us=3 storing=true write_failures=0 picture_age_us=158340 worst_picture_age_us=5369619
+[I][00:47:10.372][127722] [app    ][STAT] channel id=3 fps=30.00 captured=1293 queue_length=0 skipped_ticks=0 worst_read_us=32 worst_lateness_us=4 storing=true write_failures=0 picture_age_us=165477 worst_picture_age_us=299477
+[I][00:47:10.372][127722] [app    ][STAT] sync verified=2242 locked=2242 rejected=0 last_offset_us=0 worst_offset_us=2 last_locked=true
+[I][00:47:10.372][127722] [app    ][STAT] queues frame_size=0 frame_high=4 frame_dropped=0 packet_size=0 packet_high=32 packet_dropped=0 backend=mutex
+[I][00:47:10.372][127722] [app    ][STAT] trigger delayed_ticks=0 unwaited_ticks=0
+[I][00:47:10.372][127722] [app    ][STAT] output encoded_sets=2242 stored_packets=8019 write_failures=0 discarded_at_stop=0 directory=output/live_rtsp/out/collector01_20261228_004555

@@ -1,0 +1,13 @@
+size,channels_of_size,decoder_threads,preset,queue_backend,seconds,elapsed_s,exit,verified,locked,rejected,worst_offset_us,delayed_ticks,unwaited_ticks,tick_missed,frame_dropped,frame_high,packet_dropped,packet_high,stored_packets,write_failures,avg_cores,peak_mem_mb,stored_mb,encoder_threads,collector,tick_wait,worst_lateness_us
+3840x2160,1,1,veryfast,mutex,60,60.7,0,1794,1794,0,89,11,0,0,0,4,0,26,7176,0,3.71,2810,213,0,collector,spin,90
+3840x2160,2,1,veryfast,mutex,60,60.9,0,1792,1792,0,95,12,0,0,0,4,0,26,7168,0,5.06,3928,295,0,collector,spin,998
+3840x2160,3,1,veryfast,mutex,60,61.1,0,1791,1790,1,33,52,1,1,0,4,0,26,7160,0,6.55,5073,376,0,collector,spin,8000
+3840x2160,4,1,veryfast,mutex,60,61.1,0,1793,1552,241,69,136,242,271,0,4,0,26,6208,0,7.18,6331,413,0,collector,spin,8004
+3840x2160,1,4,ultrafast,mutex,60,60.7,0,1795,1795,0,20,2,0,0,0,4,0,42,7180,0,2.40,1480,665,0,collector,spin,26
+3840x2160,2,4,ultrafast,mutex,60,63.4,0,1795,1795,0,74,4,0,0,0,4,0,38,7180,0,3.19,2051,939,0,collector,spin,74
+3840x2160,3,4,ultrafast,mutex,60,62.6,0,1792,1792,0,63,1,0,0,0,4,0,13,7168,0,4.21,2621,1212,0,collector,spin,63
+3840x2160,4,4,ultrafast,mutex,60,63.8,0,1792,1792,0,73,9,0,0,0,4,0,13,7168,0,5.10,3217,1486,0,collector,spin,468
+3840x2160,1,4,ultrafast,mutex,60,60.6,0,1794,1794,0,75,3,0,0,0,4,0,17,7176,0,2.29,691,659,1,collector,spin,75
+3840x2160,2,4,ultrafast,mutex,60,62.9,0,1794,1794,0,352,9,0,0,0,4,0,4,7176,0,3.03,959,933,1,collector,spin,727
+3840x2160,3,4,ultrafast,mutex,60,63.2,0,1793,1793,0,109,2,0,0,0,4,0,11,7172,0,4.00,1216,1206,1,collector,spin,110
+3840x2160,4,4,ultrafast,mutex,60,63.7,0,1793,1793,0,53,5,0,0,0,4,0,4,7172,0,4.98,1497,1479,1,collector,spin,53
