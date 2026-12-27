@@ -3,41 +3,22 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
-#include <cstdint>
 #include <deque>
 #include <mutex>
 #include <optional>
 #include <utility>
 
 #include "core/BoundedQueue.h"
-
-struct stage_queue_stats {
-    uint64_t pushedTotal = 0;
-    uint64_t poppedTotal = 0;
-    uint64_t droppedTotal = 0;
-    uint64_t rejectedTotal = 0;
-    size_t size = 0;
-    size_t highWater = 0;
-};
-
-template <typename T>
-struct stage_push_outcome {
-    push_result result = push_result::rejected;
-    std::optional<T> evicted;  // the oldest item, when it was dropped to make room
-};
+#include "pipeline/IStageQueue.h"
 
 /**
- * @brief producer-consumer queue between two pipeline stages
+ * @brief stage queue built on std::mutex and std::condition_variable
  *
- * thread-safe: std::mutex + std::condition_variable. every instance has a ceiling.
- * push() never blocks the producer. on overflow the oldest item is handed back to the
- * caller, which records it, so nothing is dropped silently.
- * a producer that has no deadline of its own, as a stage that empties itself at the end of a
- * run, may ask for room first with waitForRoom().
- * after close() the remaining items can still be popped, then popWait() returns nullopt
+ * the queue the assignment asks for, and the default. a consumer on an empty queue sleeps on
+ * the condition variable. the contract is that of IStageQueue
  */
 template <typename T>
-class StageQueue {
+class StageQueue : public IStageQueue<T> {
 public:
     StageQueue(size_t capacity, overflow_policy policy)
         : _capacity(capacity == 0 ? 1 : capacity)
@@ -47,7 +28,7 @@ public:
     StageQueue(const StageQueue&) = delete;
     StageQueue& operator=(const StageQueue&) = delete;
 
-    stage_push_outcome<T> push(T item) {
+    stage_push_outcome<T> push(T item) override {
         stage_push_outcome<T> outcome;
         {
             const std::lock_guard<std::mutex> lock(_mutex);
@@ -77,11 +58,7 @@ public:
         return outcome;
     }
 
-    /**
-     * @brief block until an item arrives or the queue is closed and empty
-     * @return nullopt only when the queue is closed and drained
-     */
-    std::optional<T> popWait() {
+    std::optional<T> popWait() override {
         std::optional<T> item;
         {
             std::unique_lock<std::mutex> lock(_mutex);
@@ -94,7 +71,7 @@ public:
         return item;
     }
 
-    std::optional<T> tryPop() {
+    std::optional<T> tryPop() override {
         std::optional<T> item;
         {
             const std::lock_guard<std::mutex> lock(_mutex);
@@ -104,11 +81,7 @@ public:
         return item;
     }
 
-    /**
-     * @brief block until the queue has room for one more item, at most for the given time
-     * @return true when there is room. false when the time ran out or the queue was closed
-     */
-    bool waitForRoom(std::chrono::milliseconds limit) {
+    bool waitForRoom(std::chrono::milliseconds limit) override {
         std::unique_lock<std::mutex> lock(_mutex);
         _notFull.wait_for(lock, limit, [this]() {
             return _closed || _items.size() < _capacity;
@@ -117,7 +90,7 @@ public:
     }
 
     // the flag is changed under the mutex: otherwise a waiter can miss the wakeup and never return
-    void close() {
+    void close() override {
         {
             const std::lock_guard<std::mutex> lock(_mutex);
             _closed = true;
@@ -126,19 +99,19 @@ public:
         _notFull.notify_all();
     }
 
-    bool isClosed() const {
+    bool isClosed() const override {
         const std::lock_guard<std::mutex> lock(_mutex);
         return _closed;
     }
 
-    stage_queue_stats get_stats() const {
+    stage_queue_stats get_stats() const override {
         const std::lock_guard<std::mutex> lock(_mutex);
         stage_queue_stats snapshot = _stats;
         snapshot.size = _items.size();
         return snapshot;
     }
 
-    size_t get_capacity() const {
+    size_t get_capacity() const override {
         return _capacity;
     }
 
