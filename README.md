@@ -356,6 +356,7 @@ nothing downstream knows which kind of source it reads.
 | `delayed_ticks` | ticks released late because a channel was waited for |
 | `unwaited_ticks` | ticks released without a channel: the wait limit ran out |
 | `skipped_ticks` (per channel) | ticks that channel produced no frame for |
+| `picture_age_us`, `worst_picture_age_us` (per channel) | how long the picture waited between its arrival at the input and its tick: the last picture, and the largest since the start. The stamp of a frame is the time it was picked up at the tick, not the time it was made, so this is what the sync verdict does not see. A file shows its read-ahead here, a camera about one frame period plus its jitter buffer. Log only |
 
 ### 5.3 What was measured, and what it took to get there
 
