@@ -331,6 +331,11 @@ add_library(collector_core STATIC
   src/network/StatusReporter.cpp
   # pipeline
   src/pipeline/CapturePipeline.cpp
+  src/pipeline/CaptureStage.cpp
+  src/pipeline/DrainReporter.cpp
+  src/pipeline/EncodeStage.cpp
+  src/pipeline/StageContext.cpp
+  src/pipeline/StoreStage.cpp
   src/pipeline/FrameClock.cpp
   src/pipeline/FrameSetAssembler.cpp
   src/pipeline/SyncVerifier.cpp
