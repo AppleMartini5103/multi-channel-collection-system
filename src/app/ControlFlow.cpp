@@ -19,15 +19,10 @@ void reduceSetChannels(control_reduction& reduction, const control_state& state,
     if (count == state.channelCount) {
         return;
     }
+    // assumed to be taken; channel_change_failed takes it back. running or not, it is one effect:
+    // the target changes the pipeline that runs without stopping it (design 4.22)
     reduction.state.channelCount = count;
-    // a running pipeline cannot change its channels: it is stopped and started with the new count
-    if (state.running) {
-        reduction.effects.push_back(makeEffect(control_effect_type::stop_pipeline));
-    }
     reduction.effects.push_back(makeEffect(control_effect_type::set_channel_count, count));
-    if (state.running) {
-        reduction.effects.push_back(makeEffect(control_effect_type::start_pipeline));
-    }
 }
 
 }  // namespace
@@ -73,6 +68,14 @@ control_reduction reduceControl(const control_state& state, const control_action
         case control_action_type::start_failed:
             reduction.state.running = false;
             break;
+        case control_action_type::channel_change_failed:
+            // P3: the count the collector reports is taken over only when it is one it can have
+            if (!isValidChannelCount(action.channelCount) || action.channelCount > state.configuredChannels) {
+                reduction.refusal = "bad_channel_count";
+                break;
+            }
+            reduction.state.channelCount = action.channelCount;
+            break;
     }
     return reduction;
 }
@@ -91,6 +94,8 @@ const char* toText(control_action_type type) {
             return "shutdown";
         case control_action_type::start_failed:
             return "start_failed";
+        case control_action_type::channel_change_failed:
+            return "channel_change_failed";
     }
     return "unknown";
 }

@@ -36,62 +36,74 @@ std::unique_ptr<IVideoSource> withJitterBuffer(std::unique_ptr<IVideoSource> liv
     return std::make_unique<JitterBufferVideoSource>(std::move(live), config.jitterBufferFrames);
 }
 
+// the source of one configured channel. nothing, with the reason in error, when the settings do not give one
+std::unique_ptr<IVideoSource> makeSource(const app_config& config, size_t index, std::string& error) {
+    if (index >= config.channels.size()) {
+        error = "channel is not configured";
+        return nullptr;
+    }
+    const channel_config& channel = config.channels[index];
+    if (channel.type == channel_source_type::webcam) {
+        const std::optional<int> deviceIndex = parseWebcamIndex(channel.path);
+        if (!deviceIndex.has_value()) {
+            error = "webcam path is not a device index";
+            return nullptr;
+        }
+        // the size of the assignment is asked for; the camera decides what it delivers
+        camera_request request;
+        request.deviceIndex = *deviceIndex;
+        request.width = REQUESTED_CAMERA_WIDTH;
+        request.height = REQUESTED_CAMERA_HEIGHT;
+        request.fps = config.fps;
+        // the library that reads the camera is a setting of the channel (capture.channels[].backend)
+        std::unique_ptr<ICameraDevice> device =
+            channel.backend == camera_backend::ccap ? makeCcapCameraDevice() : makeOpenCvCameraDevice();
+        return withJitterBuffer(std::make_unique<WebcamVideoSource>(request, std::move(device)), config);
+    }
+    if (channel.type == channel_source_type::network) {
+        network_stream_config streamConfig;
+        streamConfig.url = channel.path;
+        streamConfig.decoderThreads = config.decoderThreads;
+        streamConfig.idleBufferLimit = config.queueFrameSets + config.jitterBufferFrames + PICTURES_IN_FLIGHT;
+        return withJitterBuffer(std::make_unique<NetworkStreamVideoSource>(streamConfig), config);
+    }
+    file_video_config fileConfig;
+    fileConfig.path = channel.path;
+    fileConfig.loop = channel.loop;
+    fileConfig.decoderThreads = config.decoderThreads;
+    fileConfig.idleBufferLimit = config.queueFrameSets + config.readAheadFrames + PICTURES_IN_FLIGHT;
+    std::unique_ptr<IVideoSource> file = std::make_unique<FileVideoSource>(fileConfig);
+    if (config.readAheadFrames > 0) {
+        // a file can be read ahead of its ticks; a camera and a stream deliver at their own pace
+        file = std::make_unique<ReadAheadVideoSource>(std::move(file), config.readAheadFrames);
+    }
+    return file;
+}
+
 std::vector<std::unique_ptr<IVideoSource>> makeSources(const app_config& config, size_t channelCount,
                                                        std::string& error) {
     std::vector<std::unique_ptr<IVideoSource>> sources;
     for (size_t index = 0; index < channelCount; ++index) {
-        const channel_config& channel = config.channels[index];
-        if (channel.type == channel_source_type::webcam) {
-            const std::optional<int> deviceIndex = parseWebcamIndex(channel.path);
-            if (!deviceIndex.has_value()) {
-                error = "webcam path is not a device index";
-                return {};
-            }
-            // the size of the assignment is asked for; the camera decides what it delivers
-            camera_request request;
-            request.deviceIndex = *deviceIndex;
-            request.width = REQUESTED_CAMERA_WIDTH;
-            request.height = REQUESTED_CAMERA_HEIGHT;
-            request.fps = config.fps;
-            // the library that reads the camera is a setting of the channel (capture.channels[].backend)
-            std::unique_ptr<ICameraDevice> device =
-                channel.backend == camera_backend::ccap ? makeCcapCameraDevice() : makeOpenCvCameraDevice();
-            sources.push_back(
-                withJitterBuffer(std::make_unique<WebcamVideoSource>(request, std::move(device)), config));
-            continue;
+        std::unique_ptr<IVideoSource> source = makeSource(config, index, error);
+        if (source == nullptr) {
+            return {};
         }
-        if (channel.type == channel_source_type::network) {
-            network_stream_config streamConfig;
-            streamConfig.url = channel.path;
-            streamConfig.decoderThreads = config.decoderThreads;
-            streamConfig.idleBufferLimit = config.queueFrameSets + config.jitterBufferFrames + PICTURES_IN_FLIGHT;
-            sources.push_back(withJitterBuffer(std::make_unique<NetworkStreamVideoSource>(streamConfig), config));
-            continue;
-        }
-        file_video_config fileConfig;
-        fileConfig.path = channel.path;
-        fileConfig.loop = channel.loop;
-        fileConfig.decoderThreads = config.decoderThreads;
-        fileConfig.idleBufferLimit = config.queueFrameSets + config.readAheadFrames + PICTURES_IN_FLIGHT;
-        std::unique_ptr<IVideoSource> file = std::make_unique<FileVideoSource>(fileConfig);
-        if (config.readAheadFrames > 0) {
-            // a file can be read ahead of its ticks; a camera and a stream deliver at their own pace
-            file = std::make_unique<ReadAheadVideoSource>(std::move(file), config.readAheadFrames);
-        }
-        sources.push_back(std::move(file));
+        sources.push_back(std::move(source));
     }
     return sources;
 }
 
-pipeline_config makePipelineConfig(const app_config& config, size_t channelCount) {
+pipeline_config makePipelineConfig(const app_config& config) {
     pipeline_config pipeline;
     pipeline.collectorId = config.collectorId;
     pipeline.fps = config.fps;
     pipeline.encoderPreset = config.encoderPreset;
     pipeline.encoderZeroLatency = config.encoderZeroLatency;
     pipeline.encoderThreads = config.encoderThreads;
+    // design 4.22: a run has room for every configured channel, whatever number it starts with
+    pipeline.channelCapacity = config.channels.size();
     // the frame queue is counted in frames; the configuration counts whole sets
-    pipeline.frameQueueCapacity = config.queueFrameSets * channelCount;
+    pipeline.frameQueueCapacity = config.queueFrameSets * config.channels.size();
     pipeline.packetQueueCapacity = config.queuePackets;
     pipeline.queueBackend =
         config.queueBackend == queue_backend::lock_free ? stage_queue_backend::lock_free : stage_queue_backend::mutex;
@@ -178,7 +190,7 @@ bool CollectorController::start() {
         return false;
     }
     std::unique_ptr<CapturePipeline> pipeline =
-        std::make_unique<CapturePipeline>(makePipelineConfig(_config, channelCount), std::move(sources),
+        std::make_unique<CapturePipeline>(makePipelineConfig(_config), std::move(sources),
                                           [backend = _config.encoderBackend]() -> std::unique_ptr<IEncoder> {
                                               // the way the encoder library is called is a setting (encoder.backend)
                                               if (backend == encoder_backend::ffmpeg) {
@@ -244,8 +256,52 @@ bool CollectorController::set_channel_count(size_t count) {
     if (!isValidChannelCount(count) || count > _config.channels.size()) {
         return false;
     }
+    CapturePipeline* running = nullptr;
+    size_t current = 0;
+    {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        running = _pipeline.get();
+        current = _channelCount;
+    }
+    if (count == current) {
+        return true;
+    }
+    if (running != nullptr && !_ended.load()) {
+        // design 4.22: the pipeline goes on. only the last channel comes or goes
+        if (count + 1 == current) {
+            if (!running->removeChannel()) {
+                return false;
+            }
+        } else if (count == current + 1) {
+            std::string sourceError;
+            std::unique_ptr<IVideoSource> source = makeSource(_config, current, sourceError);
+            if (source == nullptr) {
+                LOG_ERROR(app, cfg, "channel count not applied reason={} channel={}", sourceError, current);
+                return false;
+            }
+            // true means taken: whether the source opens is known later (takeChannelChangeFailure)
+            if (!running->addChannel(std::move(source))) {
+                return false;
+            }
+        } else {
+            LOG_ERROR(app, cmd, "channel count not applied reason=more_than_one_channel count={} channels={}", count,
+                      current);
+            return false;
+        }
+    }
     const std::lock_guard<std::mutex> lock(_mutex);
     _channelCount = count;
+    return true;
+}
+
+bool CollectorController::takeChannelChangeFailure() {
+    const std::lock_guard<std::mutex> lock(_mutex);
+    if (_pipeline == nullptr || !_pipeline->takeChannelChangeFailure()) {
+        return false;
+    }
+    // the channel that was let in did not come: the collector has what its pipeline has
+    _channelCount = _pipeline->get_channel_count();
+    LOG_ERROR(app, cmd, "channel count not applied reason=source_failed channels={}", _channelCount);
     return true;
 }
 
@@ -276,11 +332,13 @@ status_input CollectorController::makeStatusInput() {
         input.state = collector_state::stopped;
     }
     // a status always names the channels the collector is set to, also before the first frame
-    if (input.pipeline.channels.size() != _channelCount) {
-        input.pipeline.channels.assign(_channelCount, channel_status());
-        for (size_t index = 0; index < _channelCount; ++index) {
-            input.pipeline.channels[index].id = index;
-        }
+    // and while a channel that was let in is still opening its source (design 4.22). what the
+    // pipeline reports of the others is kept
+    const size_t reported = std::min(input.pipeline.channels.size(), _channelCount);
+    input.pipeline.channels.resize(_channelCount);
+    for (size_t index = reported; index < _channelCount; ++index) {
+        input.pipeline.channels[index] = channel_status();
+        input.pipeline.channels[index].id = index;
     }
     input.sensor = _sensors != nullptr ? _sensors->get_latest() : _lastSample;
     input.pipeline.closedFiles = mergeFiles(std::move(input.pipeline.closedFiles),

@@ -27,7 +27,9 @@
  * the pipeline runs and recorded into the same session folder.
  *
  * start(), stop() and set_channel_count() belong to the controlling thread, which reaches them
- * through the ControlDispatcher: they are the effects of the control path. hasEnded(),
+ * through the ControlDispatcher: they are the effects of the control path. takeChannelChangeFailure()
+ * belongs to that thread too. set_channel_count() changes a running pipeline without stopping it
+ * (design 4.22); it blocks while the pipeline is still starting. hasEnded(),
  * isRunning(), makeStatusInput() and get_pipeline_status() are safe from any thread
  */
 class CollectorController : public IControlTarget {
@@ -55,7 +57,13 @@ public:
      */
     bool set_channel_count(size_t count) override;
 
-    size_t get_channel_count() const;
+    size_t get_channel_count() const override;
+
+    /**
+     * @return true once after a channel that was let into the running pipeline could not come.
+     *         the channel count is then back at what the pipeline has
+     */
+    bool takeChannelChangeFailure();
     bool isRunning() const;
 
     /**

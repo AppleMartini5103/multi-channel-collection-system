@@ -39,7 +39,13 @@ void ControlDispatcher::carryOut(const control_effect& effect) {
             break;
         case control_effect_type::set_channel_count:
             if (!_target.set_channel_count(effect.channelCount)) {
-                LOG_ERROR(app, cmd, "channel count not applied count={}", effect.channelCount);
+                LOG_ERROR(app, cmd, "channel count not applied count={} channels={}", effect.channelCount,
+                          _target.get_channel_count());
+                // the reducer assumed the change: the count the target has goes back in as an action of its own
+                control_action failed;
+                failed.type = control_action_type::channel_change_failed;
+                failed.channelCount = _target.get_channel_count();
+                dispatch(failed);
             }
             break;
     }

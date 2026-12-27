@@ -14,12 +14,15 @@ enum class control_action_type {
     set_channels,    // command set_channels
     pipeline_ended,  // a source ended or a stage failed: nobody asked for it
     shutdown,        // a stop signal or the end of the run time
-    start_failed     // the effect start_pipeline could not start the pipeline
+    start_failed,    // the effect start_pipeline could not start the pipeline
+    // the channel count was not changed, at once or after the source of the new channel failed
+    // (design 4.22). channelCount is the count the collector really has
+    channel_change_failed
 };
 
 struct control_action {
     control_action_type type = control_action_type::stop;
-    size_t channelCount = 0;  // set_channels only
+    size_t channelCount = 0;  // set_channels and channel_change_failed only
 };
 
 struct control_state {
