@@ -21,6 +21,8 @@
 #include "pipeline/CapturePipeline.h"
 #include "pipeline/StageQueueFactory.h"
 #include "source/FfmpegReader.h"
+#include "storage/ISegmentFile.h"
+#include "storage/NativeSegmentFile.h"
 
 namespace {
 
@@ -531,4 +533,139 @@ TEST_CASE("CapturePipeline saves every packet an encoder gives at the end, also 
     REQUIRE(status.packetQueue.droppedTotal == 0);
     REQUIRE(status.storedPacketTotal == (status.encodedSetTotal + FLUSH_BURST) * TEST_CHANNEL_COUNT);
     REQUIRE(status.packetQueue.size == 0);
+}
+
+namespace {
+
+// a real file whose writes fail for a while, the way a disk does that is full and then has room again
+class FlakyFile final : public ISegmentFile {
+public:
+    FlakyFile(int failFrom, int failUntil)
+        : _failFrom(failFrom)
+        , _failUntil(failUntil)
+        , _writeCalls(0) {
+    }
+
+    bool open(const std::filesystem::path& path) override {
+        return _inner.open(path);
+    }
+
+    bool write(const std::vector<uint8_t>& bytes) override {
+        _writeCalls += 1;
+        if (_writeCalls >= _failFrom && _writeCalls <= _failUntil) {
+            return false;
+        }
+        return _inner.write(bytes);
+    }
+
+    bool truncate(uint64_t length) override {
+        return _inner.truncate(length);
+    }
+
+    void close() override {
+        _inner.close();
+    }
+
+private:
+    int _failFrom;
+    int _failUntil;
+    int _writeCalls;
+    NativeSegmentFile _inner;
+};
+
+constexpr size_t FLAKY_CHANNEL = 1;
+constexpr int NEVER_FAILS = -1;
+constexpr int LAST_WRITE_OF_ANY_RUN = 1000000;
+
+// the store stage makes one file object per channel, in channel order: the second one is flaky
+segment_file_factory_t makeFlakyFactory(int failFrom, int failUntil) {
+    const std::shared_ptr<size_t> made = std::make_shared<size_t>(0);
+    return [made, failFrom, failUntil]() -> std::unique_ptr<ISegmentFile> {
+        const size_t channel = (*made)++;
+        if (channel == FLAKY_CHANNEL) {
+            return std::make_unique<FlakyFile>(failFrom, failUntil);
+        }
+        return std::make_unique<FlakyFile>(NEVER_FAILS, NEVER_FAILS);
+    };
+}
+
+}  // namespace
+
+TEST_CASE("CapturePipeline keeps the other channels stored while one cannot write, and brings it back") {
+    constexpr uint64_t PICTURE_COUNT = 150;  // 5 seconds
+    constexpr int FIRST_FAILED_WRITE = 10;
+    // the write after the first failure is the keyframe the store stage asked for: it fails too,
+    // and the next one, asked for a second later, is stored
+    constexpr int LAST_FAILED_WRITE = 11;
+    TempDirectory directory("collector_pipeline_write_failure");
+    pipeline_config config = makeConfig(directory.get_path());
+    // one segment for the whole run and the encoder's own keyframe distance (250 pictures): the
+    // only keyframe that can bring the channel back is the one the store stage asks for
+    config.segmentSeconds = 60;
+    config.segmentFileFactory = makeFlakyFactory(FIRST_FAILED_WRITE, LAST_FAILED_WRITE);
+    CapturePipeline pipeline(config, makeSources(TEST_CHANNEL_COUNT, PICTURE_COUNT), makeEncoder);
+    REQUIRE(pipeline.start());
+    const pipeline_result result = pipeline.wait();
+    const pipeline_status status = pipeline.get_status();
+
+    REQUIRE(result.ok);
+    REQUIRE(status.encodedSetTotal > 100);
+    REQUIRE(status.packetQueue.droppedTotal == 0);
+    REQUIRE(status.channels.size() == TEST_CHANNEL_COUNT);
+
+    uint64_t failures = 0;
+    for (const channel_status& channel : status.channels) {
+        CAPTURE(channel.id, channel.writeFailureTotal);
+        REQUIRE(channel.storing);
+        if (channel.id != FLAKY_CHANNEL) {
+            REQUIRE(channel.writeFailureTotal == 0);
+        }
+        failures += channel.writeFailureTotal;
+    }
+    // the channel lost the two failed writes and what came before each keyframe, about a second
+    // of pictures, not the rest of the run
+    REQUIRE(status.channels[FLAKY_CHANNEL].writeFailureTotal >= 2);
+    REQUIRE(status.channels[FLAKY_CHANNEL].writeFailureTotal < 2 * TEST_FPS);
+    REQUIRE(status.writeFailureTotal == failures);
+    REQUIRE(status.storedPacketTotal + failures == status.encodedSetTotal * TEST_CHANNEL_COUNT);
+
+    const std::vector<index_row> rows = readIndex(status.sessionDirectory / "index.csv");
+    std::vector<uint64_t> filesOf(TEST_CHANNEL_COUNT, 0);
+    uint64_t indexedPackets = 0;
+    for (const index_row& row : rows) {
+        REQUIRE(row.channel < TEST_CHANNEL_COUNT);
+        filesOf[row.channel] += 1;
+        // every file, also the one cut short and the one started after the failure, decodes on its own
+        REQUIRE(row.startsWithKeyframe);
+        REQUIRE(countDecodedPictures(status.sessionDirectory / row.fileName) == row.packetCount);
+        indexedPackets += row.packetCount;
+    }
+    REQUIRE(indexedPackets == status.storedPacketTotal);
+    REQUIRE(filesOf[FLAKY_CHANNEL] == 2);
+    REQUIRE(filesOf[0] == 1);
+    REQUIRE(filesOf[2] == 1);
+}
+
+TEST_CASE("CapturePipeline goes on capturing and encoding when no channel can write") {
+    constexpr uint64_t PICTURE_COUNT = 60;
+    TempDirectory directory("collector_pipeline_write_failure_all");
+    pipeline_config config = makeConfig(directory.get_path());
+    config.segmentFileFactory = []() -> std::unique_ptr<ISegmentFile> {
+        return std::make_unique<FlakyFile>(1, LAST_WRITE_OF_ANY_RUN);
+    };
+    CapturePipeline pipeline(config, makeSources(TEST_CHANNEL_COUNT, PICTURE_COUNT), makeEncoder);
+    REQUIRE(pipeline.start());
+    const pipeline_result result = pipeline.wait();
+    const pipeline_status status = pipeline.get_status();
+
+    // user decision 2026-12-27: the collection goes on even when every channel fails to store
+    REQUIRE(result.ok);
+    REQUIRE(status.encodedSetTotal > 0);
+    REQUIRE(status.storedPacketTotal == 0);
+    REQUIRE(status.writeFailureTotal == status.encodedSetTotal * TEST_CHANNEL_COUNT);
+    for (const channel_status& channel : status.channels) {
+        REQUIRE_FALSE(channel.storing);
+        REQUIRE(channel.writeFailureTotal == status.encodedSetTotal);
+    }
+    REQUIRE(readIndex(status.sessionDirectory / "index.csv").empty());
 }

@@ -83,9 +83,11 @@ CapturePipeline::CapturePipeline(const pipeline_config& config, std::vector<std:
     , _activeCaptures(0)
     , _storeEnded(false)
     , _queuedFrames(std::make_unique<std::atomic<int64_t>[]>(_sources.size()))
+    , _keyframeRequests(std::make_unique<std::atomic<bool>[]>(_sources.size()))
     , _started(false) {
     for (size_t channel = 0; channel < _channelCount; ++channel) {
         _queuedFrames[channel].store(0);
+        _keyframeRequests[channel].store(false);
     }
 }
 
@@ -573,7 +575,9 @@ void CapturePipeline::runEncode() {
             picture.width = frame.width;
             picture.height = frame.height;
             picture.pixels = frame.pixels;
-            if (!encoders[frame.channel]->encode(picture, set.tick, forceKeyframe, packets)) {
+            // a keyframe the store stage asked for after a failed write (design 4.16)
+            const bool requested = _keyframeRequests[frame.channel].exchange(false);
+            if (!encoders[frame.channel]->encode(picture, set.tick, forceKeyframe || requested, packets)) {
                 throw std::runtime_error("encode failed channel=" + std::to_string(frame.channel));
             }
             pushPackets(frame.channel);
@@ -663,8 +667,12 @@ void CapturePipeline::runStore() {
         writerConfig.segmentTicks = _config.segmentSeconds * static_cast<uint64_t>(_config.fps);
         writerConfig.cutMode = _config.cutMode;
         writerConfig.tickZeroTime = _gate.tickZeroWall;
+        writerConfig.makeFile = _config.segmentFileFactory;
         writers.push_back(std::make_unique<SegmentWriter>(writerConfig));
     }
+    // tick of the last keyframe request per channel, nothing while the channel stores
+    std::vector<std::optional<uint64_t>> requestedAt(_channelCount);
+    const uint64_t requestSpacing = static_cast<uint64_t>(_config.fps);
 
     DrainReporter drain("store");
     std::vector<segment_record> closed;
@@ -703,14 +711,26 @@ void CapturePipeline::runStore() {
             LOG_ERROR(store, prot, "packet refused reason=bad_channel channel={}", item->channel);
             continue;
         }
-        const bool written = writers[item->channel]->write(item->packet, closed);
+        const size_t channel = item->channel;
+        SegmentWriter& writer = *writers[channel];
+        const bool written = writer.write(item->packet, closed);
         recordClosed();
+        if (!writer.needsKeyframe()) {
+            requestedAt[channel].reset();
+        } else if (!requestedAt[channel].has_value() || item->packet.tick >= *requestedAt[channel] + requestSpacing) {
+            // once when the failure begins, then once a second while it lasts: every request costs
+            // the encoder a large picture, and a disk that is still full would only waste it
+            _keyframeRequests[channel].store(true);
+            requestedAt[channel] = item->packet.tick;
+        }
         const std::lock_guard<std::mutex> lock(_statusMutex);
         if (written) {
             _status.storedPacketTotal += 1;
         } else {
             _status.writeFailureTotal += 1;
         }
+        _status.channels[channel].storing = writer.isStoring();
+        _status.channels[channel].writeFailureTotal = writer.get_failure_total();
     }
 
     for (const std::unique_ptr<SegmentWriter>& writer : writers) {

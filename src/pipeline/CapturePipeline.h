@@ -38,6 +38,8 @@ struct pipeline_config {
     std::filesystem::path outputRoot;
     uint64_t segmentSeconds = 0;
     segment_cut_mode cutMode = segment_cut_mode::force_keyframe;
+    // makes the file of a segment. empty: a file of the operating system. a test puts a failing one here
+    segment_file_factory_t segmentFileFactory;
     // how long the stages may go on saving what is queued after a stop request. zero means no limit
     std::chrono::milliseconds drainLimit{0};
     // how long the release of a tick waits for a channel that is not ready. zero never waits
@@ -53,6 +55,8 @@ struct channel_status {
     uint64_t skippedTickTotal = 0;              // ticks passed while the next picture was not ready yet
     std::chrono::nanoseconds worstRead{0};      // longest time one read of the source took
     std::chrono::nanoseconds worstLateness{0};  // largest stamp time minus tick time
+    bool storing = true;                        // false from a failed write until a keyframe is stored again
+    uint64_t writeFailureTotal = 0;             // packets of this channel that were not stored
 };
 
 struct pipeline_status {
@@ -174,6 +178,9 @@ private:
     std::atomic<size_t> _activeCaptures;
     std::atomic<bool> _storeEnded;                          // true once the store stage takes no more packets
     std::unique_ptr<std::atomic<int64_t>[]> _queuedFrames;  // per channel
+    // per channel: the store stage asks the encode stage for a keyframe, so that a channel whose
+    // write failed can start a new file without waiting for the encoder's own next keyframe
+    std::unique_ptr<std::atomic<bool>[]> _keyframeRequests;
 
     mutable std::mutex _statusMutex;
     pipeline_status _status;                         // guarded by _statusMutex
