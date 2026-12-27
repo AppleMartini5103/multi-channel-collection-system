@@ -44,8 +44,10 @@ TEST_CASE("StatusJson writes the fields of the assignment in order, rounded") {
     const std::string text = toStatusJson(makeStatus());
     REQUIRE(text ==
             R"({"collector_id":"collector01","timestamp":"2026-11-29 02:10:05.123","state":"running","target_fps":30,)"
-            R"("channel_status":[{"id":0,"fps":30.0,"queue_length":2},{"id":1,"fps":30.0,"queue_length":2},)"
-            R"({"id":2,"fps":30.0,"queue_length":2},{"id":3,"fps":30.0,"queue_length":2}],)"
+            R"("channel_status":[{"id":0,"fps":30.0,"queue_length":2,"storing":true,"write_failures":0},)"
+            R"({"id":1,"fps":30.0,"queue_length":2,"storing":true,"write_failures":0},)"
+            R"({"id":2,"fps":30.0,"queue_length":2,"storing":true,"write_failures":0},)"
+            R"({"id":3,"fps":30.0,"queue_length":2,"storing":true,"write_failures":0}],)"
             R"("sync_status":{"max_offset_ms":0.41,"locked":true},)"
             R"("sensor_status":{"temperature":24.51,"humidity":60.2,"acceleration":0.03},)"
             R"("stored_files":["collector01_20261129_021005/ch0_20261129_021005.h264",)"
@@ -157,4 +159,49 @@ TEST_CASE("StatusJson refuses a file list it cannot trust") {
     REQUIRE_FALSE(parseStatusJson(withMember("stored_files", nlohmann::json::array({""}))).status.has_value());
     REQUIRE_FALSE(
         parseStatusJson(withMember("stored_files", nlohmann::json::array({std::string(256, 'a')}))).status.has_value());
+}
+
+TEST_CASE("StatusJson carries the storing state and the write failures of every channel") {
+    collector_status status = makeStatus();
+    status.channels[1].storing = false;
+    status.channels[1].writeFailures = 42;
+
+    const std::string text = toStatusJson(status);
+    REQUIRE(text.find(R"({"id":1,"fps":30.0,"queue_length":2,"storing":false,"write_failures":42})") !=
+            std::string::npos);
+
+    const status_parse_result parsed = parseStatusJson(text);
+    REQUIRE(parsed.status.has_value());
+    REQUIRE(parsed.status->channels[0].storing);
+    REQUIRE(parsed.status->channels[0].writeFailures == 0);
+    REQUIRE_FALSE(parsed.status->channels[1].storing);
+    REQUIRE(parsed.status->channels[1].writeFailures == 42);
+}
+
+TEST_CASE("StatusJson reads a channel entry without the storing fields as storing with no failure") {
+    // a collector built before the fields existed sends only these three
+    const nlohmann::json channel = {{"id", 0}, {"fps", 30.0}, {"queue_length", 0}};
+    const status_parse_result parsed =
+        parseStatusJson(withMember("channel_status", nlohmann::json::array({channel, channel, channel})));
+    INFO(parsed.error);
+    REQUIRE(parsed.status.has_value());
+    REQUIRE(parsed.status->channels[2].storing);
+    REQUIRE(parsed.status->channels[2].writeFailures == 0);
+}
+
+TEST_CASE("StatusJson refuses storing fields of the wrong type") {
+    const nlohmann::json channel = {{"id", 0}, {"fps", 30.0}, {"queue_length", 0}};
+    const auto refusedWith = [&channel](const char* key, const nlohmann::json& value) {
+        nlohmann::json bad = channel;
+        bad[key] = value;
+        const status_parse_result parsed =
+            parseStatusJson(withMember("channel_status", nlohmann::json::array({channel, channel, bad})));
+        return !parsed.status.has_value() && parsed.error.find(key) != std::string::npos;
+    };
+    REQUIRE(refusedWith("storing", 1));
+    REQUIRE(refusedWith("storing", "true"));
+    REQUIRE(refusedWith("storing", nullptr));
+    REQUIRE(refusedWith("write_failures", -1));
+    REQUIRE(refusedWith("write_failures", 1.5));
+    REQUIRE(refusedWith("write_failures", "3"));
 }

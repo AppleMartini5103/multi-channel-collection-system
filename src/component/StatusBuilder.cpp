@@ -26,6 +26,8 @@ collector_status StatusBuilder::build(const status_input& input) {
         channel_report report;
         report.id = channel.id;
         report.queueLength = channel.queueLength;
+        report.storing = channel.storing;
+        report.writeFailures = channel.writeFailureTotal;
         // a total that went back means the pipeline was started again: count from zero
         const uint64_t before = channel.capturedTotal >= _previousCaptured[index] ? _previousCaptured[index] : 0;
         if (elapsedSeconds > 0.0) {

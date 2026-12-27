@@ -87,6 +87,8 @@ std::string toStatusJson(const collector_status& status, const std::string& rece
         entry["id"] = channel.id;
         entry["fps"] = roundTo(channel.fps, FPS_SCALE);
         entry["queue_length"] = channel.queueLength;
+        entry["storing"] = channel.storing;
+        entry["write_failures"] = channel.writeFailures;
         channels.push_back(entry);
     }
     document["channel_status"] = channels;
@@ -181,6 +183,17 @@ status_parse_result parseStatusJson(const std::string& text) {
             }
             if (!readCount(entry, "queue_length", channel.queueLength)) {
                 return refuse("channel_status[].queue_length must be an unsigned integer");
+            }
+            // both are absent in a status of a collector built before they existed: such a
+            // channel counts as storing without a failure. a present field is checked
+            if (entry.contains("storing")) {
+                if (!entry.at("storing").is_boolean()) {
+                    return refuse("channel_status[].storing must be a boolean");
+                }
+                channel.storing = entry.at("storing").get<bool>();
+            }
+            if (entry.contains("write_failures") && !readCount(entry, "write_failures", channel.writeFailures)) {
+                return refuse("channel_status[].write_failures must be an unsigned integer");
             }
             status.channels.push_back(channel);
         }

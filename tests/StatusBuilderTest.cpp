@@ -125,3 +125,17 @@ TEST_CASE("StatusBuilder counts from zero when the totals of the pipeline start 
     REQUIRE(status.channels[0].fps == Catch::Approx(30.0));
     REQUIRE(status.locked);
 }
+
+TEST_CASE("StatusBuilder carries the storing state and the write failures of every channel") {
+    const capture_clock_t::time_point started = capture_clock_t::now();
+    StatusBuilder builder("rig-01", 30, started);
+    status_input input = makeInput(started + std::chrono::seconds(20), 600, 600, 0);
+    input.pipeline.channels[1].storing = false;
+    input.pipeline.channels[1].writeFailureTotal = 17;
+
+    const collector_status status = builder.build(input);
+    REQUIRE(status.channels[0].storing);
+    REQUIRE(status.channels[0].writeFailures == 0);
+    REQUIRE_FALSE(status.channels[1].storing);
+    REQUIRE(status.channels[1].writeFailures == 17);
+}
