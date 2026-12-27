@@ -119,7 +119,10 @@ Built with GCC 13.3 and `-Wall -Wextra -Wpedantic -Werror`; the unit tests and
   lost. One line gives the right, effective at the next login:
   `echo '<user> - rtprio 20' | sudo tee /etc/security/limits.d/99-collector-rtprio.conf`
 - A V4L2 camera is read as Motion-JPEG, the format in which a USB camera offers its full size and
-  rate. A user in the `video` group may open it.
+  rate. A user in the `video` group may open it. This holds for `backend: opencv`, the default.
+  With `backend: ccap` the camera is opened in the format it was left in, so set it first:
+  `v4l2-ctl -d /dev/video0 --set-fmt-video=width=1920,height=1080,pixelformat=MJPG`
+  (`docs/experiments` section 25.9).
 
 Section 10 says what the Linux machine at hand could and could not carry.
 
