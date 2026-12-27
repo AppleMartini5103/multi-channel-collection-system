@@ -2,6 +2,7 @@
 
 #include <system_error>
 
+#include "storage/NativeSegmentFile.h"
 #include "util/log/Logger.h"
 #include "util/time/TimeText.h"
 
@@ -15,13 +16,17 @@ constexpr int MAX_NAME_ATTEMPTS = 1000;
 
 SegmentWriter::SegmentWriter(const segment_writer_config& config)
     : _config(config)
-    , _isOpen(false) {
+    , _file(config.makeFile ? config.makeFile() : std::make_unique<NativeSegmentFile>())
+    , _isOpen(false)
+    , _awaitingKeyframe(false)
+    , _failureTotal(0)
+    , _lostSinceFailure(0) {
 }
 
 SegmentWriter::~SegmentWriter() {
     try {
-        if (_isOpen) {
-            _file.close();
+        if (_isOpen && _file) {
+            _file->close();
         }
     } catch (...) {
         reportDestructorFailure("SegmentWriter");
@@ -32,7 +37,16 @@ bool SegmentWriter::write(const encoded_packet& packet, std::vector<segment_reco
     if (packet.data == nullptr || packet.data->empty() || _config.segmentTicks == 0 || _config.fps <= 0) {
         LOG_ERROR(store, prot, "write refused reason=bad_packet_or_config channel={} tick={}", _config.channel,
                   packet.tick);
+        _failureTotal += 1;
         return false;
+    }
+    if (!_file) {
+        return dropPacket();
+    }
+    // after a failure the pictures up to the next keyframe cannot be decoded: they refer to
+    // pictures that were lost. no file is opened for them
+    if (_awaitingKeyframe && !packet.keyframe) {
+        return dropPacket();
     }
 
     const uint64_t target = packet.tick / _config.segmentTicks;
@@ -43,14 +57,28 @@ bool SegmentWriter::write(const encoded_packet& packet, std::vector<segment_reco
         }
     }
     if (!_isOpen && !openSegment(packet)) {
-        return false;
+        if (!_awaitingKeyframe) {
+            LOG_ERROR(store, sys, "storing stopped reason=open_failed channel={} tick={}", _config.channel,
+                      packet.tick);
+        }
+        _awaitingKeyframe = true;
+        return dropPacket();
     }
 
-    _file.write(reinterpret_cast<const char*>(packet.data->data()), static_cast<std::streamsize>(packet.data->size()));
-    if (!_file) {
-        LOG_ERROR(store, sys, "write failed channel={} tick={} file={}", _config.channel, packet.tick,
-                  _current.fileName);
-        return false;
+    if (!_file->write(*packet.data)) {
+        if (!_awaitingKeyframe) {
+            LOG_ERROR(store, sys, "storing stopped reason=write_failed channel={} tick={} file={}", _config.channel,
+                      packet.tick, _current.fileName);
+        }
+        abandonSegment(closed);
+        _awaitingKeyframe = true;
+        return dropPacket();
+    }
+    if (_awaitingKeyframe) {
+        LOG_INFO(store, life, "storing resumed channel={} tick={} file={} lost_packets={}", _config.channel,
+                 packet.tick, _current.fileName, _lostSinceFailure);
+        _awaitingKeyframe = false;
+        _lostSinceFailure = 0;
     }
     if (packet.tick > _current.lastTick) {
         _current.lastTick = packet.tick;
@@ -58,6 +86,18 @@ bool SegmentWriter::write(const encoded_packet& packet, std::vector<segment_reco
     _current.packetCount += 1;
     _current.byteCount += packet.data->size();
     return true;
+}
+
+bool SegmentWriter::isStoring() const {
+    return !_awaitingKeyframe;
+}
+
+bool SegmentWriter::needsKeyframe() const {
+    return _awaitingKeyframe;
+}
+
+uint64_t SegmentWriter::get_failure_total() const {
+    return _failureTotal;
 }
 
 void SegmentWriter::close(std::vector<segment_record>& closed) {
@@ -82,9 +122,11 @@ bool SegmentWriter::openSegment(const encoded_packet& packet) {
         fileName = stem + "_" + std::to_string(attempt) + ".h264";
     }
 
-    _file.open(_config.directory / fileName, std::ios::binary | std::ios::trunc);
-    if (!_file) {
-        LOG_ERROR(store, sys, "open failed channel={} file={}", _config.channel, fileName);
+    if (!_file->open(_config.directory / fileName)) {
+        // while a failure lasts this repeats at every keyframe: only the first one is an error line
+        if (!_awaitingKeyframe) {
+            LOG_ERROR(store, sys, "open failed channel={} file={}", _config.channel, fileName);
+        }
         return false;
     }
     _current = segment_record{};
@@ -101,8 +143,33 @@ bool SegmentWriter::openSegment(const encoded_packet& packet) {
     return true;
 }
 
+// ends the file a write failed on. the failed write may have left a part of the packet behind, so
+// the file is cut back to the end of the last whole packet. a file without any packet is removed
+void SegmentWriter::abandonSegment(std::vector<segment_record>& closed) {
+    if (_current.packetCount > 0) {
+        if (!_file->truncate(_current.byteCount)) {
+            LOG_WARN(store, sys, "truncate failed channel={} file={} length={}", _config.channel, _current.fileName,
+                     _current.byteCount);
+        }
+        closeSegment(closed);
+        return;
+    }
+    _file->close();
+    _isOpen = false;
+    std::error_code ignored;
+    std::filesystem::remove(_config.directory / _current.fileName, ignored);
+    LOG_WARN(store, life, "segment removed reason=no_packet_written channel={} file={}", _config.channel,
+             _current.fileName);
+}
+
+bool SegmentWriter::dropPacket() {
+    _failureTotal += 1;
+    _lostSinceFailure += 1;
+    return false;
+}
+
 void SegmentWriter::closeSegment(std::vector<segment_record>& closed) {
-    _file.close();
+    _file->close();
     _isOpen = false;
     LOG_INFO(store, life, "segment closed channel={} segment={} file={} packets={} bytes={}", _config.channel,
              _current.segment, _current.fileName, _current.packetCount, _current.byteCount);
