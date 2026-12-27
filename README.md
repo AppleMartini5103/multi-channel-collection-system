@@ -647,6 +647,7 @@ was being recorded on the machine; both late wake-ups fell into those minutes.
 | Webcams on Linux | a laptop camera and the USB camera were opened together as two of four channels and both were stored (1280x720 and 1920x1080, Motion-JPEG). The laptop camera reported 30 fps and delivered about 10; the cause was not looked into. No measurement beyond one 60 s run |
 | The assignment's condition on Linux | the machine at hand is a laptop with 4 cores (i7-1165G7). Without real-time priority, 120 s lost 668 of 3,597 sets and the worst offset was 12.7 ms; the record of the missed ticks showed threads that were waiting and not woken. With the priority: no missed tick, no rejected set, worst offset 0.004 ms, but the encoder could not keep up and the frame queue dropped 1,160 frames, so 3,305 sets were stored. The synchronization holds there; four 1080p channels at 30 fps are more than that CPU encodes. That was 2026-12-01. On 2026-12-13 the same machine ran the condition for an hour with each HTTP client: 107,994 sets, none rejected, nothing dropped, worst offset 0.033 ms, 4.7 cores (`docs/experiments` section 24). Which change in between removed the drops was not separated. A desktop with 6 cores (i7-8700) ran the same two hours on 2026-12-26: 107,994 and 107,995 sets, none rejected, nothing dropped, worst offset 0.020 ms, 5.8 cores (section 25) |
 | TLS beyond the test setup | server certificates from a self-signed test CA are verified; there are no client certificates and no accounts |
+| 4K input beyond what the two machines encode | four file channels, one to four of them 3840x2160 at 30 fps and the rest 1920x1080, 60 s each (`tools/step_channels.sh`, `docs/experiments` section 26). With the example settings one 4K channel already loses sets (7 of 1,791 on the Ryzen 7 7800X3D, 671 of 1,788 on the i7-8700). With `encoder.preset` `ultrafast` and `capture.decoder_threads` 2 the Ryzen runs three 4K channels with nothing rejected or dropped; the i7-8700 runs one with 4 threads. Four 4K channels passed on neither machine. A 4K camera or a 4K network stream was not at hand |
 | Runs longer than one hour | the longest sync measurement is 3,600 s |
 | Sensor units | the assignment does not state them; °C, %RH and m/s² are assumed |
 
@@ -674,7 +675,7 @@ src/
   model/         value types and limits
   core/, util/   bounded queue, logger, time text, tick waiting
 tests/           Catch2 tests and sample data: video, HLS, sensor CSV
-tools/           integration test, test video generator, convention check, benchmark, repeated comparison, one-hour run
+tools/           integration test, test video generator, convention check, benchmark, repeated comparison, one-hour run, step run over picture sizes
 ```
 
 ---

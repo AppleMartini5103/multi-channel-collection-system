@@ -18,7 +18,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | `src/` | 수집 시스템 (이 문서의 주제) |
 | `src/server/` | 상태 집계와 제어 명령을 맡는 REST 서버 |
 | `tests/` | 단위 시험 |
-| `tools/` | 통합 시험 스크립트 `run_integration_test.sh`, 시험용 영상 생성 스크립트 `make_test_video.sh`, 시험용 인증서 생성 스크립트 `make_test_certs.sh` |
+| `tools/` | 통합 시험 스크립트 `run_integration_test.sh`, 시험용 영상 생성 스크립트 `make_test_video.sh`, 입력 크기별 단계 측정 스크립트 `step_channels.sh`, 시험용 인증서 생성 스크립트 `make_test_certs.sh` |
 | `3rdparty/` | 버전을 고정해 커밋한 외부 라이브러리 |
 | `docs/` | 설계 문서, OpenAPI 스펙, 실험 기록 |
 
