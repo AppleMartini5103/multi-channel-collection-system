@@ -23,7 +23,7 @@
 #include "network/HttpStatusSender.h"
 #include "network/MqttClient.h"
 #include "network/MqttStatusSender.h"
-#include "network/ServerUrl.h"
+#include "util/ServerUrl.h"
 #include "network/StatusReporter.h"
 #include "pipeline/StageQueue.h"
 #include "protocol/ControlCommand.h"

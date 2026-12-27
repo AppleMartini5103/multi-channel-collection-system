@@ -20,7 +20,7 @@
 
 #include "network/MqttClient.h"
 #include "network/MqttStatusSender.h"
-#include "network/ServerUrl.h"
+#include "util/ServerUrl.h"
 #include "server/MqttControlPublisher.h"
 
 // the tests tagged [broker] need a real broker and are skipped without one:

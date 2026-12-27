@@ -13,7 +13,7 @@
 
 #include "model/CaptureLimits.h"
 #include "model/CollectorStatus.h"
-#include "network/ServerUrl.h"
+#include "util/ServerUrl.h"
 
 namespace {
 

@@ -99,9 +99,9 @@ add_library(collector_common STATIC
   # util
   src/util/log/Logger.cpp
   src/util/time/TimeText.cpp
+  src/util/ServerUrl.cpp
   # network
   src/network/MqttClient.cpp
-  src/network/ServerUrl.cpp
   # protocol
   src/protocol/ControlCommand.cpp
   src/protocol/StatusJson.cpp

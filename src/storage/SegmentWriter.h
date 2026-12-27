@@ -9,14 +9,7 @@
 #include <vector>
 
 #include "encoder/IEncoder.h"
-
-// how a new file starts at a segment boundary
-enum class segment_cut_mode {
-    force_keyframe,  // the new file starts at a keyframe, so it decodes on its own
-    plain_cut        // the stream is cut at the boundary wherever it falls
-};
-
-const char* toText(segment_cut_mode mode);
+#include "model/SegmentCutMode.h"
 
 // one finished file, as written to the index
 struct segment_record {

@@ -12,7 +12,7 @@
 #include <thread>
 
 #include "network/MqttClient.h"
-#include "network/ServerUrl.h"
+#include "util/ServerUrl.h"
 #include "server/MqttControlPublisher.h"
 #include "server/SqliteStatusHistory.h"
 #include "server/StatusServer.h"

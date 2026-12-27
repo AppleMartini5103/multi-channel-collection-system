@@ -4,12 +4,8 @@
 #include <optional>
 #include <random>
 
+#include "model/ValueRange.h"
 #include "source/ISensorSource.h"
-
-struct value_range {
-    double minimum = 0.0;
-    double maximum = 0.0;
-};
 
 // ranges come from the configuration. nothing is assumed here
 struct simulated_sensor_config {

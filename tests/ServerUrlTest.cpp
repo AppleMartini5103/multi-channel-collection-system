@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "network/ServerUrl.h"
+#include "util/ServerUrl.h"
 
 TEST_CASE("ServerUrl reads a host with and without a port") {
     const std::optional<server_address> withPort = parseServerUrl("http://127.0.0.1:8080");

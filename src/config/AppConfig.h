@@ -8,8 +8,8 @@
 #include <string>
 #include <vector>
 
-#include "source/SimulatedSensorSource.h"
-#include "storage/SegmentWriter.h"
+#include "model/SegmentCutMode.h"
+#include "model/ValueRange.h"
 
 enum class sensor_source_type {
     simulated,

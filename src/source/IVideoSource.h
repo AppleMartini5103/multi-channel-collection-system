@@ -5,19 +5,13 @@
 #include <optional>
 #include <vector>
 
+#include "model/DecodedPicture.h"
+
 // what a source delivers once it is open
 struct video_source_info {
     int width = 0;
     int height = 0;
     double nominalFps = 0.0;  // rate the source reports; 0 when it reports none
-};
-
-// one decoded picture in planar YUV 4:2:0 (I420): the Y plane, then U, then V, without padding.
-// the size is width * height * 3 / 2
-struct decoded_picture {
-    int width = 0;
-    int height = 0;
-    std::shared_ptr<const std::vector<uint8_t>> pixels;
 };
 
 enum class video_read_status {
