@@ -471,7 +471,7 @@ outside its range is refused with the reason, and the collector does not start.
 | `capture` | `fps` (20 to 30), `channels[]` (3 or 4; a webcam channel may name its library with `backend`: `opencv` or `ccap`), `decoder_threads`, `release_wait_ms`, `read_ahead_frames` (4; 0 turns it off), `jitter_buffer_frames` (3; 0 turns it off) |
 | `encoder` | `backend` (`x264`: libx264 called directly, or `ffmpeg`: the same libx264 through libavcodec), `preset`, `zerolatency`, `threads` |
 | `storage` | `output_dir`, `segment_seconds` (180), `cut_mode` |
-| `queue` | `frame_sets`, `packets` |
+| `queue` | `frame_sets`, `packets`, `backend` (`mutex`, the default and the queue the assignment asks for, or `lock_free`) |
 | `status` | `server_url`, `http_client` (`curl`, the default, or `httplib`), `period_s` (20 to 30), timeouts, `retry_delay_s` |
 | `mqtt` | `broker_url`, `client_id`, `status_topic`, `control_topic` |
 | `tls` | `ca_file`: the CA the server and the broker are verified against. Required with `https://` or `ssl://` |
@@ -527,7 +527,7 @@ The tables are in [docs/experiments/README.md](docs/experiments/README.md), and
 build\collector_tests.exe
 ```
 
-278 test cases, 10,584 assertions (Windows x64, `Release`, 2026-12-22). The same 278 run on Ubuntu 24.04 with GCC 13.3: 10,891 assertions (2026-12-22). Four need a real broker and are skipped
+308 test cases, 51,198 assertions (Windows x64, `Release`, 2026-12-27). The same 308 run on Ubuntu 24.04 with GCC 13.3: 51,507 assertions (2026-12-27). Four need a real broker and are skipped
 unless it is named: `MQTT_TEST_BROKER=tcp://127.0.0.1:1883` for two, and
 `MQTT_TEST_TLS_BROKER=ssl://127.0.0.1:8883` with `MQTT_TEST_CA_FILE=certs/ca.crt` for the two over TLS.
 
@@ -663,7 +663,7 @@ docs/            design document, OpenAPI specification, experiments
 src/
   app/           collector entry point, ControlDispatcher (actions, reducer, effects), CollectorController
   server/        status server entry point, StatusServer, StatusStore, control publisher
-  pipeline/      CapturePipeline, TickTrigger, FrameClock, FrameSetAssembler, SyncVerifier, StageQueue
+  pipeline/      CapturePipeline, TickTrigger, FrameClock, FrameSetAssembler, SyncVerifier, StageQueue, LockFreeStageQueue
   source/        IVideoSource and ISensorSource with their implementations
   encoder/       IEncoder, X264Encoder, FfmpegEncoder
   storage/       SegmentWriter, IndexFile, SensorFileWriter

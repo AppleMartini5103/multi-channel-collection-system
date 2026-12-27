@@ -142,7 +142,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
  status_server process:  4 worker threads, one listener, one MQTT supervisor
 ```
 
-- 과제 3.2 의 "캡처 스레드 → 인코딩 스레드 → 저장 스레드" 가 단계 스레드다. 단계 사이의 큐는 `std::mutex` 와 `std::condition_variable` 로 만든 `StageQueue` 다.
+- 과제 3.2 의 "캡처 스레드 → 인코딩 스레드 → 저장 스레드" 가 단계 스레드다. 단계 사이의 큐는 `std::mutex` 와 `std::condition_variable` 로 만든 `StageQueue` 다. 설정으로 락 없는 구현을 대신 고를 수 있다 (4.15 절).
 - 단계 스레드의 종료와 예외는 `std::promise` / `std::future` 로 전달한다. `CapturePipeline::wait()` 가 모든 스레드를 합류시킨 뒤 첫 실패의 이유를 돌려준다.
 - 캡처 스레드는 채널마다 하나, 인코딩 스레드와 저장 스레드는 하나씩이다. 인코딩 스레드가 프레임을 눈금별로 묶고, 검증하고, 채널마다의 인코더를 차례로 부른다.
 - 신호 스레드 하나가 눈금마다 모든 캡처 스레드를 함께 푼다 (4.11 절).
@@ -303,7 +303,9 @@ classDiagram
     CapturePipeline *-- SyncVerifier
     CapturePipeline *-- SegmentWriter
     CapturePipeline *-- IndexFile
-    CapturePipeline *-- StageQueue
+    CapturePipeline *-- IStageQueue
+    IStageQueue <|.. StageQueue
+    IStageQueue <|.. LockFreeStageQueue
     SensorCollector o-- ISensorSource
     SensorCollector *-- SensorFileWriter
     StatusReporter o-- IStatusSender
@@ -862,12 +864,14 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 
 ## 11. Test Strategy
 
-단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 278 개 시험 중 274 개, 10,584 개 단언이 통과한다 (Windows x64, `Release`, 2026-12-22). Ubuntu 24.04 의 GCC 13.3 에서도 같은 278 개 중 274 개, 10,891 개 단언이 통과한다 (2026-12-22). 실제 브로커가 필요한 시험 4 개는 환경 변수가 없으면 건너뛴다. 평문 2 개는 `MQTT_TEST_BROKER`, TLS 2 개는 `MQTT_TEST_TLS_BROKER` 와 `MQTT_TEST_CA_FILE` 이다.
+단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 308 개 시험 중 304 개, 51,198 개 단언이 통과한다 (Windows x64, `Release`, 2026-12-27). Ubuntu 24.04 의 GCC 13.3 에서도 같은 308 개 중 304 개, 51,507 개 단언이 통과한다 (2026-12-27). 실제 브로커가 필요한 시험 4 개는 환경 변수가 없으면 건너뛴다. 평문 2 개는 `MQTT_TEST_BROKER`, TLS 2 개는 `MQTT_TEST_TLS_BROKER` 와 `MQTT_TEST_CA_FILE` 이다.
 
 | 대상 | 확인하는 것 |
 | --- | --- |
 | `BoundedQueue` | 상한까지 수락, 상한에서 가장 오래된 것 버림과 누적 수, 거절 정책, 상한 0 보정 |
 | `StageQueue` | 밀려난 항목 반환, 닫은 뒤 남은 항목 배출, 빈 큐에서 기다리던 소비자가 닫힘에 깨어남, 생산자 4 + 소비자 1 에서 무손실, 넘칠 때 모든 항목의 행방이 계수와 일치 |
+| `LockFreeStageQueue` | 들어온 순서, 밀려난 항목 반환, 거절 정책, 상한 0 보정, 노드 재사용, 이동만 되는 항목, 소멸할 때와 거절, 밀어낼 때의 해제, 닫은 뒤 남은 항목 배출, 닫힘과 늦게 온 항목이 기다리던 소비자를 끝냄, 자리 기다리기의 네 경우, 생산자 4 + 소비자 1 에서 무손실과 생산자별 순서, 넘칠 때 모든 항목이 한 곳에만 감, 소비자 3 에서 중복 없음, 넣는 중에 닫아도 받은 항목을 잃지 않음, 넣는 중인 항목이 있으면 끝을 알리지 않음, 생산자 32 에서 계수 일치 |
+| `makeStageQueue` | 설정대로 두 구현을 만듦, 넘침 정책 전달, 모르는 값은 `mutex` 큐 |
 | `SyncVerifier` | 2 ms 이내 잠김, 정확히 2 ms 는 잠김, 2 ms + 1 µs 는 거절, 채널 누락, 채널 중복, 다른 눈금의 프레임, 누적 통계 |
 | `FrameClock` | 눈금 시각, 30 fps 에서 한 시간 뒤에도 오차 없음, 다음 눈금 계산의 경계, 20~30 fps 전 범위 |
 | `SimulatedSensorSource` | 범위 준수, 같은 시드의 재현, 잘못된 범위 거절 |
@@ -912,7 +916,7 @@ collection-system/
 │   ├── encoder/                  # IEncoder, X264Encoder, FfmpegEncoder
 │   ├── model/                    # VideoFrame, SensorSample, CaptureLimits, CollectorStatus
 │   ├── network/                  # StatusReporter, IStatusSender and its senders, MqttClient, ServerUrl
-│   ├── pipeline/                 # CapturePipeline, TickTrigger, StageQueue, FrameClock, FrameSetAssembler, SyncVerifier
+│   ├── pipeline/                 # CapturePipeline, TickTrigger, IStageQueue, StageQueue, LockFreeStageQueue, FrameClock, FrameSetAssembler, SyncVerifier
 │   ├── protocol/                 # StatusJson, ControlCommand
 │   ├── sensor/                   # SensorCollector
 │   ├── server/                   # status_server executable, StatusServer, StatusStore, IStatusHistory, IControlPublisher
@@ -951,6 +955,7 @@ collection-system/
 | ccap 으로 읽는 웹캠 (`CcapCameraDevice`, `capture.channels[].backend`) | 구현됨. Windows 에서 시험과 60 초 실행. 가진 카메라에서 ccap 은 초당 15 장만 주어 30 fps 에서 묶음의 절반이 탈락한다 (`docs/experiments` 18 절). 이유는 확인하지 못함. Linux 에서는 번호 N 을 경로 `/dev/videoN` 으로 연다. ccap 은 번호를 받으면 카메라의 이름으로 바꾸어 그 이름을 가진 첫 장치 파일을 여는데, Linux 는 카메라마다 그림을 내지 않는 장치 파일을 하나 더 만들고 이름이 같아서, 그 파일이 먼저 잡히면 열리지 않는다 (카메라 두 대를 꽂은 Ubuntu 24.04 에서 번호 0~3 모두 실패, 2026-12-14). 고친 뒤 같은 장비에서 수집기를 8 초씩 돌려 확인했다: 번호 0 과 2 는 열리고, 그림을 내지 않는 장치 파일인 1 과 없는 5 는 `device_not_available` 로 끝난다 (2026-12-22). 두 카메라로 100 회씩 쟀다 (`docs/experiments` 24.5, 24.6 절). 카메라가 한 대뿐인 Linux 장비에서는 번호 0 으로 열어 100 회씩 쟀다 (25.5, 25.6 절). Linux 에서 ccap 은 카메라가 놓여 있는 형식 그대로 연다. 압축하지 않은 형식에 놓인 C920 은 1920x1080 을 초당 5 장만 낸다. 카메라 쪽의 형식을 요청하는 코드는 없다 (25.9 절) |
 | 영상 입력의 네트워크 구현 (`NetworkStreamVideoSource`, RTSP 와 HTTP 위의 HLS) | 구현됨. HLS 는 자동 시험, RTSP 는 공개 스트림 네 개를 네 채널로 받아 확인함 (`docs/experiments` 7 절). https 는 받지 않음. FFmpeg 를 TLS 없이 빌드했다 |
 | libx264 인코더 `X264Encoder` (`IEncoder`) | 구현됨 |
+| 락 없는 단계 큐 (`LockFreeStageQueue`, `queue.backend`) | 구현됨. 기본값은 `mutex` 큐 그대로다 (4.15 절). Windows 와 Linux 에서 단위 시험 통과 |
 | libavcodec 을 거치는 libx264 인코더 (`FfmpegEncoder`, `encoder.backend`) | 구현됨. Windows 에서 시험과 60 초 실행 (`docs/experiments` 19 절). Linux 에서 인코더만 100 회, 수집기 30 초 100 회 (24.2, 24.3 절) |
 | 캡처, 인코딩, 저장 단계 스레드와 `std::future` 종료 전파 (`CapturePipeline`) | 구현됨 |
 | 간격별 영상 파일 분할 (`SegmentWriter`), 인덱스 파일 (`IndexFile`) | 구현됨 |
