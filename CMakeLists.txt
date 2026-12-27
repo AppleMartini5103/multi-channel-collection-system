@@ -98,6 +98,7 @@ add_library(collector_common STATIC
   # util
   src/util/log/Logger.cpp
   src/util/time/TimeText.cpp
+  src/util/BufferPool.cpp
   src/util/ServerUrl.cpp
   # network
   src/network/MqttClient.cpp
@@ -390,6 +391,7 @@ add_subdirectory(${CATCH2_DIR} ${CMAKE_BINARY_DIR}/3rdparty/Catch2 EXCLUDE_FROM_
 add_executable(collector_tests
   tests/AppConfigTest.cpp
   tests/BoundedQueueTest.cpp
+  tests/BufferPoolTest.cpp
   tests/CapturePipelineTest.cpp
   tests/CapturePipelineStartTest.cpp
   tests/CollectorControllerTest.cpp
