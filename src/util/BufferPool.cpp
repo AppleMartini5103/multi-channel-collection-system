@@ -43,15 +43,19 @@ buffer_pool_stats BufferPool::get_stats() const {
 
 void BufferPool::return_to_pool::operator()(std::vector<uint8_t>* buffer) const noexcept {
     std::unique_ptr<std::vector<uint8_t>> owned(buffer);
-    const std::shared_ptr<shared_state> state = pool.lock();
-    if (!state) {
-        return;  // the pool is gone: owned frees the buffer
+    // a deleter must not throw. locking can (std::system_error): the buffer is then freed by owned
+    try {
+        const std::shared_ptr<shared_state> state = pool.lock();
+        if (!state) {
+            return;  // the pool is gone: owned frees the buffer
+        }
+        const std::lock_guard<std::mutex> lock(state->mutex);
+        if (state->idle.size() < state->idleLimit) {
+            state->idle.push_back(std::move(owned));  // within the reserved room: no allocation
+            return;
+        }
+        state->stats.discardedTotal += 1;
+        // owned frees the buffer after the lock is released: declared before the lock
+    } catch (...) {  // NOLINT(bugprone-empty-catch) nothing to report to: the buffer is freed, not returned
     }
-    const std::lock_guard<std::mutex> lock(state->mutex);
-    if (state->idle.size() < state->idleLimit) {
-        state->idle.push_back(std::move(owned));  // within the reserved room: no allocation
-        return;
-    }
-    state->stats.discardedTotal += 1;
-    // owned frees the buffer after the lock is released: declared before the lock
 }

@@ -1,18 +1,14 @@
+#include <cstdint>
+#include <cstring>
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <cstdint>
-#include <cstring>
 #include <deque>
 #include <iostream>
 #include <memory>
 #include <thread>
 #include <vector>
-
-#include <catch2/catch_test_macros.hpp>
-
-#include "util/BufferPool.h"
-#include "util/time/TickWaiter.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -21,6 +17,11 @@
 #else
 #include <sys/resource.h>
 #endif
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "util/BufferPool.h"
+#include "util/time/TickWaiter.h"
 
 namespace {
 
