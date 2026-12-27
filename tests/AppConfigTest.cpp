@@ -401,3 +401,30 @@ TEST_CASE("AppConfig chooses the encoder by name", "[config]") {
         REQUIRE_FALSE(refused.error.empty());
     }
 }
+
+TEST_CASE("AppConfig chooses the stage queue by name", "[config]") {
+    // without the key: the queue the assignment asks for (user decision 2026-12-27)
+    const config_load_result plain = parseAppConfig(withSection(R"("queue": { "packets": 64 })"));
+    REQUIRE(plain.config.has_value());
+    REQUIRE(plain.config->queueBackend == queue_backend::mutex);
+
+    const config_load_result named = parseAppConfig(withSection(R"("queue": { "backend": "mutex" })"));
+    REQUIRE(named.config.has_value());
+    REQUIRE(named.config->queueBackend == queue_backend::mutex);
+
+    const config_load_result lockFree = parseAppConfig(withSection(R"("queue": { "backend": "lock_free" })"));
+    REQUIRE(lockFree.config.has_value());
+    REQUIRE(lockFree.config->queueBackend == queue_backend::lock_free);
+    // the other keys of the section keep their defaults
+    REQUIRE(lockFree.config->queueFrameSets == 8);
+    REQUIRE(lockFree.config->queuePackets == 64);
+
+    for (const char* text :
+         {R"("queue": { "backend": "" })", R"("queue": { "backend": "LOCK_FREE" })",
+          R"("queue": { "backend": "lock-free" })", R"("queue": { "backend": "wait_free" })",
+          R"("queue": { "backend": 1 })", R"("queue": { "backend": null })", R"("queue": { "backend": ["mutex"] })"}) {
+        const config_load_result refused = parseAppConfig(withSection(text));
+        REQUIRE_FALSE(refused.config.has_value());
+        REQUIRE(refused.error.find("queue.backend") != std::string::npos);
+    }
+}
