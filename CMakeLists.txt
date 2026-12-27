@@ -359,6 +359,7 @@ add_library(collector_core STATIC
   src/encoder/X264Encoder.cpp
   # storage
   src/storage/IndexFile.cpp
+  src/storage/UnlockedFile.cpp
   src/storage/NativeSegmentFile.cpp
   src/storage/SegmentWriter.cpp
   src/storage/SensorFileWriter.cpp
@@ -413,6 +414,7 @@ add_executable(collector_tests
   tests/FrameSetAssemblerTest.cpp
   tests/HttpStatusTest.cpp
   tests/IndexFileTest.cpp
+  tests/UnlockedFileTest.cpp
   tests/LockFreeStageQueueTest.cpp
   tests/LoggerTest.cpp
   tests/MqttClientTest.cpp

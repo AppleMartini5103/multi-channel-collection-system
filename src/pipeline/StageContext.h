@@ -10,6 +10,7 @@
 #include <optional>
 #include <vector>
 
+#include "model/UnlockedSet.h"
 #include "model/VideoFrame.h"
 #include "pipeline/FrameClock.h"
 #include "pipeline/IStageQueue.h"
@@ -21,6 +22,9 @@
 struct queued_packet {
     size_t channel = 0;
     encoded_packet packet;
+    // with a value the item is no packet: it is the record of a rejected set that is stored
+    // (design 4.21). it comes before the packets of that set
+    std::optional<unlocked_set_record> unlocked;
 };
 
 /**

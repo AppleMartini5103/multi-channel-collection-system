@@ -57,6 +57,12 @@ enum class tick_wait {
     sleep  // asleep until the tick is released
 };
 
+// what happens to a set the sync verdict rejects. user decision 2026-12-27
+enum class rejected_set {
+    drop,  // not encoded: the assignment asks for the verdict before the encoding
+    store  // stored all the same and listed in unlocked.csv
+};
+
 // the defaults of app_config. user decision 2026-11-28 unless a line says otherwise
 constexpr int DEFAULT_FPS = 30;
 constexpr uint64_t DEFAULT_SEGMENT_SECONDS = 180;
@@ -99,6 +105,7 @@ struct app_config {
     size_t queueFrameSets = 8;  // provisional until the benchmark, user decision 2026-11-29
     size_t queuePackets = DEFAULT_QUEUE_PACKETS;
     queue_backend queueBackend = queue_backend::mutex;  // the assignment asks for this one
+    rejected_set rejectedSet = rejected_set::drop;
     std::chrono::milliseconds drainLimit{DEFAULT_DRAIN_LIMIT_MS};
     // status report (assignment 3.4). keys: user decision 2026-11-29
     std::string statusServerUrl;  // http://host[:port]. empty: the status is not sent

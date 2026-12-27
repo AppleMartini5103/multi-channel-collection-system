@@ -18,6 +18,12 @@
 #include "pipeline/TickTrigger.h"
 #include "storage/ISegmentFile.h"
 
+// what the encode stage does with a set that failed the sync verdict (design 4.21)
+enum class rejected_set_policy {
+    drop,  // not encoded. the assignment asks for this one
+    store  // the channels it has are encoded and stored, and the set is listed in unlocked.csv
+};
+
 struct pipeline_config {
     std::string collectorId;  // first part of the name of the folder this run writes into
     int fps = 0;              // common capture rate of all channels
@@ -39,6 +45,8 @@ struct pipeline_config {
     std::chrono::milliseconds releaseWaitLimit{8};
     // how the capture threads wait for a tick (design 4.20)
     tick_wait_mode tickWait = tick_wait_mode::spin;
+    // what happens to a set the sync verdict rejects (design 4.21)
+    rejected_set_policy rejectedSet = rejected_set_policy::drop;
 };
 
 struct channel_status {
@@ -65,6 +73,7 @@ struct pipeline_status {
     stage_queue_stats packetQueue;
     stage_queue_backend queueBackend = stage_queue_backend::mutex;
     uint64_t encodedSetTotal = 0;
+    uint64_t unlockedStoredTotal = 0;  // rejected sets that were encoded all the same (design 4.21)
     uint64_t storedPacketTotal = 0;
     uint64_t writeFailureTotal = 0;
     uint64_t discardedAtStopTotal = 0;  // frames and packets given up when the drain limit ran out

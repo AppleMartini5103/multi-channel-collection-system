@@ -68,10 +68,11 @@ void EncodeStage::run() {
     DrainReporter drain("encode");
     std::vector<frame_set> ready;
     std::vector<encoded_packet> packets;
-    bool hasEncoded = false;
     bool lastLocked = true;
-    uint64_t lastSegment = 0;
+    // the segment of the last picture each channel had encoded. nothing before its first one
+    std::vector<std::optional<uint64_t>> lastSegment(_context.get_channel_count());
     uint64_t discarded = 0;
+    uint64_t unlockedStored = 0;
 
     const auto pushPackets = [this, &packets](size_t channel) {
         for (encoded_packet& packet : packets) {
@@ -101,6 +102,24 @@ void EncodeStage::run() {
         packets.clear();
     };
 
+    // whether a rejected set can be handed to the encoders at all (design 4.21). P3: the channel
+    // of a frame came through a queue and is an index into the encoders
+    const auto isStorable = [this](const frame_set& set, sync_verdict verdict) {
+        if (verdict == sync_verdict::tick_mismatch || set.frames.empty()) {
+            return false;
+        }
+        std::vector<bool> seen(_context.get_channel_count(), false);
+        for (const video_frame& frame : set.frames) {
+            if (frame.channel >= seen.size() || seen[frame.channel] || frame.tick != set.tick) {
+                LOG_WARN(sync, prot, "rejected set not stored reason=bad_frame tick={} channel={}", set.tick,
+                         frame.channel);
+                return false;
+            }
+            seen[frame.channel] = true;
+        }
+        return true;
+    };
+
     const auto processSet = [&](frame_set& set) {
         const sync_result verdict = verifier.verify(set, _context.get_channel_count());
         const bool locked = verdict.verdict == sync_verdict::locked;
@@ -116,16 +135,29 @@ void EncodeStage::run() {
             }
             lastLocked = locked;
         }
-        if (!locked) {
+        if (!locked && (config.rejectedSet != rejected_set_policy::store || !isStorable(set, verdict.verdict))) {
             return;  // assignment 3.3: only verified sets are encoded. the verifier counted the rejection
         }
 
         std::sort(set.frames.begin(), set.frames.end(), [](const video_frame& left, const video_frame& right) {
             return left.channel < right.channel;
         });
+        if (!locked) {
+            // design 4.21: stored all the same, and listed. the record goes before the packets of its set
+            queued_packet item;
+            unlocked_set_record record;
+            record.tick = set.tick;
+            record.verdict = verdict.verdict;
+            record.maxOffset = verdict.maxOffset;
+            record.storedChannels.reserve(set.frames.size());
+            for (const video_frame& frame : set.frames) {
+                record.storedChannels.push_back(frame.channel);
+            }
+            item.unlocked = std::move(record);
+            // a full queue drops its oldest item; the queue counts it
+            _context.get_packet_queue().push(std::move(item));
+        }
         const uint64_t segment = set.tick / segmentTicks;
-        const bool forceKeyframe =
-            config.cutMode == segment_cut_mode::force_keyframe && (!hasEncoded || segment != lastSegment);
         jobs.clear();
         for (const video_frame& frame : set.frames) {
             encode_job job;
@@ -134,8 +166,14 @@ void EncodeStage::run() {
             job.picture.height = frame.height;
             job.picture.pixels = frame.pixels;
             job.tick = set.tick;
+            // the first picture a channel has in a segment starts its file. counted per channel:
+            // a channel that missed the first tick of the segment gets its keyframe when it comes
+            const bool startsSegment =
+                config.cutMode == segment_cut_mode::force_keyframe &&
+                (!lastSegment[frame.channel].has_value() || *lastSegment[frame.channel] != segment);
             // a keyframe the store stage asked for after a failed write (design 4.16)
-            job.forceKeyframe = _context.takeKeyframeRequest(frame.channel) || forceKeyframe;
+            job.forceKeyframe = _context.takeKeyframeRequest(frame.channel) || startsSegment;
+            lastSegment[frame.channel] = segment;
             jobs.push_back(std::move(job));
         }
         if (!group.encodeSet(jobs, outputs)) {
@@ -146,11 +184,16 @@ void EncodeStage::run() {
             packets = std::move(outputs[job.channel]);
             pushPackets(job.channel);
         }
-        hasEncoded = true;
-        lastSegment = segment;
-        _context.updateStatus([](pipeline_status& status) {
-            status.encodedSetTotal += 1;
+        _context.updateStatus([locked](pipeline_status& status) {
+            if (locked) {
+                status.encodedSetTotal += 1;
+            } else {
+                status.unlockedStoredTotal += 1;
+            }
         });
+        if (!locked) {
+            unlockedStored += 1;
+        }
     };
 
     for (;;) {
@@ -191,8 +234,9 @@ void EncodeStage::run() {
     group.closeAll();
 
     const frame_set_assembler_stats assembled = assembler.get_stats();
-    LOG_INFO(encode, stat, "encode stage ended complete_sets={} incomplete_sets={} late_frames={} discarded={}",
-             assembled.completeTotal, assembled.incompleteTotal, assembled.lateTotal, discarded);
+    LOG_INFO(encode, stat,
+             "encode stage ended complete_sets={} incomplete_sets={} late_frames={} discarded={} unlocked_stored={}",
+             assembled.completeTotal, assembled.incompleteTotal, assembled.lateTotal, discarded, unlockedStored);
     if (discarded > 0) {
         _context.updateStatus([discarded](pipeline_status& status) {
             status.discardedAtStopTotal += discarded;

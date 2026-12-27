@@ -165,8 +165,8 @@ config_load_result parseAppConfig(const std::string& text) {
 
         if (const std::optional<std::string> unknown =
                 findUnknownKey(document, "",
-                               {"collector_id", "capture", "encoder", "storage", "queue", "shutdown", "status", "mqtt",
-                                "tls", "sensor"})) {
+                               {"collector_id", "capture", "encoder", "storage", "queue", "sync", "shutdown", "status",
+                                "mqtt", "tls", "sensor"})) {
             return refuseUnknownKey(*unknown);
         }
         config.collectorId = document.value("collector_id", config.collectorId);
@@ -316,6 +316,21 @@ config_load_result parseAppConfig(const std::string& text) {
                 config.queueBackend = queue_backend::lock_free;
             } else {
                 return refuse("queue.backend must be \"mutex\" or \"lock_free\"");
+            }
+        }
+
+        const json_t sync = section(document, "sync");
+        if (const std::optional<std::string> unknown = findUnknownKey(sync, "sync", {"rejected_set"})) {
+            return refuseUnknownKey(*unknown);
+        }
+        if (sync.contains("rejected_set")) {
+            const json_t& rejectedSet = sync.at("rejected_set");
+            if (rejectedSet.is_string() && rejectedSet.get<std::string>() == "drop") {
+                config.rejectedSet = rejected_set::drop;
+            } else if (rejectedSet.is_string() && rejectedSet.get<std::string>() == "store") {
+                config.rejectedSet = rejected_set::store;
+            } else {
+                return refuse("sync.rejected_set must be \"drop\" or \"store\"");
             }
         }
 

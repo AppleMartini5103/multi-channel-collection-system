@@ -101,6 +101,8 @@ pipeline_config makePipelineConfig(const app_config& config, size_t channelCount
     pipeline.drainLimit = config.drainLimit;
     pipeline.releaseWaitLimit = config.releaseWaitLimit;
     pipeline.tickWait = config.tickWait == tick_wait::sleep ? tick_wait_mode::sleep : tick_wait_mode::spin;
+    pipeline.rejectedSet =
+        config.rejectedSet == rejected_set::store ? rejected_set_policy::store : rejected_set_policy::drop;
     return pipeline;
 }
 
