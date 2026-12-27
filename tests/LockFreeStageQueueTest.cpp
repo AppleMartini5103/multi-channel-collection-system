@@ -541,3 +541,85 @@ TEST_CASE("LockFreeStageQueue stays consistent with more producers than spare no
     REQUIRE(stats.pushedTotal + stats.rejectedTotal == static_cast<uint64_t>(CROWD_COUNT) * ITEMS_PER_CROWD_PRODUCER);
     REQUIRE(stats.size == 0);
 }
+
+namespace {
+
+// stops one move of an item in the middle, so a test can act while a push is under way
+struct move_gate {
+    std::atomic<bool> armed{false};
+    std::atomic<bool> entered{false};
+    std::atomic<bool> released{false};
+};
+
+class GatedItem {
+public:
+    explicit GatedItem(move_gate& gate)
+        : _gate(&gate) {
+    }
+    GatedItem(const GatedItem&) = default;
+    GatedItem(GatedItem&& other) noexcept
+        : _gate(other._gate) {
+        if (_gate->armed.exchange(false)) {
+            _gate->entered.store(true);
+            while (!_gate->released.load()) {
+                std::this_thread::yield();
+            }
+        }
+    }
+    GatedItem& operator=(const GatedItem&) = delete;
+    GatedItem& operator=(GatedItem&&) = delete;
+    ~GatedItem() = default;
+
+private:
+    move_gate* _gate;
+};
+
+// opens the gate when the test leaves, also on a failed check, so no thread is left spinning
+class GateRelease {
+public:
+    explicit GateRelease(move_gate& gate)
+        : _gate(gate) {
+    }
+    ~GateRelease() {
+        _gate.released.store(true);
+    }
+    GateRelease(const GateRelease&) = delete;
+    GateRelease& operator=(const GateRelease&) = delete;
+
+private:
+    move_gate& _gate;
+};
+
+}  // namespace
+
+TEST_CASE("LockFreeStageQueue does not report the end while a push that began before the close is under way") {
+    constexpr std::chrono::milliseconds WHILE_PUSHING(100);
+    constexpr std::chrono::seconds LIMIT(10);
+    move_gate gate;
+    LockFreeStageQueue<GatedItem> queue(4, overflow_policy::drop_oldest);
+    const GatedItem item(gate);
+
+    // the producer passes the closed check and then stops inside push(), moving the item
+    gate.armed.store(true);
+    std::future<push_result> pushed = std::async(std::launch::async, [&queue, &item]() {
+        return queue.push(item).result;
+    });
+    while (!gate.entered.load()) {
+        std::this_thread::yield();
+    }
+    queue.close();
+    std::future<bool> taken = std::async(std::launch::async, [&queue]() {
+        return queue.popWait().has_value();
+    });
+    const GateRelease release(gate);
+
+    // closed and empty, but an item is on its way: the consumer has to go on waiting
+    REQUIRE(taken.wait_for(WHILE_PUSHING) == std::future_status::timeout);
+
+    gate.released.store(true);
+    REQUIRE(pushed.wait_for(LIMIT) == std::future_status::ready);
+    REQUIRE(pushed.get() == push_result::accepted);
+    REQUIRE(taken.wait_for(LIMIT) == std::future_status::ready);
+    REQUIRE(taken.get());
+    REQUIRE_FALSE(queue.popWait().has_value());
+}
