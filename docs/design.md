@@ -100,13 +100,15 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | pipeline | `src/pipeline` | 캡처, 인코딩, 저장 단계와 그 사이의 큐, 공통 눈금, 동기 판정 |
 | source | `src/source` | `IVideoSource`, `ISensorSource` 와 구현 |
 | encoder, storage | `src/encoder`, `src/storage` | `IEncoder` 와 두 구현 (x264 를 직접 부르는 것, libavcodec 을 거쳐 부르는 것), 간격별 파일 기록 |
-| network | `src/network` | HTTP 전송, MQTT 클라이언트, 상태 전송 스레드, 주소 검사 |
+| network | `src/network` | HTTP 전송, MQTT 클라이언트, 상태 전송 스레드 |
 | protocol | `src/protocol` | 상태 JSON 과 제어 JSON 의 직렬화와 검사. 수집기와 서버가 함께 쓴다 |
 | config | `src/config` | 설정 파서와 타입 있는 설정 구조체 |
-| model | `src/model` | 값 타입. 프레임, 프레임 묶음, 센서 값, 상태, 한계 상수 |
-| core, util | `src/core`, `src/util` | 상한 있는 큐, 로거, 시각 문자열, 눈금 대기 |
+| model | `src/model` | 값 타입. 프레임, 프레임 묶음, 해독된 그림, 센서 값과 그 범위, 분할 방식, 상태, 한계 상수 |
+| core, util | `src/core`, `src/util` | 상한 있는 큐, 로거, 시각 문자열, 눈금 대기, 주소 검사 (`ServerUrl`) |
 
 조립은 두 곳에서만 한다. 수집기의 `src/app/main.cpp` 와 서버의 `src/server/main.cpp` 다. 다른 계층은 인터페이스로만 서로를 안다.
+
+의존의 방향은 `tools/check_layers.sh` 가 검사한다. `src` 의 모든 `#include` 를 읽어, 표의 아래 계층이 위 계층을 포함하면 실패한다. 같은 행의 계층끼리는 허용하고, 두 조립 루트 (`app`, `server`) 는 서로를 포함할 수 없다. 방향을 한쪽으로만 두는 이유는 둘이다. 의존 그래프에 순환이 없어야 계층 하나를 따로 빌드하고 시험할 수 있고 (비순환 의존 원칙), 자주 바뀌는 구현 계층이 덜 바뀌는 값 타입과 설정에 기대야 변경이 아래로 번지지 않는다 (안정된 쪽으로 의존). 2026-12-27 에 이 검사로 거꾸로 된 의존 넷을 찾아 고쳤다: 설정이 `source`, `storage`, `network` 의 헤더를 포함하던 셋과 `IEncoder` 가 `IVideoSource` 를 포함하던 하나다. 함께 쓰는 값 타입 (`value_range`, `segment_cut_mode`, `decoded_picture`) 은 `model` 로, 주소 검사는 `util` 로 옮겼다.
 
 ### 3.3 구성 요소
 
@@ -919,17 +921,17 @@ collection-system/
 │   ├── config/                   # AppConfig
 │   ├── core/                     # BoundedQueue, IComponent, UvLoop, MessageBus, StateSlot
 │   ├── encoder/                  # IEncoder, X264Encoder, FfmpegEncoder
-│   ├── model/                    # VideoFrame, SensorSample, CaptureLimits, CollectorStatus
-│   ├── network/                  # StatusReporter, IStatusSender and its senders, MqttClient, ServerUrl
+│   ├── model/                    # VideoFrame, DecodedPicture, SensorSample, ValueRange, SegmentCutMode, CaptureLimits, CollectorStatus
+│   ├── network/                  # StatusReporter, IStatusSender and its senders, MqttClient
 │   ├── pipeline/                 # CapturePipeline, TickTrigger, IStageQueue, StageQueue, LockFreeStageQueue, FrameClock, FrameSetAssembler, SyncVerifier
 │   ├── protocol/                 # StatusJson, ControlCommand
 │   ├── sensor/                   # SensorCollector
 │   ├── server/                   # status_server executable, StatusServer, StatusStore, IStatusHistory, IControlPublisher
 │   ├── source/                   # IVideoSource and ISensorSource with their sources
 │   ├── storage/                  # SegmentWriter, IndexFile, SensorFileWriter
-│   └── util/                     # Logger, TickWaiter, TimeText
+│   └── util/                     # Logger, TickWaiter, TimeText, ServerUrl
 ├── tests/                        # Catch2 tests and sample data
-├── tools/                        # integration test, test video generator, convention check
+├── tools/                        # integration test, test video generator, convention check, layer check
 ├── build_3rdparty_window.bat     # x264, FFmpeg, OpenCV
 ├── build_project_window.bat      # configure, build, test
 ├── build_docker_window.bat       # base and server images
