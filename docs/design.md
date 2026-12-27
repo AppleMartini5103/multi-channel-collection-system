@@ -896,7 +896,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `NetworkStreamVideoSource` (통합) | 루프백의 HTTP 서버가 내주는 HLS 와 MP4 로: 주소 검사, 없는 스트림의 첫 열기 실패와 그 시간, 스트림이 끝난 뒤의 재접속, 서버가 내려간 동안의 `retry` 와 재시도 간격, 서버가 돌아온 뒤의 복구 |
 
 실행 파일 전체의 통합 시험은 `tools/run_integration_test.sh` 다. 샘플 영상 4 채널과 샘플 센서 CSV 로 수집기를 15 초 돌린 뒤 종료 코드, 모든 묶음의 통과, 최악 차이, 간격별 영상 파일과 인덱스, 센서 파일의 머리 행과 이어지는 번호, 큐의 버림을 검사하고, ffprobe 가 있으면 저장된 영상을 디코딩해 인덱스의 수와 맞춰 본다. 검사 17 개가 통과한다 (`docs/experiments/integration_test.txt`).
-새니타이저 빌드(`address`, `thread`)는 Linux 에서 실행해야 하고 아직 하지 않았다.
+스레드 새니타이저 빌드 (`-DPROJECT_SANITIZER=thread`) 는 Linux PC 에서 큐와 파이프라인의 시험에만 돌렸다 (2026-12-27). `StageQueue`, `LockFreeStageQueue`, `makeStageQueue` 의 시험 38 개를 세 번, `CapturePipeline` 의 시험 13 개를 한 번 돌려 경고가 없었다. 커널의 주소 무작위화 때문에 그대로는 시작하지 못해 `setarch $(uname -m) -R` 로 돌렸다. 나머지 시험과 `address` 빌드는 아직 하지 않았다.
 
 ## 12. Source Layout
 
