@@ -74,8 +74,10 @@ CapturePipeline::CapturePipeline(const pipeline_config& config, std::vector<std:
     , _sources(std::move(sources))
     , _encoderFactory(std::move(encoderFactory))
     , _channelCount(_sources.size())
-    , _frameQueue(config.frameQueueCapacity, overflow_policy::drop_oldest)
-    , _packetQueue(config.packetQueueCapacity, overflow_policy::drop_oldest)
+    , _frameQueue(
+          makeStageQueue<video_frame>(config.queueBackend, config.frameQueueCapacity, overflow_policy::drop_oldest))
+    , _packetQueue(
+          makeStageQueue<queued_packet>(config.queueBackend, config.packetQueueCapacity, overflow_policy::drop_oldest))
     , _stopRequested(false)
     , _stopTimeNs(0)
     , _activeCaptures(0)
@@ -151,7 +153,7 @@ bool CapturePipeline::start() {
             runEncode();
         });
         // whatever ended the encode stage, the store stage must see the end of its input
-        _packetQueue.close();
+        _packetQueue->close();
     });
     _threads.emplace_back([this]() {
         runStage(_promises[_channelCount + 1], "store", [this]() {
@@ -233,8 +235,9 @@ pipeline_status CapturePipeline::get_status() const {
             snapshot.unwaitedTickTotal = _gate.trigger->get_unwaitedTotal();
         }
     }
-    snapshot.frameQueue = _frameQueue.get_stats();
-    snapshot.packetQueue = _packetQueue.get_stats();
+    snapshot.frameQueue = _frameQueue->get_stats();
+    snapshot.packetQueue = _packetQueue->get_stats();
+    snapshot.queueBackend = _config.queueBackend;
     return snapshot;
 }
 
@@ -273,7 +276,7 @@ bool CapturePipeline::waitForGate() {
 void CapturePipeline::onCaptureEnded() {
     if (_activeCaptures.fetch_sub(1) == 1) {
         // the last capture thread is gone: the encode stage may finish what is queued and end
-        _frameQueue.close();
+        _frameQueue->close();
     }
 }
 
@@ -438,7 +441,7 @@ void CapturePipeline::runCapture(size_t channel) {
         nextAllowedTick = tick + 1;
 
         _queuedFrames[channel].fetch_add(1);
-        stage_push_outcome<video_frame> outcome = _frameQueue.push(std::move(frame));
+        stage_push_outcome<video_frame> outcome = _frameQueue->push(std::move(frame));
         if (outcome.result == push_result::rejected) {
             _queuedFrames[channel].fetch_sub(1);
         } else if (outcome.evicted.has_value()) {
@@ -476,7 +479,7 @@ void CapturePipeline::runCapture(size_t channel) {
 void CapturePipeline::runEncode() {
     if (!waitForGate()) {
         // nothing will be encoded. the queue is emptied so that its counters stay consistent
-        while (_frameQueue.popWait().has_value()) {
+        while (_frameQueue->popWait().has_value()) {
         }
         return;
     }
@@ -515,7 +518,7 @@ void CapturePipeline::runEncode() {
             item.channel = channel;
             item.packet = std::move(packet);
             // a full queue drops its oldest packet; the queue counts it
-            _packetQueue.push(std::move(item));
+            _packetQueue->push(std::move(item));
         }
         packets.clear();
     };
@@ -526,12 +529,12 @@ void CapturePipeline::runEncode() {
     // pushed then is dropped and counted by the queue as before
     const auto pushPacketsAtEnd = [this, &packets](size_t channel) {
         for (encoded_packet& packet : packets) {
-            while (!_packetQueue.waitForRoom(ROOM_WAIT_SLICE) && !isDrainOver() && !_storeEnded.load()) {
+            while (!_packetQueue->waitForRoom(ROOM_WAIT_SLICE) && !isDrainOver() && !_storeEnded.load()) {
             }
             queued_packet item;
             item.channel = channel;
             item.packet = std::move(packet);
-            _packetQueue.push(std::move(item));
+            _packetQueue->push(std::move(item));
         }
         packets.clear();
     };
@@ -582,7 +585,7 @@ void CapturePipeline::runEncode() {
     };
 
     for (;;) {
-        std::optional<video_frame> frame = _frameQueue.popWait();
+        std::optional<video_frame> frame = _frameQueue->popWait();
         if (!frame.has_value()) {
             break;
         }
@@ -592,7 +595,7 @@ void CapturePipeline::runEncode() {
                 discarded += 1;
                 continue;
             }
-            drain.report(_frameQueue.get_stats().size);
+            drain.report(_frameQueue->get_stats().size);
         }
         assembler.add(std::move(*frame), ready);
         for (frame_set& set : ready) {
@@ -628,7 +631,7 @@ void CapturePipeline::runEncode() {
 
 void CapturePipeline::runStore() {
     if (!waitForGate()) {
-        while (_packetQueue.popWait().has_value()) {
+        while (_packetQueue->popWait().has_value()) {
         }
         return;
     }
@@ -683,7 +686,7 @@ void CapturePipeline::runStore() {
     };
 
     for (;;) {
-        std::optional<queued_packet> item = _packetQueue.popWait();
+        std::optional<queued_packet> item = _packetQueue->popWait();
         if (!item.has_value()) {
             break;
         }
@@ -692,7 +695,7 @@ void CapturePipeline::runStore() {
                 discarded += 1;
                 continue;
             }
-            drain.report(_packetQueue.get_stats().size);
+            drain.report(_packetQueue->get_stats().size);
         }
         // P3: the channel index travelled through a queue; it is checked before it is used
         if (item->channel >= writers.size()) {
