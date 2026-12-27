@@ -101,7 +101,8 @@ void StageContext::markChannelReady(size_t channel, const video_source_info& inf
         _gate.readyCount += 1;
         if (_gate.readyCount == _channelCount && !_gate.failed) {
             _gate.clock.emplace(capture_clock_t::now() + START_LEAD, _config.fps);
-            _gate.trigger = std::make_unique<TickTrigger>(*_gate.clock, _channelCount, _config.releaseWaitLimit);
+            _gate.trigger =
+                std::make_unique<TickTrigger>(*_gate.clock, _channelCount, _config.releaseWaitLimit, _config.tickWait);
             _gate.trigger->start();
             _gate.tickZeroWall = std::chrono::system_clock::now() + START_LEAD;
             _gate.open = true;

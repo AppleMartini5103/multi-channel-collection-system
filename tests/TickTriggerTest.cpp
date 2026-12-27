@@ -8,7 +8,14 @@
 #include <thread>
 #include <vector>
 
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <time.h>
+#endif
+
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "model/CaptureLimits.h"
 #include "pipeline/TickTrigger.h"
@@ -19,17 +26,73 @@ constexpr int TEST_FPS = 30;
 constexpr size_t TEST_THREADS = 4;
 constexpr uint64_t TEST_TICKS = 30;
 constexpr std::chrono::milliseconds START_LEAD(50);
+// the late thread of the delay test: how far behind every tick it arrives, and for how many ticks
+constexpr std::chrono::milliseconds LATE_BY(5);
+constexpr uint64_t LATE_ROUNDS = 10;
 
 struct stamp {
     uint64_t tick = 0;
     capture_clock_t::time_point time;
 };
 
+// processor time the calling thread has used so far
+std::chrono::nanoseconds readThreadCpuTime() {
+#ifdef _WIN32
+    FILETIME created{};
+    FILETIME exited{};
+    FILETIME kernel{};
+    FILETIME user{};
+    if (GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel, &user) == 0) {
+        return std::chrono::nanoseconds(0);
+    }
+    const auto toTicks = [](const FILETIME& time) {
+        return (static_cast<uint64_t>(time.dwHighDateTime) << 32) | time.dwLowDateTime;
+    };
+    // a FILETIME counts steps of 100 ns
+    return std::chrono::nanoseconds((toTicks(kernel) + toTicks(user)) * 100);
+#else
+    timespec time{};
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time) != 0) {
+        return std::chrono::nanoseconds(0);
+    }
+    return std::chrono::seconds(time.tv_sec) + std::chrono::nanoseconds(time.tv_nsec);
+#endif
+}
+
+// processor time one thread uses while it waits for this many ticks
+std::chrono::nanoseconds measureWaitingCpuTime(tick_wait_mode mode, uint64_t ticks) {
+    const FrameClock clock(capture_clock_t::now() + START_LEAD, TEST_FPS);
+    TickTrigger trigger(clock, 1, std::chrono::nanoseconds(0), mode);
+    trigger.start();
+    std::chrono::nanoseconds used{0};
+    std::thread waiter([&trigger, &used, ticks]() {
+        const std::chrono::nanoseconds before = readThreadCpuTime();
+        uint64_t next = 0;
+        for (uint64_t count = 0; count < ticks; ++count) {
+            const std::optional<uint64_t> tick = trigger.waitForTick(next);
+            if (!tick.has_value()) {
+                return;
+            }
+            next = *tick + 1;
+        }
+        used = readThreadCpuTime() - before;
+    });
+    waiter.join();
+    trigger.stop();
+    return used;
+}
+
+const char* toText(tick_wait_mode mode) {
+    return mode == tick_wait_mode::sleep ? "sleep" : "spin";
+}
+
 }  // namespace
 
 TEST_CASE("TickTrigger releases every waiting thread for the same tick, once per tick") {
+    const tick_wait_mode mode = GENERATE(tick_wait_mode::spin, tick_wait_mode::sleep);
+    CAPTURE(toText(mode));
     const FrameClock clock(capture_clock_t::now() + START_LEAD, TEST_FPS);
-    TickTrigger trigger(clock, TEST_THREADS, clock.get_period() / 4);
+    TickTrigger trigger(clock, TEST_THREADS, clock.get_period() / 4, mode);
     trigger.start();
 
     std::vector<std::vector<stamp>> stamps(TEST_THREADS);
@@ -96,8 +159,10 @@ TEST_CASE("TickTrigger releases every waiting thread for the same tick, once per
 }
 
 TEST_CASE("TickTrigger gives a thread that comes late the next tick, not one that is over") {
+    const tick_wait_mode mode = GENERATE(tick_wait_mode::spin, tick_wait_mode::sleep);
+    CAPTURE(toText(mode));
     const FrameClock clock(capture_clock_t::now() + START_LEAD, TEST_FPS);
-    TickTrigger trigger(clock, 1, std::chrono::nanoseconds(0));
+    TickTrigger trigger(clock, 1, std::chrono::nanoseconds(0), mode);
     trigger.start();
 
     const std::optional<uint64_t> first = trigger.waitForTick(0);
@@ -119,9 +184,11 @@ TEST_CASE("TickTrigger gives a thread that comes late the next tick, not one tha
 }
 
 TEST_CASE("TickTrigger wakes a waiting thread when it is stopped") {
+    const tick_wait_mode mode = GENERATE(tick_wait_mode::spin, tick_wait_mode::sleep);
+    CAPTURE(toText(mode));
     // the first tick is a minute away: the waiter can only return through the stop
     const FrameClock clock(capture_clock_t::now() + std::chrono::seconds(60), TEST_FPS);
-    TickTrigger trigger(clock, 1, std::chrono::nanoseconds(0));
+    TickTrigger trigger(clock, 1, std::chrono::nanoseconds(0), mode);
     trigger.start();
 
     std::optional<uint64_t> result = 1;
@@ -142,9 +209,11 @@ TEST_CASE("TickTrigger wakes a waiting thread when it is stopped") {
 }
 
 TEST_CASE("TickTrigger counts nothing as late before it has released a tick") {
+    const tick_wait_mode mode = GENERATE(tick_wait_mode::spin, tick_wait_mode::sleep);
+    CAPTURE(toText(mode));
     // the first tick is a minute away
     const FrameClock clock(capture_clock_t::now() + std::chrono::seconds(60), TEST_FPS);
-    TickTrigger trigger(clock, 1, std::chrono::nanoseconds(0));
+    TickTrigger trigger(clock, 1, std::chrono::nanoseconds(0), mode);
     REQUIRE(trigger.get_delayed_total() == 0);
     REQUIRE(trigger.get_unwaited_total() == 0);
     trigger.start();
@@ -154,9 +223,11 @@ TEST_CASE("TickTrigger counts nothing as late before it has released a tick") {
 }
 
 TEST_CASE("TickTrigger counts the ticks it released without every thread, and none as delayed when it never waits") {
+    const tick_wait_mode mode = GENERATE(tick_wait_mode::spin, tick_wait_mode::sleep);
+    CAPTURE(toText(mode));
     // two threads are expected and one comes: with no wait limit every tick goes out without the other
     const FrameClock clock(capture_clock_t::now() + START_LEAD, TEST_FPS);
-    TickTrigger trigger(clock, 2, std::chrono::nanoseconds(0));
+    TickTrigger trigger(clock, 2, std::chrono::nanoseconds(0), mode);
     trigger.start();
 
     uint64_t next = 0;
@@ -169,4 +240,70 @@ TEST_CASE("TickTrigger counts the ticks it released without every thread, and no
 
     REQUIRE(trigger.get_unwaited_total() >= 3);
     REQUIRE(trigger.get_delayed_total() == 0);
+}
+
+TEST_CASE("TickTrigger holds a tick back for a thread that is late, and counts it as delayed") {
+    const tick_wait_mode mode = GENERATE(tick_wait_mode::spin, tick_wait_mode::sleep);
+    CAPTURE(toText(mode));
+    // two threads are expected. the second one arrives a few milliseconds after every tick,
+    // well inside the wait limit of half a period
+    const FrameClock clock(capture_clock_t::now() + START_LEAD, TEST_FPS);
+    TickTrigger trigger(clock, 2, clock.get_period() / 2, mode);
+    trigger.start();
+
+    std::vector<uint64_t> early;
+    std::vector<uint64_t> late;
+    std::thread earlyThread([&trigger, &early]() {
+        uint64_t next = 0;
+        for (uint64_t round = 0; round < LATE_ROUNDS; ++round) {
+            const std::optional<uint64_t> tick = trigger.waitForTick(next);
+            if (!tick.has_value()) {
+                return;
+            }
+            early.push_back(*tick);
+            next = *tick + 1;
+        }
+    });
+    std::thread lateThread([&trigger, &late, &clock]() {
+        uint64_t next = 0;
+        for (uint64_t round = 0; round < LATE_ROUNDS; ++round) {
+            // busy past the next tick: the trigger finds this thread missing at the tick
+            std::this_thread::sleep_until(clock.get_tick_time(clock.get_next_tick(capture_clock_t::now())) + LATE_BY);
+            const std::optional<uint64_t> tick = trigger.waitForTick(next);
+            if (!tick.has_value()) {
+                return;
+            }
+            late.push_back(*tick);
+            next = *tick + 1;
+        }
+    });
+    lateThread.join();
+    trigger.requestStop();
+    earlyThread.join();
+    trigger.stop();
+
+    REQUIRE(late.size() == LATE_ROUNDS);
+    // the late thread was waited for: ticks went out late with both threads, and it got them
+    REQUIRE(trigger.get_delayed_total() >= LATE_ROUNDS / 2);
+    size_t shared = 0;
+    for (const uint64_t tick : late) {
+        if (std::find(early.begin(), early.end(), tick) != early.end()) {
+            shared += 1;
+        }
+    }
+    REQUIRE(shared >= LATE_ROUNDS / 2);
+}
+
+TEST_CASE("TickTrigger lets a thread sleep through its wait in sleep mode and holds the core in spin mode") {
+    // in spin mode the thread is awake from the arming to the release of every tick. asleep it
+    // only wakes to take the tick. the thread times of Windows come in steps of 15.6 ms: the
+    // ceiling is two of them
+    constexpr uint64_t TICKS = 90;
+    constexpr std::chrono::milliseconds SLEEP_CEILING(32);
+    const std::chrono::nanoseconds sleeping = measureWaitingCpuTime(tick_wait_mode::sleep, TICKS);
+    const std::chrono::nanoseconds spinning = measureWaitingCpuTime(tick_wait_mode::spin, TICKS);
+    INFO("sleep_us=" << std::chrono::duration_cast<std::chrono::microseconds>(sleeping).count()
+                     << " spin_us=" << std::chrono::duration_cast<std::chrono::microseconds>(spinning).count());
+    REQUIRE(sleeping < SLEEP_CEILING);
+    REQUIRE(spinning >= sleeping * 2);
 }

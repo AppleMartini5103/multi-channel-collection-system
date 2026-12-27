@@ -51,6 +51,12 @@ enum class queue_backend {
     lock_free  // LockFreeStageQueue
 };
 
+// how a capture thread waits for its tick. user decision 2026-12-27
+enum class tick_wait {
+    spin,  // awake from shortly before the tick, holding its core. the way used so far
+    sleep  // asleep until the tick is released
+};
+
 // the defaults of app_config. user decision 2026-11-28 unless a line says otherwise
 constexpr int DEFAULT_FPS = 30;
 constexpr uint64_t DEFAULT_SEGMENT_SECONDS = 180;
@@ -75,6 +81,7 @@ struct app_config {
     // more threads changed neither the CPU nor the misses and cost memory (docs/experiments 16)
     int decoderThreads = 1;
     std::chrono::milliseconds releaseWaitLimit{8};  // the release of a tick waits this long for a late channel
+    tick_wait tickWait = tick_wait::spin;
     // pictures a file channel decodes ahead of its ticks. 0 reads at the tick as before (user decision 2026-12-01)
     size_t readAheadFrames = 4;
     // pictures a camera or a stream channel holds back so that a late one costs no tick. 0 turns it off

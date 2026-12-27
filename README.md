@@ -479,7 +479,7 @@ known (a misspelt one, for example) is refused the same way and named in the err
 
 | Section | Keys |
 |---|---|
-| `capture` | `fps` (20 to 30), `channels[]` (3 or 4; a webcam channel may name its library with `backend`: `opencv` or `ccap`), `decoder_threads`, `release_wait_ms`, `read_ahead_frames` (4; 0 turns it off), `jitter_buffer_frames` (3; 0 turns it off) |
+| `capture` | `fps` (20 to 30), `channels[]` (3 or 4; a webcam channel may name its library with `backend`: `opencv` or `ccap`), `decoder_threads`, `release_wait_ms`, `tick_wait` (`spin`, the default: the capture threads hold their core for the last 2 ms before a tick, or `sleep`: they sleep until the tick is released), `read_ahead_frames` (4; 0 turns it off), `jitter_buffer_frames` (3; 0 turns it off) |
 | `encoder` | `backend` (`x264`: libx264 called directly, or `ffmpeg`: the same libx264 through libavcodec), `preset`, `zerolatency`, `threads` |
 | `storage` | `output_dir`, `segment_seconds` (180), `cut_mode` |
 | `queue` | `frame_sets`, `packets`, `backend` (`mutex`, the default and the queue the assignment asks for, or `lock_free`) |

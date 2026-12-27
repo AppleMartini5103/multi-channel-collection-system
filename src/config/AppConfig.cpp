@@ -177,7 +177,7 @@ config_load_result parseAppConfig(const std::string& text) {
         const json_t capture = section(document, "capture");
         if (const std::optional<std::string> unknown =
                 findUnknownKey(capture, "capture",
-                               {"fps", "decoder_threads", "release_wait_ms", "read_ahead_frames",
+                               {"fps", "decoder_threads", "release_wait_ms", "tick_wait", "read_ahead_frames",
                                 "jitter_buffer_frames", "channels"})) {
             return refuseUnknownKey(*unknown);
         }
@@ -195,6 +195,16 @@ config_load_result parseAppConfig(const std::string& text) {
             return refuse("capture.release_wait_ms must be between 0 and 16");
         }
         config.releaseWaitLimit = std::chrono::milliseconds(releaseWaitMs);
+        if (capture.contains("tick_wait")) {
+            const json_t& tickWait = capture.at("tick_wait");
+            if (tickWait.is_string() && tickWait.get<std::string>() == "spin") {
+                config.tickWait = tick_wait::spin;
+            } else if (tickWait.is_string() && tickWait.get<std::string>() == "sleep") {
+                config.tickWait = tick_wait::sleep;
+            } else {
+                return refuse("capture.tick_wait must be \"spin\" or \"sleep\"");
+            }
+        }
         const int64_t readAheadFrames =
             capture.value("read_ahead_frames", static_cast<int64_t>(config.readAheadFrames));
         if (readAheadFrames < 0 || readAheadFrames > MAX_READ_AHEAD_FRAMES) {
