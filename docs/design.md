@@ -30,7 +30,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | 캡처 눈금(tick) | 모든 채널이 프레임을 만드는 공통 시점. n 번째 눈금은 `기준 시각 + n / fps` |
 | 프레임 묶음(frame set) | 한 눈금에서 각 채널이 만든 프레임의 모음 |
 | 잠김(locked) | 프레임 묶음의 가장 늦은 타임스탬프와 가장 이른 타임스탬프의 차이가 2 ms 이하인 상태 |
-| 루프 스레드 | libuv 이벤트 루프가 도는 스레드. 컴포넌트 코드가 실행되는 유일한 스레드 |
+| 루프 스레드 | 수집기의 주 스레드. 명령 큐를 돌며 파이프라인을 세우고 내리는 결정을 하는 유일한 스레드 |
 | 단계 스레드 | 캡처, 인코딩, 저장을 맡는 전용 스레드 |
 
 ### 1.4 개발 환경
@@ -122,7 +122,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | `MqttClient` | 감시 1 개와 라이브러리의 스레드 | 이벤트 | 브로커 연결을 유지하고, 받은 명령을 검사해 큐로 넘긴다 |
 | `StatusServer` (별도 프로그램) | 작업 4 개 | 요청이 올 때 | 상태를 받아 보관하고, 조회에 답하고, 명령을 브로커로 발행한다 |
 
-`src/core` 의 `UvLoop`, `MessageBus`, `StateSlot` 은 처음 설계에서 이벤트 루프 하나에 컴포넌트를 올리려고 만든 것이다. 시험은 통과하지만 두 실행 파일은 이것을 쓰지 않는다. 지금의 구조에서는 주 스레드가 그 역할을 한다. 파이프라인을 세우고 내리는 결정은 주 스레드 하나만 하고, 다른 스레드의 요청은 상한이 있는 큐로만 들어온다.
+처음 설계는 libuv 이벤트 루프 하나에 컴포넌트를 올리는 것이었고, 그 뼈대 (`UvLoop`, `MessageBus`, `StateSlot`) 를 먼저 만들었다. 채택하지 않았고 2026-12-27 에 코드와 libuv 를 뺐다 (사용자 결정 2026-12-27, 경과는 `docs/experiments` 28 절). 이벤트 루프는 기다림이 많고 계산이 짧은 일 (소켓, 타이머) 을 스레드 하나에 모으는 구조다. 이 시스템의 일은 반대다. 영상 해독, 인코딩, 파일 쓰기는 CPU 나 디스크를 오래 쥐는 블로킹 작업이라 루프에 올리면 루프 전체가 멈춘다. 그래서 과제 3.2 가 요구한 대로 단계마다 전용 스레드를 두고 상한 있는 큐로 이었다. 루프가 맡으려던 일 가운데 남는 것은 "결정은 한 곳에서" 뿐이고, 그것은 주 스레드가 한다. 파이프라인을 세우고 내리는 결정은 주 스레드 하나만 하고, 다른 스레드의 요청은 상한이 있는 큐로만 들어온다. 쓰지 않는 코드를 남겨 두면 읽는 사람이 구조를 잘못 짐작하고, 빌드와 정적 분석이 쓰지 않는 것까지 떠안는다.
 
 ### 3.4 스레드 모델
 
@@ -827,7 +827,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | 상태 서버의 작업 스레드, 대기 연결, keep-alive 시간 | 4, 10, 2 초 | 실험 `docs/experiments` 1 절. keep-alive 유지는 사용자 결정 2026-11-29 |
 | 눈금을 푸는 신호가 채널을 기다리는 한도 | 8 ms | 실험 `docs/experiments` 2 절 |
 | 설정 키 `capture.release_wait_ms` | 유지 | 사용자 결정 2026-11-30 |
-| 쓰지 않는 `src/core` 의 이벤트 루프 클래스와 libuv | 그대로 두고 문서에 밝힘 | 사용자 결정 2026-11-30 |
+| 쓰지 않는 `src/core` 의 이벤트 루프 클래스와 libuv | 코드와 라이브러리를 빼고 경과를 `docs/experiments` 28 절에 남김 | 사용자 결정 2026-12-27. 그 전에는 그대로 두었다 (사용자 결정 2026-11-30) |
 | 로그 파일 | 5 MiB 파일 3 개를 돌려 씀. 설정 키 없음 | 사용자 결정 2026-11-30 |
 | TLS 의 범위와 키 | HTTP 와 MQTT 모두. `tls.ca_file`, 서버의 `--tls-cert`, `--tls-key`, `--tls-ca`, 브로커의 8883 | 사용자 결정 2026-11-30 |
 | clang-tidy 의 범위 | 제품 코드만 | 사용자 결정 2026-11-30 |
@@ -844,7 +844,6 @@ build_project_window.bat rebuild    REM wipe build\ first
 
 | Library | Version | Purpose | 상태 |
 | --- | --- | --- | --- |
-| libuv | 1.51.0 | 이벤트 루프. 프로젝트와 함께 소스에서 빌드 | 사용 중 |
 | spdlog | 1.16.0 | 로그 (헤더만) | 사용 중 |
 | nlohmann/json | 3.12.0 | JSON (헤더만) | 사용 중 |
 | Catch2 | 3.11.0 | 단위 시험. 프로젝트와 함께 소스에서 빌드, 배포물에 넣지 않음 | 사용 중 |
@@ -882,7 +881,6 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `FrameClock` | 눈금 시각, 30 fps 에서 한 시간 뒤에도 오차 없음, 다음 눈금 계산의 경계, 20~30 fps 전 범위 |
 | `SimulatedSensorSource` | 범위 준수, 같은 시드의 재현, 잘못된 범위 거절 |
 | `CsvSensorSource` | 행 해석의 경계와 실패, 없는 파일, 머리 행과 주석과 깨진 행, 반복 재생, 유효한 행이 없는 파일에서 멈춤 |
-| `UvLoop`, `MessageBus`, `StateSlot` | 루프 스레드에서의 실행, 상한 초과 거절, 던지는 작업에서 생존, 여러 스레드의 동시 post, 발행과 구독, 스냅숏 불변 |
 | `StatusJson`, `ControlCommand`, `ServerUrl` | 과제 형식대로의 출력과 반올림, 쓴 것을 다시 읽기, 형이 틀리거나 범위를 벗어난 필드의 거절, 믿을 수 없는 채널 목록, 모르는 명령, 범위 밖의 채널 수와 포트 |
 | `StatusBuilder` | 직전 상태 뒤의 fps, 탈락이 있던 주기와 회복한 주기의 `locked`, 묶음이 없던 주기의 0.00 과 false, 누적값이 다시 시작한 경우 |
 | `StatusReporter` | 주기마다 새 상태 하나, 실패 뒤 재시도 한 번과 그 시각, 재시도도 실패하면 다음 주기까지 보내지 않음, 던지는 전송기에서 생존, 주기를 기다리지 않는 정지 |
@@ -919,7 +917,7 @@ collection-system/
 │   ├── app/                      # collector executable (assembly root), ControlDispatcher, CollectorController
 │   ├── component/                # StatusBuilder
 │   ├── config/                   # AppConfig
-│   ├── core/                     # BoundedQueue, IComponent, UvLoop, MessageBus, StateSlot
+│   ├── core/                     # BoundedQueue, IComponent
 │   ├── encoder/                  # IEncoder, X264Encoder, FfmpegEncoder
 │   ├── model/                    # VideoFrame, DecodedPicture, SensorSample, ValueRange, SegmentCutMode, CaptureLimits, CollectorStatus
 │   ├── network/                  # StatusReporter, IStatusSender and its senders, MqttClient
@@ -984,7 +982,6 @@ collection-system/
 | 놓친 눈금의 기록 (`tick missed`) | 구현됨. 직전 프레임 이후의 시간을 구간별로 남긴다. 긴 읽기와 늦은 깨우기를 구분한다 (4.11 절과 `docs/experiments` 6 절) |
 | TLS (HTTPS, MQTT over TLS) | 구현됨. 서버 쪽 인증. HTTPS 와 MQTT 모두 자동 시험과 실제 실행으로 확인. MQTT 의 TLS 시험은 TLS 브로커가 떠 있을 때만 돈다 |
 | clang-tidy | 제품 코드의 지적은 고침. 시험 코드의 지적 (이름 없는 숫자, 확인 뒤의 optional 접근) 은 남김 (사용자 결정 2026-11-30) |
-| `src/core` 의 `UvLoop`, `MessageBus`, `StateSlot` | 시험은 있으나 실행 파일이 쓰지 않는다 (3.3 절) |
 
 ## Appendix D. 원칙 예외
 

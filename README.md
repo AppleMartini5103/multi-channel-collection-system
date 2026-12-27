@@ -704,6 +704,5 @@ tools/           integration test, test video generator, convention check, layer
 | nlohmann/json | 3.12.0 | JSON | MIT |
 | spdlog | 1.16.0 | logging | MIT |
 | Catch2 | 3.11.0 | tests | BSL-1.0 |
-| libuv | 1.51.0 | the event loop classes in `src/core`, which the executables do not use | MIT |
 
 x264 is linked statically, so the `collector` executable falls under the terms of the GPL. FFmpeg is built with its libx264 encoder and is GPL in this build as well.
