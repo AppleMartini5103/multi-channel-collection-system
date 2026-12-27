@@ -199,6 +199,10 @@ no,time,temperature,humidity,acceleration
 `no` runs on through the files of a session. Both programs also write their log next to where they are started, `logs/collector.log` and
 `logs/status_server.log`, rotated at 5 MiB and kept to three files.
 
+With `sync.rejected_set` set to `store` the folder also holds `unlocked.csv`: one row for every set that
+failed the sync verdict and was stored all the same, with its tick, the verdict, the offset and the
+channels that were stored. Without it such sets are dropped and the file is not made.
+
 `index.csv` records, per file, the interval, the
 channel, the first and last capture tick, the packet count, the size, and whether the file starts
 with a keyframe. Every file does, so each can be played on its own. Interval boundaries are counted
@@ -483,6 +487,7 @@ known (a misspelt one, for example) is refused the same way and named in the err
 | `encoder` | `backend` (`x264`: libx264 called directly, or `ffmpeg`: the same libx264 through libavcodec), `preset`, `zerolatency`, `threads` |
 | `storage` | `output_dir`, `segment_seconds` (180), `cut_mode` |
 | `queue` | `frame_sets`, `packets`, `backend` (`mutex`, the default and the queue the assignment asks for, or `lock_free`) |
+| `sync` | `rejected_set` (`drop`, the default: a set that fails the 2 ms verdict is not encoded, as the assignment asks; or `store`: the pictures it has are stored all the same and the set is listed in `unlocked.csv`) |
 | `status` | `server_url`, `http_client` (`curl`, the default, or `httplib`), `period_s` (20 to 30), timeouts, `retry_delay_s` |
 | `mqtt` | `broker_url`, `client_id`, `status_topic`, `control_topic` |
 | `tls` | `ca_file`: the CA the server and the broker are verified against. Required with `https://` or `ssl://` |
@@ -677,7 +682,7 @@ src/
   pipeline/      CapturePipeline, CaptureStage, EncodeStage, EncoderGroup, StoreStage, StageContext, TickTrigger, FrameClock, FrameSetAssembler, SyncVerifier, StageQueue, LockFreeStageQueue
   source/        IVideoSource and ISensorSource with their implementations
   encoder/       IEncoder, X264Encoder, FfmpegEncoder
-  storage/       SegmentWriter, ISegmentFile, NativeSegmentFile, IndexFile, SensorFileWriter
+  storage/       SegmentWriter, ISegmentFile, NativeSegmentFile, IndexFile, UnlockedFile, SensorFileWriter
   sensor/        SensorCollector
   network/       StatusReporter, HTTP and MQTT status senders, MqttClient, address checks
   protocol/      status JSON and control JSON, shared by the collector and the server

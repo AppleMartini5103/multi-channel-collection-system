@@ -130,7 +130,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | `CaptureStage` | 채널마다 1 개 | 소스를 열고, 눈금마다 그림에 시각을 찍어 프레임 큐에 넣는다. 그림이 눈금까지 기다린 시간을 센다 (4.1 절) | `IVideoSource`, `StageContext` |
 | `EncodeStage` | 1 개 | 프레임을 눈금별로 묶어 검증하고, 통과한 묶음을 인코딩해 패킷 큐에 넣는다 | `EncoderGroup`, `FrameSetAssembler`, `SyncVerifier`, `StageContext` |
 | `EncoderGroup` | 1 개, 스레드는 채널마다 1 개 | 한 묶음의 그림을 채널마다의 스레드에서 함께 인코딩하고 모두 끝나면 돌아온다 (4.19 절) | `IEncoder` |
-| `StoreStage` | 1 개 | 패킷을 구간 파일에 쓰고 색인을 남긴다. 쓰기가 실패한 채널의 키프레임을 요청한다 | `SegmentWriter`, `IndexFile`, `StageContext` |
+| `StoreStage` | 1 개 | 패킷을 구간 파일에 쓰고 색인을 남긴다. 설정이 `store` 이면 탈락한 묶음의 목록 (`unlocked.csv`) 을 쓴다. 쓰기가 실패한 채널의 키프레임을 요청한다 | `SegmentWriter`, `IndexFile`, `StageContext` |
 | `StageContext` | 없음 (여러 스레드가 부름) | 단계들이 함께 쓰는 것: 두 큐, 시작 관문과 공통 시계, 정지 요청, 상태 | `IStageQueue`, `TickTrigger`, `FrameClock` |
 
 나눈 근거:
@@ -334,6 +334,7 @@ classDiagram
     SegmentWriter *-- ISegmentFile
     ISegmentFile <|.. NativeSegmentFile
     StoreStage *-- IndexFile
+    StoreStage *-- UnlockedFile
     StageContext *-- IStageQueue
     IStageQueue <|.. StageQueue
     IStageQueue <|.. LockFreeStageQueue
@@ -1128,6 +1129,8 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `EncodeStage` (단독) | 가짜 인코더와 손으로 넣은 프레임으로: 시각이 가까운 묶음의 인코딩과 채널별 패킷, 시각이 벌어진 묶음과 채널이 빠진 묶음은 패킷 없음, 키프레임 요청은 그 채널의 인코더에 한 번만, 없는 채널의 요청은 무시, 인코더가 열리지 않으면 예외, 시작하지 못한 실행은 큐만 비움 |
 | `EncoderGroup` | 가짜 인코더로: 모든 채널의 패킷을 모두 끝난 뒤에 돌려줌, 네 인코더가 동시에 `encode()` 안에 있음 (서로를 기다리는 가짜 인코더), 인코더마다 늘 같은 스레드이고 부른 쪽과 다른 스레드, 채널 안의 그림 순서, 일부 채널만 있는 묶음과 빈 묶음, 실패한 인코더와 예외는 그 묶음의 실패이고 나머지는 끝까지 기다림, 채널 번호가 겹치거나 범위 밖이면 아무것도 인코딩하지 않음 (P3), 멈춘 뒤에만 부른 쪽 스레드에서 flush 와 close, 인코더가 없는 그룹 |
 | `StoreStage` (단독) | 손으로 넣은 패킷으로: 채널별 파일과 색인의 줄 수, 없는 채널의 패킷 거절과 나머지의 저장, 쓰기가 실패한 채널만 키프레임 요청, 출력 폴더를 만들지 못하면 예외, 시작하지 못한 실행은 아무것도 쓰지 않음 |
+| `UnlockedFile` | 머리줄과 묶음마다 한 줄 (`tick,verdict,max_offset_us,stored_channels`), 채널을 `;` 로 이음, 저장한 채널이 없는 줄, 열지 않았거나 닫은 뒤의 거절, 없는 폴더, 다시 열면 새 목록 |
+| 탈락한 묶음의 저장 (4.21 절) | `EncodeStage`: `store` 에서 2 ms 를 넘은 묶음을 인코딩하고 기록을 패킷보다 먼저 넣음, 채널이 빠진 묶음은 있는 채널만 인코딩하고 기록에 적음, 구간의 첫 눈금에 빠진 채널은 처음 오는 그림이 키프레임, `drop` 에서는 기록이 없음, 없는 채널 번호가 든 묶음은 저장하지 않음 (P3), 판정의 집계는 그대로. `StoreStage`: 기록을 `unlocked.csv` 에 쓰고 패킷으로 세지 않음, 탈락이 없어도 머리줄만 있는 파일, `drop` 에서는 파일이 없고 기록을 무시. `CapturePipeline`: 느린 채널 하나로 탈락을 만들어 저장한 패킷 수와 목록의 줄 수를 확인. `AppConfig`: 두 값과 기본값, 다른 값과 모르는 키의 거절 |
 | `CapturePipeline` 의 쓰기 실패 | 한 채널의 쓰기가 실패하는 동안 다른 채널은 모두 저장됨, 그 채널은 요청한 키프레임에서 새 파일로 돌아옴 (구간 경계도 인코더의 키프레임도 없는 실행에서 1 초 안팎), 두 파일 모두 단독으로 풀림, 채널별 실패 수의 합이 전체와 같음. 모든 채널이 쓰지 못해도 캡처와 인코딩은 끝까지 돎 |
 | `CapturePipeline` 의 정지 | 인코더가 밀린 상태에서 정지: 한도가 없으면 밀린 것을 전부 저장, 한도가 지나면 남은 것을 버리고 수를 기록하며 한도 근처에서 끝남 |
 | `SensorFileWriter` | 머리 행과 행의 형식, 소수 둘째 자리, 간격마다 새 파일, 세션 동안 이어지는 번호, 세션 시작 전의 표본, 쓸 수 없는 폴더 |
@@ -1161,7 +1164,7 @@ collection-system/
 │   ├── sensor/                   # SensorCollector
 │   ├── server/                   # status_server executable, StatusServer, StatusStore, IStatusHistory, IControlPublisher
 │   ├── source/                   # IVideoSource and ISensorSource with their sources
-│   ├── storage/                  # SegmentWriter, ISegmentFile, NativeSegmentFile, IndexFile, SensorFileWriter
+│   ├── storage/                  # SegmentWriter, ISegmentFile, NativeSegmentFile, IndexFile, UnlockedFile, SensorFileWriter
 │   └── util/                     # Logger, TickWaiter, TimeText, ServerUrl, BufferPool
 ├── tests/                        # Catch2 tests and sample data
 ├── tools/                        # integration test, test video generator, convention check, layer check
