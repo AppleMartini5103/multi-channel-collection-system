@@ -12,6 +12,7 @@
 
 #include "model/UnlockedSet.h"
 #include "model/VideoFrame.h"
+#include "pipeline/ChannelPlan.h"
 #include "pipeline/FrameClock.h"
 #include "pipeline/IStageQueue.h"
 #include "pipeline/PipelineTypes.h"
@@ -25,6 +26,9 @@ struct queued_packet {
     // with a value the item is no packet: it is the record of a rejected set that is stored
     // (design 4.21). it comes before the packets of that set
     std::optional<unlocked_set_record> unlocked;
+    // true: the item is no packet either. the channel has left, what its encoder held came before
+    // this item, and its file is closed now (design 4.22)
+    bool endOfChannel = false;
 };
 
 /**
@@ -48,7 +52,13 @@ public:
     void prepare();
 
     const pipeline_config& get_config() const;
+    // channels the run began with
     size_t get_channel_count() const;
+    // channels the run has room for. every per-channel entry exists for all of them
+    size_t get_channel_capacity() const;
+    // how many channels each tick has (design 4.22). changed through the trigger only, once it exists
+    ChannelPlan& get_plan();
+    const ChannelPlan& get_plan() const;
     IStageQueue<video_frame>& get_frame_queue();
     IStageQueue<queued_packet>& get_packet_queue();
 
@@ -84,6 +94,10 @@ public:
     // the trigger synchronises itself: handing it out does not change this object
     TickTrigger& get_trigger() const;
     video_source_info get_source_info(size_t channel) const;
+    /**
+     * @brief the picture size of a channel that comes while the run goes on. an unknown channel is ignored
+     */
+    void set_source_info(size_t channel, const video_source_info& info);
     std::chrono::system_clock::time_point get_tick_zero_wall() const;
 
     // frames of a channel between the capture and the encode stage. an unknown channel is ignored
@@ -129,12 +143,14 @@ private:
         std::optional<FrameClock> clock;  // guarded by mutex until open, read-only afterwards
         // created with the clock. guarded by mutex until open, the pointer is read-only afterwards
         std::unique_ptr<TickTrigger> trigger;
-        std::vector<video_source_info> infos;  // guarded by mutex until open, read-only afterwards
+        std::vector<video_source_info> infos;  // guarded by mutex
         std::chrono::system_clock::time_point tickZeroWall;
     };
 
     const pipeline_config _config;
     const size_t _channelCount;
+    const size_t _channelCapacity;
+    ChannelPlan _plan;  // guards itself
 
     // built once in the constructor and never replaced
     const std::unique_ptr<IStageQueue<video_frame>> _frameQueue;

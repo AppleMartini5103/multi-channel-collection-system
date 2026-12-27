@@ -19,6 +19,8 @@ int64_t toNanoseconds(std::chrono::steady_clock::time_point time) {
 StageContext::StageContext(const pipeline_config& config, size_t channelCount)
     : _config(config)
     , _channelCount(channelCount)
+    , _channelCapacity(std::max(config.channelCapacity, channelCount))
+    , _plan(channelCount)
     , _frameQueue(
           makeStageQueue<video_frame>(config.queueBackend, config.frameQueueCapacity, overflow_policy::drop_oldest))
     , _packetQueue(
@@ -26,9 +28,9 @@ StageContext::StageContext(const pipeline_config& config, size_t channelCount)
     , _stopRequested(false)
     , _stopTimeNs(0)
     , _storeEnded(false)
-    , _queuedFrames(std::make_unique<std::atomic<int64_t>[]>(channelCount))
-    , _keyframeRequests(std::make_unique<std::atomic<bool>[]>(channelCount)) {
-    for (size_t channel = 0; channel < _channelCount; ++channel) {
+    , _queuedFrames(std::make_unique<std::atomic<int64_t>[]>(_channelCapacity))
+    , _keyframeRequests(std::make_unique<std::atomic<bool>[]>(_channelCapacity)) {
+    for (size_t channel = 0; channel < _channelCapacity; ++channel) {
         _queuedFrames[channel].store(0);
         _keyframeRequests[channel].store(false);
     }
@@ -37,11 +39,12 @@ StageContext::StageContext(const pipeline_config& config, size_t channelCount)
 void StageContext::prepare() {
     {
         const std::lock_guard<std::mutex> lock(_gate.mutex);
-        _gate.infos.resize(_channelCount);
+        _gate.infos.resize(_channelCapacity);
     }
+    // an entry for every channel there is room for: a channel that comes later finds its own
     const std::lock_guard<std::mutex> lock(_statusMutex);
-    _status.channels.resize(_channelCount);
-    for (size_t channel = 0; channel < _channelCount; ++channel) {
+    _status.channels.resize(_channelCapacity);
+    for (size_t channel = 0; channel < _channelCapacity; ++channel) {
         _status.channels[channel].id = channel;
     }
 }
@@ -52,6 +55,18 @@ const pipeline_config& StageContext::get_config() const {
 
 size_t StageContext::get_channel_count() const {
     return _channelCount;
+}
+
+size_t StageContext::get_channel_capacity() const {
+    return _channelCapacity;
+}
+
+ChannelPlan& StageContext::get_plan() {
+    return _plan;
+}
+
+const ChannelPlan& StageContext::get_plan() const {
+    return _plan;
 }
 
 IStageQueue<video_frame>& StageContext::get_frame_queue() {
@@ -102,7 +117,7 @@ void StageContext::markChannelReady(size_t channel, const video_source_info& inf
         if (_gate.readyCount == _channelCount && !_gate.failed) {
             _gate.clock.emplace(capture_clock_t::now() + START_LEAD, _config.fps);
             _gate.trigger =
-                std::make_unique<TickTrigger>(*_gate.clock, _channelCount, _config.releaseWaitLimit, _config.tickWait);
+                std::make_unique<TickTrigger>(*_gate.clock, _plan, _config.releaseWaitLimit, _config.tickWait);
             _gate.trigger->start();
             _gate.tickZeroWall = std::chrono::system_clock::now() + START_LEAD;
             _gate.open = true;
@@ -145,31 +160,38 @@ video_source_info StageContext::get_source_info(size_t channel) const {
     return channel < _gate.infos.size() ? _gate.infos[channel] : video_source_info{};
 }
 
+void StageContext::set_source_info(size_t channel, const video_source_info& info) {
+    const std::lock_guard<std::mutex> lock(_gate.mutex);
+    if (channel < _gate.infos.size()) {
+        _gate.infos[channel] = info;
+    }
+}
+
 std::chrono::system_clock::time_point StageContext::get_tick_zero_wall() const {
     const std::lock_guard<std::mutex> lock(_gate.mutex);
     return _gate.tickZeroWall;
 }
 
 void StageContext::addQueuedFrame(size_t channel) {
-    if (channel < _channelCount) {
+    if (channel < _channelCapacity) {
         _queuedFrames[channel].fetch_add(1);
     }
 }
 
 void StageContext::removeQueuedFrame(size_t channel) {
-    if (channel < _channelCount) {
+    if (channel < _channelCapacity) {
         _queuedFrames[channel].fetch_sub(1);
     }
 }
 
 void StageContext::requestKeyframe(size_t channel) {
-    if (channel < _channelCount) {
+    if (channel < _channelCapacity) {
         _keyframeRequests[channel].store(true);
     }
 }
 
 bool StageContext::takeKeyframeRequest(size_t channel) {
-    return channel < _channelCount && _keyframeRequests[channel].exchange(false);
+    return channel < _channelCapacity && _keyframeRequests[channel].exchange(false);
 }
 
 void StageContext::markStoreEnded() {
@@ -192,6 +214,9 @@ pipeline_status StageContext::get_status() const {
         const std::lock_guard<std::mutex> lock(_statusMutex);
         snapshot = _status;
     }
+    // the channels the run has now. the entries of the others are kept and not reported
+    const size_t reported = std::min(_plan.get_latest_count(), snapshot.channels.size());
+    snapshot.channels.resize(reported);
     for (size_t channel = 0; channel < snapshot.channels.size(); ++channel) {
         const int64_t queued = _queuedFrames[channel].load();
         snapshot.channels[channel].queueLength = queued > 0 ? static_cast<uint64_t>(queued) : 0;

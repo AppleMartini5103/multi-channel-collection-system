@@ -51,6 +51,36 @@ public:
 
     pipeline_status get_status() const;
 
+    // channel count change while the run goes on (design 4.22). called by the controlling thread
+    /**
+     * @brief takes the last channel out. the others are not touched: no tick of theirs is lost
+     *
+     * waits for the start of the ticks first. the channel has left when this returns true: its
+     * capture thread ends at the tick the change begins with, the encode and the store stage
+     * follow when they reach that tick
+     * @return false when refused. the reason is logged, and nothing is changed
+     */
+    bool removeChannel();
+    /**
+     * @brief lets one more channel in. the others are not touched
+     *
+     * waits for the start of the ticks first. the source is opened on the new capture thread,
+     * which takes as long as the source needs: the channel has its first tick after that. a
+     * source that cannot be used leaves the run as it was; takeChannelChangeFailure() tells
+     * @param source used by the new capture thread only
+     * @return false when refused. the reason is logged, and nothing is changed
+     */
+    bool addChannel(std::unique_ptr<IVideoSource> source);
+    /**
+     * @return true once after a channel that was let in could not come
+     */
+    bool takeChannelChangeFailure();
+    /**
+     * @return channels the run has, or will have at the tick the latest change begins with. a
+     *         channel that was let in counts once it has its first picture
+     */
+    size_t get_channel_count() const;
+
     /**
      * @brief the worst timestamp difference between channels since the previous call, then starts over
      *
@@ -61,23 +91,41 @@ public:
     std::chrono::nanoseconds takePeriodWorstOffset();
 
 private:
+    // the capture thread of one channel and what belongs to it. written by the controlling thread
+    // before the thread starts and after it was joined, read by the thread in between
+    struct capture_slot {
+        std::unique_ptr<IVideoSource> source;
+        std::unique_ptr<CaptureStage> stage;
+        std::thread thread;
+        std::promise<void> done;
+        std::future<void> result;
+    };
+
     void onCaptureEnded();
 
     template <typename Body>
     void runStage(std::promise<void>& done, const char* name, Body body);
 
-    std::vector<std::unique_ptr<IVideoSource>> _sources;
-    size_t _channelCount;
+    // joining: the channel comes while the run goes on
+    void startCapture(size_t channel, bool joining);
+    // waits for the start of the ticks. false, with the reason logged, when the channels cannot change now
+    bool canChangeChannels(const char* change);
+
+    size_t _channelCount;  // channels the run starts with
     bool _hasEncoderFactory;
 
     // what the stages share. the stages below hold a reference to it: declared before them
     StageContext _context;
-    std::vector<CaptureStage> _captureStages;  // one per channel, filled by start()
+    // one place per channel there is room for (P5). sized in the constructor and never resized:
+    // the threads keep references into it
+    std::vector<capture_slot> _captures;
     EncodeStage _encodeStage;
     StoreStage _storeStage;
 
     std::atomic<size_t> _activeCaptures;
-
+    std::atomic<bool> _joining;     // a channel was let in and has not come yet
+    std::atomic<bool> _joinFailed;  // a channel that was let in could not come. taken once
+    // the encode and the store thread
     std::vector<std::thread> _threads;
     std::vector<std::promise<void>> _promises;
     std::vector<std::future<void>> _futures;

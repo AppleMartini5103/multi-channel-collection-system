@@ -40,9 +40,7 @@ void EncodeStage::run() {
         return;
     }
 
-    std::vector<std::unique_ptr<IEncoder>> encoders;
-    encoders.reserve(_context.get_channel_count());
-    for (size_t channel = 0; channel < _context.get_channel_count(); ++channel) {
+    const auto openEncoder = [this, &config](size_t channel) {
         encoder_config encoderConfig;
         const video_source_info info = _context.get_source_info(channel);
         encoderConfig.width = info.width;
@@ -55,7 +53,15 @@ void EncodeStage::run() {
         if (encoder == nullptr || !encoder->open(encoderConfig)) {
             throw std::runtime_error("encoder open failed channel=" + std::to_string(channel));
         }
-        encoders.push_back(std::move(encoder));
+        return encoder;
+    };
+    // design 4.22: a place for every channel there is room for, an encoder for those the run has
+    const size_t capacity = _context.get_channel_capacity();
+    const ChannelPlan& plan = _context.get_plan();
+    size_t activeChannels = std::min(_context.get_channel_count(), capacity);
+    std::vector<std::unique_ptr<IEncoder>> encoders(capacity);
+    for (size_t channel = 0; channel < activeChannels; ++channel) {
+        encoders[channel] = openEncoder(channel);
     }
     // design 4.19: the channels of a set are encoded at the same time, each encoder on a thread of its own
     EncoderGroup group(std::move(encoders));
@@ -63,14 +69,16 @@ void EncodeStage::run() {
     std::vector<std::vector<encoded_packet>> outputs;
 
     const uint64_t segmentTicks = config.segmentSeconds * static_cast<uint64_t>(config.fps);
-    FrameSetAssembler assembler(_context.get_channel_count(), MAX_WAITING_SETS);
+    // the assembly and the verdict ask the plan with the tick of the set: a set is whole with the
+    // channels its own tick had, however long ago that tick was
+    FrameSetAssembler assembler(plan, MAX_WAITING_SETS);
     SyncVerifier verifier(SYNC_TOLERANCE);
     DrainReporter drain("encode");
     std::vector<frame_set> ready;
     std::vector<encoded_packet> packets;
     bool lastLocked = true;
     // the segment of the last picture each channel had encoded. nothing before its first one
-    std::vector<std::optional<uint64_t>> lastSegment(_context.get_channel_count());
+    std::vector<std::optional<uint64_t>> lastSegment(capacity);
     uint64_t discarded = 0;
     uint64_t unlockedStored = 0;
 
@@ -104,11 +112,12 @@ void EncodeStage::run() {
 
     // whether a rejected set can be handed to the encoders at all (design 4.21). P3: the channel
     // of a frame came through a queue and is an index into the encoders
-    const auto isStorable = [this](const frame_set& set, sync_verdict verdict) {
+    const auto isStorable = [&plan, capacity](const frame_set& set, sync_verdict verdict) {
         if (verdict == sync_verdict::tick_mismatch || set.frames.empty()) {
             return false;
         }
-        std::vector<bool> seen(_context.get_channel_count(), false);
+        // the channels the tick of the set had: a picture of a channel that has left has no encoder
+        std::vector<bool> seen(std::min(plan.get_count_at(set.tick), capacity), false);
         for (const video_frame& frame : set.frames) {
             if (frame.channel >= seen.size() || seen[frame.channel] || frame.tick != set.tick) {
                 LOG_WARN(sync, prot, "rejected set not stored reason=bad_frame tick={} channel={}", set.tick,
@@ -120,8 +129,42 @@ void EncodeStage::run() {
         return true;
     };
 
+    // design 4.22: the sets come in tick order. the first set of a tick with another channel count
+    // is where the encoders change, whatever the verdict on that set is
+    const auto followPlan = [&](uint64_t tick) {
+        const size_t wanted = std::min(plan.get_count_at(tick), capacity);
+        while (activeChannels > wanted) {
+            const size_t channel = activeChannels - 1;
+            // what the encoder held belongs to the ticks before this one. a failure is logged by
+            // the group and the channel leaves all the same: the others must go on
+            group.detach(channel, packets);
+            pushPacketsAtEnd(channel);
+            while (!_context.get_packet_queue().waitForRoom(ROOM_WAIT_SLICE) && !_context.isDrainOver() &&
+                   !_context.hasStoreEnded()) {
+            }
+            queued_packet mark;
+            mark.channel = channel;
+            mark.endOfChannel = true;
+            _context.get_packet_queue().push(std::move(mark));
+            lastSegment[channel].reset();
+            // a keyframe the store stage asked of the encoder that is gone
+            _context.takeKeyframeRequest(channel);
+            activeChannels -= 1;
+            LOG_INFO(encode, life, "channel left channel={} from_tick={}", channel, tick);
+        }
+        while (activeChannels < wanted) {
+            const size_t channel = activeChannels;
+            if (!group.attach(channel, openEncoder(channel))) {
+                throw std::runtime_error("encoder not attached channel=" + std::to_string(channel));
+            }
+            activeChannels += 1;
+            LOG_INFO(encode, life, "channel joined channel={} from_tick={}", channel, tick);
+        }
+    };
+
     const auto processSet = [&](frame_set& set) {
-        const sync_result verdict = verifier.verify(set, _context.get_channel_count());
+        followPlan(set.tick);
+        const sync_result verdict = verifier.verify(set, plan.get_count_at(set.tick));
         const bool locked = verdict.verdict == sync_verdict::locked;
         _context.recordVerdict(verifier.get_stats(), verdict.maxOffset);
         if (locked != lastLocked) {
@@ -223,7 +266,10 @@ void EncodeStage::run() {
         }
         // the threads end first: what the encoders still hold is taken on this thread
         group.stop();
-        for (size_t channel = 0; channel < _context.get_channel_count(); ++channel) {
+        for (size_t channel = 0; channel < capacity; ++channel) {
+            if (!group.hasEncoder(channel)) {
+                continue;
+            }
             if (!group.flush(channel, packets)) {
                 throw std::runtime_error("encoder flush failed channel=" + std::to_string(channel));
             }

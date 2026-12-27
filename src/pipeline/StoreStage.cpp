@@ -51,8 +51,10 @@ void StoreStage::run() {
         throw std::runtime_error("unlocked list could not be opened in " + directory.string());
     }
     std::vector<std::unique_ptr<SegmentWriter>> writers;
-    writers.reserve(_context.get_channel_count());
-    for (size_t channel = 0; channel < _context.get_channel_count(); ++channel) {
+    // design 4.22: a writer for every channel there is room for. it makes no file before its first packet
+    const size_t capacity = _context.get_channel_capacity();
+    writers.reserve(capacity);
+    for (size_t channel = 0; channel < capacity; ++channel) {
         segment_writer_config writerConfig;
         writerConfig.directory = directory;
         writerConfig.channel = channel;
@@ -64,7 +66,7 @@ void StoreStage::run() {
         writers.push_back(std::make_unique<SegmentWriter>(writerConfig));
     }
     // tick of the last keyframe request per channel, nothing while the channel stores
-    std::vector<std::optional<uint64_t>> requestedAt(_context.get_channel_count());
+    std::vector<std::optional<uint64_t>> requestedAt(capacity);
     const uint64_t requestSpacing = static_cast<uint64_t>(config.fps);
 
     DrainReporter drain("store");
@@ -111,6 +113,19 @@ void StoreStage::run() {
             } else if (!unlocked.append(*item->unlocked)) {
                 failures += 1;
             }
+            continue;
+        }
+        if (item->endOfChannel) {
+            // design 4.22: the channel has left. its file is closed and listed now, not when the run ends
+            if (item->channel >= writers.size()) {
+                failures += 1;
+                LOG_ERROR(store, prot, "end of channel refused reason=bad_channel channel={}", item->channel);
+                continue;
+            }
+            writers[item->channel]->close(closed);
+            recordClosed();
+            requestedAt[item->channel].reset();
+            LOG_INFO(store, life, "channel left channel={}", item->channel);
             continue;
         }
         // P3: the channel index travelled through a queue; it is checked before it is used
