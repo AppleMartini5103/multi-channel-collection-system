@@ -428,3 +428,75 @@ TEST_CASE("AppConfig chooses the stage queue by name", "[config]") {
         REQUIRE(refused.error.find("queue.backend") != std::string::npos);
     }
 }
+
+TEST_CASE("AppConfig refuses a key it does not know and names it") {
+    SECTION("a section that does not exist") {
+        const config_load_result refused = parseAppConfig(withSection(R"("storege": { "output_dir": "out" })"));
+        REQUIRE_FALSE(refused.config.has_value());
+        REQUIRE(refused.error.find("unknown key storege") != std::string::npos);
+    }
+    SECTION("a misspelt key of the capture section") {
+        const config_load_result refused = parseAppConfig(withCapture(R"("decoder_thread": 4)"));
+        REQUIRE_FALSE(refused.config.has_value());
+        REQUIRE(refused.error.find("unknown key capture.decoder_thread") != std::string::npos);
+    }
+    SECTION("a misspelt key of every other section") {
+        const char* const cases[][2] = {
+            {R"("encoder": { "presets": "fast" })", "unknown key encoder.presets"},
+            {R"("storage": { "segment_second": 60 })", "unknown key storage.segment_second"},
+            {R"("queue": { "frame_set": 4 })", "unknown key queue.frame_set"},
+            {R"("shutdown": { "drain_limit": 100 })", "unknown key shutdown.drain_limit"},
+            {R"("status": { "period": 5 })", "unknown key status.period"},
+            {R"("mqtt": { "broker": "tcp://localhost:1883" })", "unknown key mqtt.broker"},
+            {R"("tls": { "ca": "ca.pem" })", "unknown key tls.ca"},
+            {R"("sensor": { "period": 100 })", "unknown key sensor.period"},
+        };
+        for (const auto& entry : cases) {
+            const config_load_result refused = parseAppConfig(withSection(entry[0]));
+            REQUIRE_FALSE(refused.config.has_value());
+            REQUIRE(refused.error.find(entry[1]) != std::string::npos);
+        }
+    }
+    SECTION("a misspelt key of a channel") {
+        const config_load_result refused = parseAppConfig(R"({ "capture": { "channels": [
+          { "path": "a.mp4" }, { "path": "b.mp4", "looop": true }, { "path": "c.mp4" } ] } })");
+        REQUIRE_FALSE(refused.config.has_value());
+        REQUIRE(refused.error.find("unknown key capture.channels[].looop") != std::string::npos);
+    }
+    SECTION("a misspelt key of a sensor range") {
+        const config_load_result refused =
+            parseAppConfig(withSection(R"("sensor": { "temperature": { "min": 1.0, "maximum": 2.0 } })"));
+        REQUIRE_FALSE(refused.config.has_value());
+        REQUIRE(refused.error.find("unknown key sensor.temperature.maximum") != std::string::npos);
+    }
+    SECTION("a key that differs only in case is unknown too") {
+        const config_load_result refused = parseAppConfig(withCapture(R"("FPS": 30)"));
+        REQUIRE_FALSE(refused.config.has_value());
+        REQUIRE(refused.error.find("unknown key capture.FPS") != std::string::npos);
+    }
+}
+
+TEST_CASE("AppConfig accepts a document that names every key it knows") {
+    const config_load_result result = parseAppConfig(R"({
+      "collector_id": "c1",
+      "capture": { "fps": 30, "decoder_threads": 1, "release_wait_ms": 8, "read_ahead_frames": 4,
+        "jitter_buffer_frames": 3, "channels": [
+          { "type": "file", "path": "a.mp4", "loop": true },
+          { "type": "webcam", "path": "0", "backend": "opencv" },
+          { "type": "network", "path": "rtsp://host/stream" } ] },
+      "encoder": { "backend": "x264", "preset": "veryfast", "zerolatency": false, "threads": 0 },
+      "storage": { "output_dir": "output", "segment_seconds": 180, "cut_mode": "force_keyframe" },
+      "queue": { "backend": "mutex", "frame_sets": 8, "packets": 64 },
+      "shutdown": { "drain_limit_ms": 2000 },
+      "status": { "server_url": "http://localhost:8080", "http_client": "curl", "period_s": 20,
+        "connect_timeout_ms": 1000, "read_timeout_ms": 3000, "retry_delay_s": 10 },
+      "mqtt": { "broker_url": "tcp://localhost:1883", "client_id": "c1", "status_topic": "a/b",
+        "control_topic": "a/c" },
+      "tls": { "ca_file": "" },
+      "sensor": { "type": "simulated", "path": "", "loop": true, "period_ms": 100, "seed": 1,
+        "temperature": { "min": 20.0, "max": 30.0 }, "humidity": { "min": 30.0, "max": 60.0 },
+        "acceleration": { "min": 0.0, "max": 2.0 } }
+    })");
+    INFO(result.error);
+    REQUIRE(result.config.has_value());
+}
