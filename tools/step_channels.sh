@@ -3,10 +3,10 @@
 # in turn, to see from which count the machine no longer keeps up. The other channels stay
 # 1920x1080, because the collector takes three or four channels and no fewer.
 #
-#   tools/step_channels.sh <video_dir> <size> [seconds] [decoder_threads] [preset] [video_seconds]
+#   tools/step_channels.sh <video_dir> <size> [seconds] [decoder_threads] [preset] [video_seconds] [queue_backend]
 #
-# Defaults: 60 seconds for each run, the decoder threads and the preset of
-# config/collector.example.json, videos of 60 seconds.
+# Defaults: 60 seconds for each run, the decoder threads, the preset and the queue backend of
+# config/collector.example.json, videos of 60 seconds. An argument given as "" keeps its default.
 # The videos are those of tools/make_test_video.sh: <video_dir>/ch<N>_<size>_30fps_<video_seconds>s.mp4
 # The 1920x1080 videos of the other channels are read from output/testvideo, or from the folder
 # STEP_BASE_DIR names.
@@ -23,9 +23,10 @@ SECONDS_PER_RUN="${3:-60}"
 DECODER_THREADS="${4:-}"
 PRESET="${5:-}"
 VIDEO_SECONDS="${6:-60}"
+QUEUE_BACKEND="${7:-}"
 
 if [ -z "$VIDEO_DIR" ] || [ -z "$SIZE" ]; then
-    echo "usage: tools/step_channels.sh <video_dir> <size> [seconds] [decoder_threads] [preset] [video_seconds]" >&2
+    echo "usage: tools/step_channels.sh <video_dir> <size> [seconds] [decoder_threads] [preset] [video_seconds] [queue_backend]" >&2
     exit 2
 fi
 
@@ -63,6 +64,17 @@ example_value() {
 
 [ -z "$DECODER_THREADS" ] && DECODER_THREADS="$(example_value decoder_threads)"
 [ -z "$PRESET" ] && PRESET="$(example_value preset)"
+# "backend" appears twice in the example file: the encoder's and the queue's. the queue's is the last
+if [ -z "$QUEUE_BACKEND" ]; then
+    QUEUE_BACKEND="$(grep -o '"backend": "[^"]*"' "$EXAMPLE" | tail -1 | sed -E 's/^[^:]*: //; s/"//g')"
+fi
+case "$QUEUE_BACKEND" in
+    mutex | lock_free) ;;
+    *)
+        echo "[ERROR] the queue backend must be mutex or lock_free: $QUEUE_BACKEND" >&2
+        exit 2
+        ;;
+esac
 
 mkdir -p "$WORK"
 
@@ -87,7 +99,8 @@ make_config() {
         }' "$EXAMPLE" |
         sed -E "s#\"output_dir\": \"[^\"]*\"#\"output_dir\": \"$WORK/out\"#; \
                 s#\"decoder_threads\": [0-9]+#\"decoder_threads\": $DECODER_THREADS#; \
-                s#\"preset\": \"[^\"]*\"#\"preset\": \"$PRESET\"#" > "$target"
+                s#\"preset\": \"[^\"]*\"#\"preset\": \"$PRESET\"#; \
+                s#\"backend\": \"(mutex|lock_free)\"#\"backend\": \"$QUEUE_BACKEND\"#" > "$target"
     echo "$target"
 }
 
@@ -113,18 +126,18 @@ run_measured() {
 }
 
 if [ ! -s "$CSV" ]; then
-    echo "size,channels_of_size,decoder_threads,preset,seconds,elapsed_s,exit,verified,locked,rejected,worst_offset_us,delayed_ticks,unwaited_ticks,tick_missed,frame_dropped,frame_high,packet_dropped,packet_high,stored_packets,write_failures,avg_cores,peak_mem_mb,stored_mb" > "$CSV"
+    echo "size,channels_of_size,decoder_threads,preset,queue_backend,seconds,elapsed_s,exit,verified,locked,rejected,worst_offset_us,delayed_ticks,unwaited_ticks,tick_missed,frame_dropped,frame_high,packet_dropped,packet_high,stored_packets,write_failures,avg_cores,peak_mem_mb,stored_mb" > "$CSV"
 fi
 
 for ((channels = 1; channels <= MAX_CHANNELS; channels++)); do
     config="$(make_config "$channels")"
-    log="$WORK/${SIZE}_c${channels}_d${DECODER_THREADS}_${PRESET}.txt"
+    log="$WORK/${SIZE}_c${channels}_d${DECODER_THREADS}_${PRESET}_${QUEUE_BACKEND}.txt"
     rm -rf "$WORK/out"
     read -r code cpu_seconds peak_mb elapsed <<< "$(run_measured "$config" "$log")"
     cores="$(awk -v cpu="$cpu_seconds" -v wall="$elapsed" 'BEGIN { printf "%.2f", (wall > 0 ? cpu / wall : 0) }')"
     stored_mb="$(du -sm "$WORK/out" 2>/dev/null | cut -f1)"
     missed="$(grep -ac "tick missed" "$log")"
-    echo "$SIZE,$channels,$DECODER_THREADS,$PRESET,$SECONDS_PER_RUN,$elapsed,$code,$(stat_value "$log" sync verified),$(stat_value "$log" sync locked),$(stat_value "$log" sync rejected),$(stat_value "$log" sync worst_offset_us),$(stat_value "$log" trigger delayed_ticks),$(stat_value "$log" trigger unwaited_ticks),$missed,$(stat_value "$log" queues frame_dropped),$(stat_value "$log" queues frame_high),$(stat_value "$log" queues packet_dropped),$(stat_value "$log" queues packet_high),$(stat_value "$log" output stored_packets),$(stat_value "$log" output write_failures),$cores,$peak_mb,$stored_mb" >> "$CSV"
+    echo "$SIZE,$channels,$DECODER_THREADS,$PRESET,$QUEUE_BACKEND,$SECONDS_PER_RUN,$elapsed,$code,$(stat_value "$log" sync verified),$(stat_value "$log" sync locked),$(stat_value "$log" sync rejected),$(stat_value "$log" sync worst_offset_us),$(stat_value "$log" trigger delayed_ticks),$(stat_value "$log" trigger unwaited_ticks),$missed,$(stat_value "$log" queues frame_dropped),$(stat_value "$log" queues frame_high),$(stat_value "$log" queues packet_dropped),$(stat_value "$log" queues packet_high),$(stat_value "$log" output stored_packets),$(stat_value "$log" output write_failures),$cores,$peak_mb,$stored_mb" >> "$CSV"
     tail -1 "$CSV"
     rm -rf "$WORK/out"
 done
