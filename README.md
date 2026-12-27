@@ -683,7 +683,7 @@ src/
   component/     StatusBuilder
   config/        AppConfig
   model/         value types and limits
-  core/, util/   bounded queue, logger, time text, tick waiting
+  core/, util/   bounded queue, logger, time text, tick waiting, picture buffer pool
 tests/           Catch2 tests and sample data: video, HLS, sensor CSV
 tools/           integration test, test video generator, convention check, layer check, benchmark, repeated comparison, one-hour run, step run over picture sizes
 ```
