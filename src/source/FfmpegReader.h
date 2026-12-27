@@ -8,6 +8,8 @@
 
 #include "source/IVideoSource.h"
 
+// the implicit move constructor may throw: the std::map of this standard library allocates when moved
+// NOLINTNEXTLINE(bugprone-exception-escape) a property of std::map here, the type is only moved at start
 struct ffmpeg_reader_config {
     std::string url;                             // file path or stream address
     std::map<std::string, std::string> options;  // passed to the demuxer, for example rtsp_transport

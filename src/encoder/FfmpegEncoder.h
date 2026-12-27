@@ -5,9 +5,10 @@
 
 #include "encoder/IEncoder.h"
 
-struct AVCodecContext;
-struct AVFrame;
-struct AVPacket;
+// the names are those of FFmpeg
+struct AVCodecContext;  // NOLINT(readability-identifier-naming) a type of FFmpeg
+struct AVFrame;         // NOLINT(readability-identifier-naming) a type of FFmpeg
+struct AVPacket;        // NOLINT(readability-identifier-naming) a type of FFmpeg
 
 /**
  * @brief H.264 encoding with libx264 called through libavcodec (user decision 2026-12-06)
