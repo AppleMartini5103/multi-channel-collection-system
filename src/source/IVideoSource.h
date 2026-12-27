@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "model/DecodedPicture.h"
+#include "model/VideoFrame.h"
 
 // what a source delivers once it is open
 struct video_source_info {
@@ -26,6 +27,9 @@ enum class video_read_status {
 struct video_read_result {
     video_read_status status = video_read_status::failed;
     decoded_picture picture;  // valid only when status is ok
+    // when the source received the picture, on the clock of the frame stamps (design 4.1).
+    // the start of the clock means the source did not stamp
+    capture_clock_t::time_point arrival{};
 };
 
 /**

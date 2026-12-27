@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include <chrono>
 #include <optional>
 #include <string>
 #include <vector>
@@ -56,8 +57,13 @@ TEST_CASE("FileVideoSource reads every picture of an MP4 file as I420") {
     REQUIRE(info->height == SAMPLE_HEIGHT);
     REQUIRE(info->nominalFps == 30.0);
 
+    const capture_clock_t::time_point before = capture_clock_t::now();
     const video_read_result first = source.read();
+    const capture_clock_t::time_point after = capture_clock_t::now();
     REQUIRE(first.status == video_read_status::ok);
+    // stamped when the decoder gave the picture
+    REQUIRE(first.arrival >= before);
+    REQUIRE(first.arrival <= after);
     REQUIRE(first.picture.width == SAMPLE_WIDTH);
     REQUIRE(first.picture.height == SAMPLE_HEIGHT);
     REQUIRE(first.picture.pixels != nullptr);

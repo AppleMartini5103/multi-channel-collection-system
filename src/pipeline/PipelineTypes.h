@@ -47,8 +47,12 @@ struct channel_status {
     uint64_t skippedTickTotal = 0;              // ticks passed while the next picture was not ready yet
     std::chrono::nanoseconds worstRead{0};      // longest time one read of the source took
     std::chrono::nanoseconds worstLateness{0};  // largest stamp time minus tick time
-    bool storing = true;                        // false from a failed write until a keyframe is stored again
-    uint64_t writeFailureTotal = 0;             // packets of this channel that were not stored
+    // how long a picture waited between its arrival at the source and its tick (design 4.1)
+    uint64_t stampedPictureTotal = 0;  // captured pictures whose source gave an arrival time
+    std::chrono::nanoseconds lastPictureAge{0};
+    std::chrono::nanoseconds worstPictureAge{0};
+    bool storing = true;             // false from a failed write until a keyframe is stored again
+    uint64_t writeFailureTotal = 0;  // packets of this channel that were not stored
 };
 
 struct pipeline_status {
