@@ -47,6 +47,9 @@ struct pipeline_config {
     tick_wait_mode tickWait = tick_wait_mode::spin;
     // what happens to a set the sync verdict rejects (design 4.21)
     rejected_set_policy rejectedSet = rejected_set_policy::drop;
+    // channels the run has room for: a channel may come while it runs (design 4.22). zero, or less
+    // than the channels it starts with: no more than those
+    size_t channelCapacity = 0;
 };
 
 struct channel_status {

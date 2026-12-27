@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "model/VideoFrame.h"
+#include "pipeline/ChannelPlan.h"
 
 struct frame_set_assembler_stats {
     uint64_t completeTotal = 0;    // sets handed on with every channel present
@@ -25,6 +26,10 @@ struct frame_set_assembler_stats {
 class FrameSetAssembler {
 public:
     FrameSetAssembler(size_t channelCount, size_t maxWaitingSets);
+    /**
+     * @param plan answers how many channels a tick has (design 4.22). must outlive this object
+     */
+    FrameSetAssembler(const ChannelPlan& plan, size_t maxWaitingSets);
 
     /**
      * @param ready sets that are finished by this frame are appended in tick order
@@ -41,7 +46,10 @@ public:
 private:
     void release(std::map<uint64_t, frame_set>::iterator last, std::vector<frame_set>& ready);
 
+    size_t get_expected_count(uint64_t tick) const;
+
     size_t _channelCount;
+    const ChannelPlan* _plan;  // not owned. nullptr: the count is _channelCount for every tick
     size_t _maxWaitingSets;
     std::map<uint64_t, frame_set> _waiting;  // bounded by _maxWaitingSets in add()
     uint64_t _floorTick;                     // ticks below this have been handed on

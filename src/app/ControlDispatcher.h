@@ -22,7 +22,16 @@ public:
      */
     virtual pipeline_result stop() = 0;
 
+    /**
+     * @brief changes the channel count, of the running pipeline too (design 4.22)
+     * @return false when the count is not taken. the target keeps the count it had
+     */
     virtual bool set_channel_count(size_t count) = 0;
+
+    /**
+     * @return the channel count the target really has
+     */
+    virtual size_t get_channel_count() const = 0;
 };
 
 /**

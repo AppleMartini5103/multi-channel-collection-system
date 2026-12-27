@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "pipeline/ChannelPlan.h"
 #include "pipeline/FrameSetAssembler.h"
 
 namespace {
@@ -114,4 +115,64 @@ TEST_CASE("FrameSetAssembler hands everything on at flush, oldest first") {
     ready.clear();
     assembler.flush(ready);
     REQUIRE(ready.empty());
+}
+
+TEST_CASE("FrameSetAssembler takes the channel count of each tick from the plan") {
+    // four channels up to tick 9, three from tick 10 on, four again from tick 20 on
+    ChannelPlan plan(4);
+    REQUIRE(plan.change(3, 10));
+    REQUIRE(plan.change(4, 20));
+    FrameSetAssembler assembler(plan, 4);
+    std::vector<frame_set> ready;
+
+    // tick 9: three frames are not a set yet, the fourth completes it
+    for (size_t channel = 0; channel < 3; ++channel) {
+        assembler.add(makeFrame(channel, 9), ready);
+    }
+    REQUIRE(ready.empty());
+    assembler.add(makeFrame(3, 9), ready);
+    REQUIRE(ready.size() == 1);
+    ready.clear();
+
+    // tick 10, the boundary: complete with three
+    for (size_t channel = 0; channel < 3; ++channel) {
+        assembler.add(makeFrame(channel, 10), ready);
+    }
+    REQUIRE(ready.size() == 1);
+    REQUIRE(ready[0].tick == 10);
+    REQUIRE(ready[0].frames.size() == 3);
+    ready.clear();
+
+    // tick 20: four again
+    for (size_t channel = 0; channel < 3; ++channel) {
+        assembler.add(makeFrame(channel, 20), ready);
+    }
+    REQUIRE(ready.empty());
+    assembler.add(makeFrame(3, 20), ready);
+    REQUIRE(ready.size() == 1);
+    REQUIRE(ready[0].frames.size() == 4);
+
+    const frame_set_assembler_stats stats = assembler.get_stats();
+    REQUIRE(stats.completeTotal == 3);
+    REQUIRE(stats.incompleteTotal == 0);
+}
+
+TEST_CASE("FrameSetAssembler counts a set as incomplete by the count of its own tick") {
+    ChannelPlan plan(4);
+    REQUIRE(plan.change(3, 10));
+    FrameSetAssembler assembler(plan, 4);
+    std::vector<frame_set> ready;
+    // tick 9 has three of its four frames when tick 10 completes with three: 9 goes on incomplete
+    for (size_t channel = 0; channel < 3; ++channel) {
+        assembler.add(makeFrame(channel, 9), ready);
+    }
+    for (size_t channel = 0; channel < 3; ++channel) {
+        assembler.add(makeFrame(channel, 10), ready);
+    }
+    REQUIRE(ready.size() == 2);
+    REQUIRE(ready[0].tick == 9);
+    REQUIRE(ready[1].tick == 10);
+    const frame_set_assembler_stats stats = assembler.get_stats();
+    REQUIRE(stats.incompleteTotal == 1);
+    REQUIRE(stats.completeTotal == 1);
 }

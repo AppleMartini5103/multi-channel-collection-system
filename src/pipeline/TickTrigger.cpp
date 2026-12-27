@@ -18,16 +18,24 @@ constexpr std::chrono::microseconds ARM_LEAD(2000);
 TickTrigger::TickTrigger(const FrameClock& clock, size_t expectedWaiters, std::chrono::nanoseconds maxReleaseDelay,
                          tick_wait_mode waitMode)
     : _clock(clock)
+    , _plan(nullptr)
     , _expectedWaiters(expectedWaiters)
     , _maxReleaseDelay(maxReleaseDelay)
     , _waitMode(waitMode)
     , _hasArmedTick(false)
     , _armedTick(0)
+    , _armedExpected(expectedWaiters)
     , _releasedCount(0)
     , _readyCount(0)
     , _delayedTotal(0)
     , _unwaitedTotal(0)
     , _stopRequested(false) {
+}
+
+TickTrigger::TickTrigger(const FrameClock& clock, ChannelPlan& plan, std::chrono::nanoseconds maxReleaseDelay,
+                         tick_wait_mode waitMode)
+    : TickTrigger(clock, plan.get_count_at(0), maxReleaseDelay, waitMode) {
+    _plan = &plan;
 }
 
 TickTrigger::~TickTrigger() {
@@ -61,7 +69,22 @@ void TickTrigger::stop() {
     }
 }
 
-std::optional<uint64_t> TickTrigger::waitForTick(uint64_t minTick) {
+std::optional<uint64_t> TickTrigger::scheduleChannelCount(size_t count) {
+    // lock order: this mutex, then the one of the plan. the plan calls nothing back
+    const std::lock_guard<std::mutex> lock(_mutex);
+    if (_plan == nullptr || _stopRequested.load()) {
+        return std::nullopt;
+    }
+    // the armed tick was armed with its count and may be in the hands of the capture threads.
+    // every later tick is armed under this lock, after this change
+    return _plan->changeFrom(count, _hasArmedTick ? _armedTick + 1 : 0);
+}
+
+size_t TickTrigger::get_expected_waiters(uint64_t tick) const {
+    return _plan != nullptr ? _plan->get_count_at(tick) : _expectedWaiters;
+}
+
+std::optional<uint64_t> TickTrigger::waitForTick(uint64_t minTick, size_t waiter) {
     uint64_t tick = 0;
     {
         std::unique_lock<std::mutex> lock(_mutex);
@@ -70,6 +93,11 @@ std::optional<uint64_t> TickTrigger::waitForTick(uint64_t minTick) {
                    (_hasArmedTick && _armedTick >= minTick && _releasedCount.load() <= _armedTick);
         });
         if (_stopRequested.load()) {
+            return std::nullopt;
+        }
+        if (_plan != nullptr && waiter >= _armedExpected) {
+            // design 4.22: the armed tick no longer has this channel. not counted: the release
+            // waits for the threads of the channels that stay
             return std::nullopt;
         }
         tick = _armedTick;
@@ -121,6 +149,7 @@ void TickTrigger::run() {
 
 bool TickTrigger::releaseSpinning(uint64_t tick, capture_clock_t::time_point tickTime) {
     const capture_clock_t::time_point armTime = tickTime - ARM_LEAD;
+    size_t expected = 0;
     {
         // a wait that a stop can end, however far away the tick is
         std::unique_lock<std::mutex> lock(_mutex);
@@ -131,6 +160,9 @@ bool TickTrigger::releaseSpinning(uint64_t tick, capture_clock_t::time_point tic
         }
         _armedTick = tick;
         _hasArmedTick = true;
+        // read under the lock a change of the count is made under: this tick has the count of the plan
+        _armedExpected = get_expected_waiters(tick);
+        expected = _armedExpected;
         _readyCount.store(0);
     }
     _armed.notify_all();
@@ -140,11 +172,11 @@ bool TickTrigger::releaseSpinning(uint64_t tick, capture_clock_t::time_point tic
     // the tick is here. a thread that is not ready yet is waited for, within the limit
     const capture_clock_t::time_point lastRelease = tickTime + _maxReleaseDelay;
     bool waited = false;
-    while (_readyCount.load() < _expectedWaiters && capture_clock_t::now() < lastRelease && !_stopRequested.load()) {
+    while (_readyCount.load() < expected && capture_clock_t::now() < lastRelease && !_stopRequested.load()) {
         waited = true;
         relaxProcessor();
     }
-    if (_readyCount.load() < _expectedWaiters) {
+    if (_readyCount.load() < expected) {
         _unwaitedTotal.fetch_add(1);
     } else if (waited) {
         _delayedTotal.fetch_add(1);
@@ -161,6 +193,8 @@ bool TickTrigger::releaseAsleep(uint64_t tick, capture_clock_t::time_point tickT
     // armed at once: the capture threads have nothing to stay awake for, they sleep until the release
     _armedTick = tick;
     _hasArmedTick = true;
+    _armedExpected = get_expected_waiters(tick);
+    const size_t expected = _armedExpected;
     _readyCount.store(0);
     _armed.notify_all();
     if (_stopped.wait_until(lock, tickTime, isStopRequested)) {
@@ -168,16 +202,16 @@ bool TickTrigger::releaseAsleep(uint64_t tick, capture_clock_t::time_point tickT
     }
     // the tick is here. a thread that is not ready yet is waited for, within the limit
     bool waited = false;
-    if (_readyCount.load() < _expectedWaiters && _maxReleaseDelay.count() > 0) {
+    if (_readyCount.load() < expected && _maxReleaseDelay.count() > 0) {
         waited = true;
-        _stopped.wait_until(lock, tickTime + _maxReleaseDelay, [this]() {
-            return _stopRequested.load() || _readyCount.load() >= _expectedWaiters;
+        _stopped.wait_until(lock, tickTime + _maxReleaseDelay, [this, expected]() {
+            return _stopRequested.load() || _readyCount.load() >= expected;
         });
         if (_stopRequested.load()) {
             return false;
         }
     }
-    if (_readyCount.load() < _expectedWaiters) {
+    if (_readyCount.load() < expected) {
         _unwaitedTotal.fetch_add(1);
     } else if (waited) {
         _delayedTotal.fetch_add(1);

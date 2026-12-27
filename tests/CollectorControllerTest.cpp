@@ -1,3 +1,5 @@
+#include <cstdint>
+
 #include <chrono>
 #include <filesystem>
 #include <string>
@@ -63,6 +65,18 @@ app_config makeConfig(const std::filesystem::path& outputDir, bool loop) {
 bool waitForVerified(const CollectorController& controller, uint64_t count) {
     const std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + WAIT_LIMIT;
     while (controller.get_pipeline_status().sync.verifiedTotal < count) {
+        if (std::chrono::steady_clock::now() >= deadline) {
+            return false;
+        }
+        std::this_thread::sleep_for(POLL_PERIOD);
+    }
+    return true;
+}
+
+template <typename Condition>
+bool waitUntil(Condition condition) {
+    const std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + WAIT_LIMIT;
+    while (!condition()) {
         if (std::chrono::steady_clock::now() >= deadline) {
             return false;
         }
@@ -145,6 +159,91 @@ TEST_CASE("CollectorController changes the channel count for the next start") {
     REQUIRE(status.channels.size() == 3);
     REQUIRE(status.sync.lockedTotal > 0);
     REQUIRE(controller.stop().ok);
+}
+
+TEST_CASE("CollectorController changes the channel count of a running collector in the same session folder") {
+    TempDirectory directory("collector_controller_live_channels");
+    CollectorController controller(makeConfig(directory.get_path(), true));
+    REQUIRE(controller.start());
+    REQUIRE(waitForVerified(controller, 10));
+
+    // four to three: the pipeline goes on, with three channels from the request on
+    REQUIRE(controller.set_channel_count(3));
+    REQUIRE(controller.isRunning());
+    REQUIRE(controller.get_channel_count() == 3);
+    REQUIRE(controller.get_pipeline_status().channels.size() == 3);
+    REQUIRE(controller.makeStatusInput().pipeline.channels.size() == 3);
+    const uint64_t verifiedAtThree = controller.get_pipeline_status().sync.verifiedTotal;
+    REQUIRE(waitForVerified(controller, verifiedAtThree + 30));
+    // what the three channels counted before is still there: nothing was started anew
+    REQUIRE(controller.makeStatusInput().pipeline.channels[0].capturedTotal >= verifiedAtThree);
+
+    // three to four: the status names four channels at once, the fourth comes when its source is open
+    REQUIRE(controller.set_channel_count(4));
+    REQUIRE(controller.get_channel_count() == 4);
+    const status_input coming = controller.makeStatusInput();
+    REQUIRE(coming.pipeline.channels.size() == 4);
+    REQUIRE(coming.pipeline.channels[3].id == 3);
+    REQUIRE(coming.pipeline.channels[0].capturedTotal >= verifiedAtThree);
+    REQUIRE(waitUntil([&controller]() {
+        return controller.get_pipeline_status().channels.size() == 4;
+    }));
+    const uint64_t capturedAtFour = controller.get_pipeline_status().channels[3].capturedTotal;
+    REQUIRE(waitUntil([&controller, capturedAtFour]() {
+        return controller.get_pipeline_status().channels[3].capturedTotal >= capturedAtFour + 30;
+    }));
+    REQUIRE_FALSE(controller.takeChannelChangeFailure());
+
+    const pipeline_result result = controller.stop();
+    INFO("error=" << result.error);
+    REQUIRE(result.ok);
+    const pipeline_status status = controller.get_pipeline_status();
+    INFO("locked=" << status.sync.lockedTotal << " rejected=" << status.sync.rejectedTotal);
+    // a change that stopped and started the pipeline would have made a second folder
+    REQUIRE(countSessions(directory.get_path()) == 1);
+    REQUIRE(status.sync.rejectedTotal <= 3);
+    REQUIRE(status.sync.lockedTotal >= 60);
+}
+
+TEST_CASE("CollectorController goes back to three channels when the source of the fourth cannot be opened") {
+    TempDirectory directory("collector_controller_bad_fourth");
+    app_config config = makeConfig(directory.get_path(), true);
+    config.channels[3].path = std::string(TEST_DATA_DIR) + "/video/no_such_file.mp4";
+    CollectorController controller(config);
+    REQUIRE(controller.set_channel_count(3));
+    REQUIRE(controller.start());
+    REQUIRE(waitForVerified(controller, 10));
+
+    // taken: whether the source opens is known later, on the thread of the new channel
+    REQUIRE(controller.set_channel_count(4));
+    REQUIRE(waitUntil([&controller]() {
+        return controller.takeChannelChangeFailure();
+    }));
+    REQUIRE_FALSE(controller.takeChannelChangeFailure());
+    REQUIRE(controller.get_channel_count() == 3);
+    REQUIRE(controller.makeStatusInput().pipeline.channels.size() == 3);
+    // the three channels were not touched
+    REQUIRE(controller.isRunning());
+    REQUIRE_FALSE(controller.hasEnded());
+    const uint64_t verified = controller.get_pipeline_status().sync.verifiedTotal;
+    REQUIRE(waitForVerified(controller, verified + 20));
+    REQUIRE(controller.stop().ok);
+    REQUIRE(countSessions(directory.get_path()) == 1);
+}
+
+TEST_CASE("CollectorController keeps its channel count when the running pipeline does not take the change") {
+    TempDirectory directory("collector_controller_refused_change");
+    app_config config = makeConfig(directory.get_path(), true);
+    CollectorController controller(config);
+    REQUIRE(controller.start());
+    REQUIRE(waitForVerified(controller, 5));
+    // the same count is no change
+    REQUIRE(controller.set_channel_count(4));
+    REQUIRE(controller.get_channel_count() == 4);
+    REQUIRE(controller.stop().ok);
+    // a pipeline that has ended takes no change, the next start does
+    REQUIRE(controller.set_channel_count(3));
+    REQUIRE(controller.get_channel_count() == 3);
 }
 
 TEST_CASE("CollectorController notices a pipeline that ended on its own") {

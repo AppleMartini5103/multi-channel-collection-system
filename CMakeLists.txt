@@ -333,6 +333,7 @@ add_library(collector_core STATIC
   src/pipeline/CapturePipeline.cpp
   src/pipeline/CaptureStage.cpp
   src/pipeline/DrainReporter.cpp
+  src/pipeline/ChannelPlan.cpp
   src/pipeline/EncodeStage.cpp
   src/pipeline/EncoderGroup.cpp
   src/pipeline/StageContext.cpp
@@ -406,6 +407,7 @@ add_executable(collector_tests
   tests/ControlFlowTest.cpp
   tests/CurlStatusSenderTest.cpp
   tests/CsvSensorSourceTest.cpp
+  tests/ChannelPlanTest.cpp
   tests/EncodeStageTest.cpp
   tests/EncoderGroupTest.cpp
   tests/FileVideoSourceTest.cpp

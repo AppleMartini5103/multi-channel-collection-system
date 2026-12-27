@@ -48,11 +48,20 @@ public:
 
     bool set_channel_count(size_t count) override {
         calls.push_back("count=" + std::to_string(count));
-        return true;
+        if (countOk) {
+            channelCount = count;
+        }
+        return countOk;
+    }
+
+    size_t get_channel_count() const override {
+        return channelCount;
     }
 
     std::vector<std::string> calls;
     bool startOk = true;
+    bool countOk = true;
+    size_t channelCount = 4;
     pipeline_result stopResult{true, ""};
 };
 
@@ -85,15 +94,40 @@ TEST_CASE("reduceControl stops a running collector and leaves a stopped one alon
     REQUIRE(reduction.refusal.empty());
 }
 
-TEST_CASE("reduceControl restarts a running collector when the channel count changes", "[control]") {
+TEST_CASE("reduceControl changes the channel count of a running collector without stopping it", "[control]") {
     const control_reduction reduction =
         reduceControl(makeState(true, 4), makeAction(control_action_type::set_channels, 3));
     REQUIRE(reduction.state.running);
     REQUIRE(reduction.state.channelCount == 3);
-    REQUIRE(typesOf(reduction.effects) == std::vector<control_effect_type>{control_effect_type::stop_pipeline,
-                                                                           control_effect_type::set_channel_count,
-                                                                           control_effect_type::start_pipeline});
-    REQUIRE(reduction.effects[1].channelCount == 3);
+    // design 4.22: no stop and no start. the target changes the pipeline that runs
+    REQUIRE(typesOf(reduction.effects) == std::vector<control_effect_type>{control_effect_type::set_channel_count});
+    REQUIRE(reduction.effects[0].channelCount == 3);
+}
+
+TEST_CASE("reduceControl takes the channel count back when the change failed", "[control]") {
+    // the count was 3, the change to 4 was assumed, and the collector says it still has 3
+    control_reduction reduction =
+        reduceControl(makeState(true, 4), makeAction(control_action_type::channel_change_failed, 3));
+    REQUIRE(reduction.state.channelCount == 3);
+    REQUIRE(reduction.state.running);
+    REQUIRE(reduction.effects.empty());
+    REQUIRE(reduction.refusal.empty());
+
+    // the same when stopped
+    reduction = reduceControl(makeState(false, 3), makeAction(control_action_type::channel_change_failed, 4));
+    REQUIRE(reduction.state.channelCount == 4);
+    REQUIRE_FALSE(reduction.state.running);
+    REQUIRE(reduction.effects.empty());
+
+    // P3: a count the collector cannot have is not taken over
+    for (const size_t count : {size_t{0}, size_t{2}, size_t{5}}) {
+        reduction = reduceControl(makeState(true, 4), makeAction(control_action_type::channel_change_failed, count));
+        REQUIRE(reduction.state.channelCount == 4);
+        REQUIRE(reduction.refusal == "bad_channel_count");
+    }
+    reduction = reduceControl(makeState(true, 3, 3), makeAction(control_action_type::channel_change_failed, 4));
+    REQUIRE(reduction.state.channelCount == 3);
+    REQUIRE(reduction.refusal == "bad_channel_count");
 }
 
 TEST_CASE("reduceControl keeps a stopped collector stopped when the channel count changes", "[control]") {
@@ -153,8 +187,9 @@ TEST_CASE("reduceControl takes a failed start back", "[control]") {
 TEST_CASE("reduceControl changes nothing once the program is to end", "[control]") {
     control_state state = makeState(false, 4);
     state.finished = true;
-    for (const control_action_type type : {control_action_type::start, control_action_type::stop,
-                                           control_action_type::set_channels, control_action_type::pipeline_ended}) {
+    for (const control_action_type type :
+         {control_action_type::start, control_action_type::stop, control_action_type::set_channels,
+          control_action_type::pipeline_ended, control_action_type::channel_change_failed}) {
         const control_reduction reduction = reduceControl(state, makeAction(type, 3));
         REQUIRE(reduction.state.finished);
         REQUIRE_FALSE(reduction.state.running);
@@ -178,7 +213,8 @@ TEST_CASE("ControlDispatcher carries the effects out in order", "[control]") {
     dispatcher.dispatch(makeAction(control_action_type::stop));
     REQUIRE_FALSE(dispatcher.get_state().running);
 
-    REQUIRE(target.calls == std::vector<std::string>{"start", "stop", "count=3", "start", "stop"});
+    // the channel count is changed while the pipeline runs: no stop and no start around it
+    REQUIRE(target.calls == std::vector<std::string>{"start", "count=3", "stop"});
 }
 
 TEST_CASE("ControlDispatcher leaves the target alone for a refused action", "[control]") {
@@ -206,15 +242,39 @@ TEST_CASE("ControlDispatcher is stopped after a start that failed", "[control]")
     REQUIRE(target.calls == std::vector<std::string>{"start", "start"});
 }
 
-TEST_CASE("ControlDispatcher is stopped when the restart for a new channel count failed", "[control]") {
+TEST_CASE("ControlDispatcher keeps the channel count of the target when the target does not take the new one",
+          "[control]") {
     FakeTarget target;
     ControlDispatcher dispatcher(target, 4, 4);
     dispatcher.dispatch(makeAction(control_action_type::start));
-    target.startOk = false;
+    target.countOk = false;
     dispatcher.dispatch(makeAction(control_action_type::set_channels, 3));
-    REQUIRE_FALSE(dispatcher.get_state().running);
-    REQUIRE(dispatcher.get_state().channelCount == 3);
+    // still running, with the four channels the target has
+    REQUIRE(dispatcher.get_state().running);
+    REQUIRE(dispatcher.get_state().channelCount == 4);
     REQUIRE_FALSE(dispatcher.get_state().finished);
+    REQUIRE(target.calls == std::vector<std::string>{"start", "count=3"});
+
+    // the same request is tried again, not taken for the count it already has
+    target.countOk = true;
+    dispatcher.dispatch(makeAction(control_action_type::set_channels, 3));
+    REQUIRE(dispatcher.get_state().channelCount == 3);
+    REQUIRE(target.calls == std::vector<std::string>{"start", "count=3", "count=3"});
+}
+
+TEST_CASE("ControlDispatcher takes over the channel count the collector reports after a change failed later",
+          "[control]") {
+    FakeTarget target;
+    target.channelCount = 3;
+    ControlDispatcher dispatcher(target, 3, 4);
+    dispatcher.dispatch(makeAction(control_action_type::start));
+    dispatcher.dispatch(makeAction(control_action_type::set_channels, 4));
+    REQUIRE(dispatcher.get_state().channelCount == 4);
+    // the source of the new channel did not open: the main loop reports what the collector has
+    dispatcher.dispatch(makeAction(control_action_type::channel_change_failed, 3));
+    REQUIRE(dispatcher.get_state().channelCount == 3);
+    REQUIRE(dispatcher.get_state().running);
+    REQUIRE(target.calls == std::vector<std::string>{"start", "count=4"});
 }
 
 TEST_CASE("ControlDispatcher keeps how the stopped run ended", "[control]") {

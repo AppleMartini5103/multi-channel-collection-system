@@ -10,6 +10,7 @@
 #include <optional>
 #include <thread>
 
+#include "pipeline/ChannelPlan.h"
 #include "pipeline/FrameClock.h"
 
 // how a capture thread waits for the release of its tick (design 4.20)
@@ -48,6 +49,13 @@ public:
      */
     TickTrigger(const FrameClock& clock, size_t expectedWaiters, std::chrono::nanoseconds maxReleaseDelay,
                 tick_wait_mode waitMode = tick_wait_mode::spin);
+    /**
+     * @brief a trigger whose number of capture threads changes while it runs (design 4.22)
+     * @param plan how many channels each tick has. a release waits for that many threads. must
+     *             outlive the trigger. changed through scheduleChannelCount() only
+     */
+    TickTrigger(const FrameClock& clock, ChannelPlan& plan, std::chrono::nanoseconds maxReleaseDelay,
+                tick_wait_mode waitMode = tick_wait_mode::spin);
     ~TickTrigger();
 
     TickTrigger(const TickTrigger&) = delete;
@@ -70,9 +78,21 @@ public:
      *
      * a caller that arrives after a tick was armed and released waits for the next one:
      * it never returns a tick that is already over
-     * @return the tick, or nothing when the trigger was stopped
+     * @param waiter the channel of the calling thread. with a plan, a thread whose channel the
+     *               next tick no longer has is told to leave: it is not counted and not released
+     * @return the tick, or nothing when the trigger was stopped or the channel has left
      */
-    std::optional<uint64_t> waitForTick(uint64_t minTick);
+    std::optional<uint64_t> waitForTick(uint64_t minTick, size_t waiter = 0);
+
+    /**
+     * @brief changes the channel count from a tick on that no thread has been given yet
+     *
+     * the trigger is the only one that hands out ticks, so it is the one that can name a tick
+     * nobody has seen: the tick after the one that is armed now. the plan is changed under the
+     * lock the ticks are armed under, so every tick is armed with the count the plan has for it
+     * @return the first tick with the new count. nothing without a plan and after a stop
+     */
+    std::optional<uint64_t> scheduleChannelCount(size_t count);
 
     uint64_t get_delayed_total() const;
     uint64_t get_unwaited_total() const;
@@ -83,7 +103,10 @@ private:
     bool releaseSpinning(uint64_t tick, capture_clock_t::time_point tickTime);
     bool releaseAsleep(uint64_t tick, capture_clock_t::time_point tickTime);
 
+    size_t get_expected_waiters(uint64_t tick) const;
+
     FrameClock _clock;
+    ChannelPlan* _plan;  // not owned. nullptr: every tick has _expectedWaiters threads
     size_t _expectedWaiters;
     std::chrono::nanoseconds _maxReleaseDelay;
     tick_wait_mode _waitMode;
@@ -96,6 +119,7 @@ private:
     std::condition_variable _released;  // sleep mode: a tick was released, or the trigger was stopped
     bool _hasArmedTick;                 // guarded by _mutex
     uint64_t _armedTick;                // guarded by _mutex
+    size_t _armedExpected;              // guarded by _mutex. threads the armed tick is released for
     // number of ticks released so far, that is the latest released tick + 1. read while spinning
     std::atomic<uint64_t> _releasedCount;
     std::atomic<size_t> _readyCount;       // capture threads awake and waiting for the armed tick

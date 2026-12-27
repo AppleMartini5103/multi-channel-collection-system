@@ -32,7 +32,11 @@ struct encoder_log {
     size_t failOpenOf = SIZE_MAX;  // the encoder with this number refuses to open
     int flushCalls = 0;
     int closeCalls = 0;
+    bool flushGivesPacket = false;  // an encoder that held a picture back hands it out when it is flushed
 };
+
+// the tick of the packet a fake encoder hands out when it is flushed
+constexpr uint64_t HELD_TICK = 7777;
 
 // one packet per picture, at once
 class FakeEncoder final : public IEncoder {
@@ -64,8 +68,14 @@ public:
         return true;
     }
 
-    bool flush(std::vector<encoded_packet>&) override {
+    bool flush(std::vector<encoded_packet>& output) override {
         _log->flushCalls += 1;
+        if (_log->flushGivesPacket) {
+            encoded_packet packet;
+            packet.tick = HELD_TICK;
+            packet.data = std::make_shared<const std::vector<uint8_t>>(1, uint8_t{0});
+            output.push_back(std::move(packet));
+        }
         return true;
     }
 
@@ -92,16 +102,24 @@ pipeline_config makeConfig() {
 }
 
 // a context whose start gate is open, as it is once every source has its first picture
-std::unique_ptr<StageContext> makeOpenContext(const pipeline_config& config = makeConfig()) {
-    std::unique_ptr<StageContext> context = std::make_unique<StageContext>(config, CHANNELS);
+std::unique_ptr<StageContext> makeOpenContext(const pipeline_config& config = makeConfig(),
+                                              size_t channels = CHANNELS) {
+    std::unique_ptr<StageContext> context = std::make_unique<StageContext>(config, channels);
     context->prepare();
     video_source_info info;
     info.width = WIDTH;
     info.height = HEIGHT;
-    for (size_t channel = 0; channel < CHANNELS; ++channel) {
+    for (size_t channel = 0; channel < channels; ++channel) {
         context->markChannelReady(channel, info);
     }
     return context;
+}
+
+// room for a fourth channel, as the collector has when four are configured
+pipeline_config makeRoomyConfig() {
+    pipeline_config config = makeConfig();
+    config.channelCapacity = 4;
+    return config;
 }
 
 encoder_factory_t makeFactory(const std::shared_ptr<encoder_log>& log) {
@@ -127,6 +145,14 @@ void pushSet(StageContext& context, uint64_t tick, std::chrono::microseconds spa
     const capture_clock_t::time_point base = capture_clock_t::now();
     for (size_t channel = 0; channel < CHANNELS; ++channel) {
         pushFrame(context, channel, tick, base + spacing * static_cast<int>(channel));
+    }
+}
+
+// the channels named, at the tick, the stamps close together
+void pushChannels(StageContext& context, uint64_t tick, const std::vector<size_t>& channels) {
+    const capture_clock_t::time_point base = capture_clock_t::now();
+    for (const size_t channel : channels) {
+        pushFrame(context, channel, tick, base + std::chrono::microseconds(100) * static_cast<int>(channel));
     }
 }
 
@@ -389,5 +415,200 @@ TEST_CASE("EncodeStage in store mode stores nothing of a set that names a channe
     REQUIRE(takePackets(*context).empty());
     REQUIRE(log->calls.empty());
     REQUIRE(context->get_status().unlockedStoredTotal == 0);
+    context->requestStop();
+}
+
+TEST_CASE("EncodeStage takes a channel out at the set of the tick its leaving begins with") {
+    const std::unique_ptr<StageContext> context = makeOpenContext(makeRoomyConfig(), 4);
+    const std::shared_ptr<encoder_log> log = std::make_shared<encoder_log>();
+    log->flushGivesPacket = true;
+    // four channels up to tick 1, three from tick 2 on
+    REQUIRE(context->get_plan().change(3, 2));
+    pushChannels(*context, 0, {0, 1, 2, 3});
+    pushChannels(*context, 1, {0, 1, 2, 3});
+    pushChannels(*context, 2, {0, 1, 2});
+    pushChannels(*context, 3, {0, 1, 2});
+    context->get_frame_queue().close();
+
+    EncodeStage stage(*context, makeFactory(log));
+    stage.run();
+
+    const pipeline_status status = context->get_status();
+    // a set of three is a whole set from the boundary on
+    REQUIRE(status.sync.lockedTotal == 4);
+    REQUIRE(status.sync.rejectedTotal == 0);
+    REQUIRE(status.encodedSetTotal == 4);
+
+    const std::vector<queued_packet> packets = takePackets(*context);
+    // 4 + 4 packets, what the encoder of channel 3 held, its end mark, 3 + 3 packets, what the other three held
+    REQUIRE(packets.size() == 19);
+    for (size_t item = 0; item < 8; ++item) {
+        REQUIRE(packets[item].channel == item % 4);
+        REQUIRE(packets[item].packet.tick == item / 4);
+        REQUIRE_FALSE(packets[item].endOfChannel);
+    }
+    REQUIRE(packets[8].channel == 3);
+    REQUIRE(packets[8].packet.tick == HELD_TICK);
+    REQUIRE_FALSE(packets[8].endOfChannel);
+    REQUIRE(packets[9].channel == 3);
+    REQUIRE(packets[9].endOfChannel);
+    for (size_t item = 10; item < 16; ++item) {
+        REQUIRE(packets[item].channel == (item - 10) % 3);
+        REQUIRE(packets[item].packet.tick == 2 + (item - 10) / 3);
+        REQUIRE_FALSE(packets[item].endOfChannel);
+    }
+    for (size_t item = 16; item < 19; ++item) {
+        REQUIRE(packets[item].channel == item - 16);
+        REQUIRE(packets[item].packet.tick == HELD_TICK);
+    }
+    // every encoder was flushed and closed once: one at the boundary, three at the end
+    REQUIRE(log->flushCalls == 4);
+    REQUIRE(log->closeCalls == 4);
+    REQUIRE(log->made == 4);
+    context->requestStop();
+}
+
+TEST_CASE("EncodeStage lets a channel in at the set of the tick its coming begins with") {
+    const std::unique_ptr<StageContext> context = makeOpenContext(makeRoomyConfig(), 3);
+    const std::shared_ptr<encoder_log> log = std::make_shared<encoder_log>();
+    video_source_info info;
+    info.width = WIDTH;
+    info.height = HEIGHT;
+    context->set_source_info(3, info);
+    REQUIRE(context->get_plan().change(4, 2));
+    pushChannels(*context, 0, {0, 1, 2});
+    pushChannels(*context, 1, {0, 1, 2});
+    pushChannels(*context, 2, {0, 1, 2, 3});
+    pushChannels(*context, 3, {0, 1, 2, 3});
+    context->get_frame_queue().close();
+
+    EncodeStage stage(*context, makeFactory(log));
+    stage.run();
+
+    const pipeline_status status = context->get_status();
+    REQUIRE(status.sync.lockedTotal == 4);
+    REQUIRE(status.sync.rejectedTotal == 0);
+    REQUIRE(status.channels.size() == 4);
+
+    const std::vector<queued_packet> packets = takePackets(*context);
+    REQUIRE(packets.size() == 14);
+    REQUIRE(packets[5].channel == 2);
+    REQUIRE(packets[5].packet.tick == 1);
+    for (size_t item = 6; item < 14; ++item) {
+        REQUIRE(packets[item].channel == (item - 6) % 4);
+        REQUIRE(packets[item].packet.tick == 2 + (item - 6) / 4);
+        REQUIRE_FALSE(packets[item].endOfChannel);
+    }
+    // the fourth encoder was made when its channel came, and saw the two sets after that only
+    REQUIRE(log->made == 4);
+    std::vector<uint64_t> ticksOfFourth;
+    for (const encoder_log::call& call : log->calls) {
+        if (call.encoder == 3) {
+            ticksOfFourth.push_back(call.tick);
+        }
+    }
+    REQUIRE(ticksOfFourth == std::vector<uint64_t>{2, 3});
+    REQUIRE(log->flushCalls == 4);
+    REQUIRE(log->closeCalls == 4);
+    context->requestStop();
+}
+
+TEST_CASE("EncodeStage gives a channel that comes back a new encoder") {
+    const std::unique_ptr<StageContext> context = makeOpenContext(makeRoomyConfig(), 4);
+    const std::shared_ptr<encoder_log> log = std::make_shared<encoder_log>();
+    REQUIRE(context->get_plan().change(3, 1));
+    REQUIRE(context->get_plan().change(4, 3));
+    pushChannels(*context, 0, {0, 1, 2, 3});
+    pushChannels(*context, 1, {0, 1, 2});
+    pushChannels(*context, 2, {0, 1, 2});
+    pushChannels(*context, 3, {0, 1, 2, 3});
+    context->get_frame_queue().close();
+
+    EncodeStage stage(*context, makeFactory(log));
+    stage.run();
+
+    REQUIRE(context->get_status().sync.lockedTotal == 4);
+    REQUIRE(context->get_status().sync.rejectedTotal == 0);
+    // four at the start and one more for the channel that came back. each flushed and closed once
+    REQUIRE(log->made == 5);
+    REQUIRE(log->flushCalls == 5);
+    REQUIRE(log->closeCalls == 5);
+    std::vector<uint64_t> ticksOfNew;
+    for (const encoder_log::call& call : log->calls) {
+        if (call.encoder == 4) {
+            ticksOfNew.push_back(call.tick);
+        }
+    }
+    REQUIRE(ticksOfNew == std::vector<uint64_t>{3});
+    const std::vector<queued_packet> packets = takePackets(*context);
+    size_t endMarks = 0;
+    for (const queued_packet& item : packets) {
+        endMarks += item.endOfChannel ? 1 : 0;
+    }
+    REQUIRE(endMarks == 1);
+    context->requestStop();
+}
+
+TEST_CASE("EncodeStage ends with an error when the encoder of a channel that comes does not open") {
+    const std::unique_ptr<StageContext> context = makeOpenContext(makeRoomyConfig(), 3);
+    const std::shared_ptr<encoder_log> log = std::make_shared<encoder_log>();
+    log->failOpenOf = 3;
+    video_source_info info;
+    info.width = WIDTH;
+    info.height = HEIGHT;
+    context->set_source_info(3, info);
+    REQUIRE(context->get_plan().change(4, 1));
+    pushChannels(*context, 0, {0, 1, 2});
+    pushChannels(*context, 1, {0, 1, 2, 3});
+    context->get_frame_queue().close();
+
+    EncodeStage stage(*context, makeFactory(log));
+    REQUIRE_THROWS_AS(stage.run(), std::runtime_error);
+    context->requestStop();
+}
+
+TEST_CASE("EncodeStage rejects a set that holds a picture of a channel its tick no longer has") {
+    pipeline_config config = makeRoomyConfig();
+    config.rejectedSet = rejected_set_policy::store;
+    const std::unique_ptr<StageContext> context = makeOpenContext(config, 4);
+    const std::shared_ptr<encoder_log> log = std::make_shared<encoder_log>();
+    REQUIRE(context->get_plan().change(3, 1));
+    pushChannels(*context, 0, {0, 1, 2, 3});
+    // P3: three pictures as the tick wants, one of them of the channel that has left
+    pushChannels(*context, 1, {0, 1, 3});
+    pushChannels(*context, 2, {0, 1, 2});
+    context->get_frame_queue().close();
+
+    EncodeStage stage(*context, makeFactory(log));
+    stage.run();
+
+    const pipeline_status status = context->get_status();
+    REQUIRE(status.sync.lockedTotal == 2);
+    REQUIRE(status.sync.rejectedTotal == 1);
+    // not stored either, although rejected sets are: its picture has no encoder to go to
+    REQUIRE(status.unlockedStoredTotal == 0);
+    for (const encoder_log::call& call : log->calls) {
+        REQUIRE(call.tick != 1);
+    }
+    context->requestStop();
+}
+
+TEST_CASE("EncodeStage closes every encoder at the end when the tick of a leaving never came") {
+    const std::unique_ptr<StageContext> context = makeOpenContext(makeRoomyConfig(), 4);
+    const std::shared_ptr<encoder_log> log = std::make_shared<encoder_log>();
+    REQUIRE(context->get_plan().change(3, 50));
+    pushChannels(*context, 0, {0, 1, 2, 3});
+    context->get_frame_queue().close();
+
+    EncodeStage stage(*context, makeFactory(log));
+    stage.run();
+
+    REQUIRE(context->get_status().encodedSetTotal == 1);
+    REQUIRE(log->flushCalls == 4);
+    REQUIRE(log->closeCalls == 4);
+    const std::vector<queued_packet> packets = takePackets(*context);
+    for (const queued_packet& item : packets) {
+        REQUIRE_FALSE(item.endOfChannel);
+    }
     context->requestStop();
 }

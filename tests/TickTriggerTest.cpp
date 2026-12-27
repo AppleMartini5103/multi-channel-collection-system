@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <mutex>
 #include <optional>
@@ -18,6 +19,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include "model/CaptureLimits.h"
+#include "pipeline/ChannelPlan.h"
 #include "pipeline/TickTrigger.h"
 
 namespace {
@@ -29,6 +31,10 @@ constexpr std::chrono::milliseconds START_LEAD(50);
 // the late thread of the delay test: how far behind every tick it arrives, and for how many ticks
 constexpr std::chrono::milliseconds LATE_BY(5);
 constexpr uint64_t LATE_ROUNDS = 10;
+// the channel count tests: ticks that pass before the count is changed, and ticks watched after it
+constexpr int TICKS_BEFORE_CHANGE = 5;
+constexpr uint64_t TICKS_AFTER_CHANGE = 10;
+constexpr uint64_t NO_TICK = UINT64_MAX;
 
 struct stamp {
     uint64_t tick = 0;
@@ -306,4 +312,188 @@ TEST_CASE("TickTrigger lets a thread sleep through its wait in sleep mode and ho
                      << " spin_us=" << std::chrono::duration_cast<std::chrono::microseconds>(spinning).count());
     REQUIRE(sleeping < SLEEP_CEILING);
     REQUIRE(spinning >= sleeping * 2);
+}
+
+TEST_CASE("TickTrigger with a plan waits for as many threads as the tick has channels") {
+    const tick_wait_mode mode = GENERATE(tick_wait_mode::spin, tick_wait_mode::sleep);
+    const FrameClock clock(capture_clock_t::now() + START_LEAD, TEST_FPS);
+    // four channels are planned and three threads wait: every tick is released without the fourth
+    ChannelPlan plan(4);
+    TickTrigger trigger(clock, plan, clock.get_period() / 2, mode);
+    trigger.start();
+
+    std::atomic<uint64_t> boundary{NO_TICK};
+    std::atomic<uint64_t> unwaitedAtBoundary{0};
+    std::vector<std::thread> threads;
+    for (size_t index = 0; index < 3; ++index) {
+        threads.emplace_back([&trigger, &boundary, &unwaitedAtBoundary, index]() {
+            uint64_t nextAllowed = 0;
+            bool noted = false;
+            for (;;) {
+                const std::optional<uint64_t> tick = trigger.waitForTick(nextAllowed, index);
+                if (!tick.has_value()) {
+                    return;
+                }
+                const uint64_t from = boundary.load();
+                if (index == 0 && !noted && from != NO_TICK && *tick >= from) {
+                    // every tick up to this one is released: the count now covers them
+                    unwaitedAtBoundary.store(trigger.get_unwaited_total());
+                    noted = true;
+                }
+                if (from != NO_TICK && *tick >= from + TICKS_AFTER_CHANGE) {
+                    return;
+                }
+                nextAllowed = *tick + 1;
+            }
+        });
+    }
+    std::this_thread::sleep_for(START_LEAD + clock.get_period() * TICKS_BEFORE_CHANGE);
+    const std::optional<uint64_t> from = trigger.scheduleChannelCount(3);
+    REQUIRE(from.has_value());
+    boundary.store(*from);
+    for (std::thread& thread : threads) {
+        thread.join();
+    }
+    const uint64_t unwaitedAtEnd = trigger.get_unwaited_total();
+    trigger.stop();
+
+    // the fourth thread was waited for in vain while the plan had four
+    REQUIRE(unwaitedAtBoundary.load() >= 1);
+    // and no longer from the boundary on. a loaded test machine may make one thread late once or twice
+    REQUIRE(unwaitedAtEnd - unwaitedAtBoundary.load() <= 2);
+    REQUIRE(plan.get_count_at(*from) == 3);
+    REQUIRE(plan.get_count_at(*from - 1) == 4);
+}
+
+TEST_CASE("TickTrigger tells the thread of a channel that has left to go, and keeps releasing the others") {
+    const tick_wait_mode mode = GENERATE(tick_wait_mode::spin, tick_wait_mode::sleep);
+    const FrameClock clock(capture_clock_t::now() + START_LEAD, TEST_FPS);
+    ChannelPlan plan(4);
+    TickTrigger trigger(clock, plan, clock.get_period() / 4, mode);
+    trigger.start();
+
+    std::atomic<uint64_t> boundary{NO_TICK};
+    std::vector<std::vector<uint64_t>> ticks(4);
+    std::vector<std::thread> threads;
+    for (size_t index = 0; index < 4; ++index) {
+        threads.emplace_back([&trigger, &boundary, &ticks, index]() {
+            uint64_t nextAllowed = 0;
+            for (;;) {
+                const std::optional<uint64_t> tick = trigger.waitForTick(nextAllowed, index);
+                if (!tick.has_value()) {
+                    return;
+                }
+                ticks[index].push_back(*tick);
+                const uint64_t from = boundary.load();
+                if (from != NO_TICK && *tick >= from + TICKS_AFTER_CHANGE) {
+                    return;
+                }
+                nextAllowed = *tick + 1;
+            }
+        });
+    }
+    std::this_thread::sleep_for(START_LEAD + clock.get_period() * TICKS_BEFORE_CHANGE);
+    const std::optional<uint64_t> from = trigger.scheduleChannelCount(3);
+    REQUIRE(from.has_value());
+    boundary.store(*from);
+    // every thread ends by itself: the fourth because it is told to leave, the others after their ticks
+    for (std::thread& thread : threads) {
+        thread.join();
+    }
+    trigger.stop();
+
+    // the thread of the fourth channel had ticks, and none from the boundary on
+    REQUIRE_FALSE(ticks[3].empty());
+    REQUIRE(ticks[3].back() < *from);
+    for (size_t index = 0; index < 3; ++index) {
+        REQUIRE_FALSE(ticks[index].empty());
+        REQUIRE(ticks[index].back() >= *from + TICKS_AFTER_CHANGE);
+    }
+}
+
+TEST_CASE("TickTrigger lets the thread of a new channel in at the first tick of the new count") {
+    const tick_wait_mode mode = GENERATE(tick_wait_mode::spin, tick_wait_mode::sleep);
+    const FrameClock clock(capture_clock_t::now() + START_LEAD, TEST_FPS);
+    ChannelPlan plan(3);
+    TickTrigger trigger(clock, plan, clock.get_period() / 4, mode);
+    trigger.start();
+
+    std::atomic<uint64_t> boundary{NO_TICK};
+    std::vector<std::vector<uint64_t>> ticks(4);
+    const auto waitOn = [&trigger, &boundary, &ticks](size_t index, uint64_t firstTick) {
+        uint64_t nextAllowed = firstTick;
+        for (;;) {
+            const std::optional<uint64_t> tick = trigger.waitForTick(nextAllowed, index);
+            if (!tick.has_value()) {
+                return;
+            }
+            ticks[index].push_back(*tick);
+            const uint64_t from = boundary.load();
+            if (from != NO_TICK && *tick >= from + TICKS_AFTER_CHANGE) {
+                return;
+            }
+            nextAllowed = *tick + 1;
+        }
+    };
+    std::vector<std::thread> threads;
+    for (size_t index = 0; index < 3; ++index) {
+        threads.emplace_back(waitOn, index, 0);
+    }
+    std::this_thread::sleep_for(START_LEAD + clock.get_period() * TICKS_BEFORE_CHANGE);
+    const uint64_t unwaitedBefore = trigger.get_unwaited_total();
+    const std::optional<uint64_t> from = trigger.scheduleChannelCount(4);
+    REQUIRE(from.has_value());
+    boundary.store(*from);
+    threads.emplace_back(waitOn, 3, *from);
+    for (std::thread& thread : threads) {
+        thread.join();
+    }
+    const uint64_t unwaitedAfter = trigger.get_unwaited_total();
+    trigger.stop();
+
+    // the new thread got ticks, none of them before the boundary
+    REQUIRE_FALSE(ticks[3].empty());
+    REQUIRE(ticks[3].front() >= *from);
+    // most ticks after the boundary were seen by all four: the trigger released them together
+    size_t shared = 0;
+    for (const uint64_t tick : ticks[3]) {
+        bool everywhere = true;
+        for (size_t index = 0; index < 3; ++index) {
+            everywhere = everywhere && std::find(ticks[index].begin(), ticks[index].end(), tick) != ticks[index].end();
+        }
+        shared += everywhere ? 1 : 0;
+    }
+    REQUIRE(shared + 2 >= ticks[3].size());
+    // three threads waited for three channels before, four for four after: nothing was given up on
+    REQUIRE(unwaitedBefore <= 1);
+    REQUIRE(unwaitedAfter - unwaitedBefore <= 2);
+}
+
+TEST_CASE("TickTrigger changes no channel count without a plan or after it was stopped") {
+    const FrameClock clock(capture_clock_t::now() + START_LEAD, TEST_FPS);
+    TickTrigger fixed(clock, TEST_THREADS, std::chrono::nanoseconds(0));
+    fixed.start();
+    REQUIRE_FALSE(fixed.scheduleChannelCount(3).has_value());
+    fixed.stop();
+
+    ChannelPlan plan(4);
+    TickTrigger stopped(clock, plan, std::chrono::nanoseconds(0));
+    stopped.start();
+    stopped.stop();
+    REQUIRE_FALSE(stopped.scheduleChannelCount(3).has_value());
+    REQUIRE(plan.get_latest_count() == 4);
+}
+
+TEST_CASE("TickTrigger places a change before its first tick after the first tick") {
+    // the clock starts far ahead: nothing is armed when the count is changed
+    const FrameClock clock(capture_clock_t::now() + std::chrono::seconds(30), TEST_FPS);
+    ChannelPlan plan(4);
+    TickTrigger trigger(clock, plan, std::chrono::nanoseconds(0), tick_wait_mode::spin);
+    trigger.start();
+    const std::optional<uint64_t> from = trigger.scheduleChannelCount(3);
+    trigger.stop();
+    REQUIRE(from.has_value());
+    REQUIRE(*from >= 1);
+    REQUIRE(plan.get_count_at(0) == 4);
+    REQUIRE(plan.get_count_at(*from) == 3);
 }

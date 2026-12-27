@@ -77,16 +77,41 @@ pipeline_config makeConfig(const std::filesystem::path& outputRoot) {
     return config;
 }
 
-std::unique_ptr<StageContext> makeOpenContext(const pipeline_config& config) {
-    std::unique_ptr<StageContext> context = std::make_unique<StageContext>(config, CHANNELS);
+std::unique_ptr<StageContext> makeOpenContext(const pipeline_config& config, size_t channels = CHANNELS) {
+    std::unique_ptr<StageContext> context = std::make_unique<StageContext>(config, channels);
     context->prepare();
     video_source_info info;
     info.width = 320;
     info.height = 240;
-    for (size_t channel = 0; channel < CHANNELS; ++channel) {
+    for (size_t channel = 0; channel < channels; ++channel) {
         context->markChannelReady(channel, info);
     }
     return context;
+}
+
+// what the encode stage sends when a channel has left
+void pushEndOfChannel(StageContext& context, size_t channel) {
+    queued_packet item;
+    item.channel = channel;
+    item.endOfChannel = true;
+    context.get_packet_queue().push(std::move(item));
+}
+
+// the channel column of every row of the index, in the order of the rows
+std::vector<std::string> readIndexChannels(const std::filesystem::path& path) {
+    std::vector<std::string> channels;
+    std::ifstream file(path);
+    std::string line;
+    std::getline(file, line);  // header
+    while (std::getline(file, line)) {
+        const size_t first = line.find(',');
+        const size_t second = line.find(',', first + 1);
+        if (first == std::string::npos || second == std::string::npos) {
+            continue;
+        }
+        channels.push_back(line.substr(first + 1, second - first - 1));
+    }
+    return channels;
 }
 
 void pushPacket(StageContext& context, size_t channel, uint64_t tick, bool keyframe) {
@@ -295,5 +320,99 @@ TEST_CASE("StoreStage in drop mode makes no list and ignores a record") {
     REQUIRE(status.storedPacketTotal == 2);
     REQUIRE(status.writeFailureTotal == 0);
     REQUIRE_FALSE(std::filesystem::exists(status.sessionDirectory / "unlocked.csv"));
+    context->requestStop();
+}
+
+TEST_CASE("StoreStage closes the file of a channel that has left when it is told, and keeps the others open") {
+    TempDirectory directory("collector_store_stage_leave");
+    const std::unique_ptr<StageContext> context = makeOpenContext(makeConfig(directory.get_path()), 4);
+    for (uint64_t tick = 0; tick < 2; ++tick) {
+        for (size_t channel = 0; channel < 4; ++channel) {
+            pushPacket(*context, channel, tick, tick == 0);
+        }
+    }
+    pushEndOfChannel(*context, 3);
+    for (uint64_t tick = 2; tick < 5; ++tick) {
+        for (size_t channel = 0; channel < 3; ++channel) {
+            pushPacket(*context, channel, tick, false);
+        }
+    }
+    context->get_packet_queue().close();
+
+    StoreStage stage(*context);
+    stage.run();
+
+    const pipeline_status status = context->get_status();
+    // the mark is no packet
+    REQUIRE(status.storedPacketTotal == 8 + 9);
+    REQUIRE(status.writeFailureTotal == 0);
+    // the file of channel 3 was closed first: the others were closed when the run ended
+    REQUIRE(readIndexChannels(status.sessionDirectory / "index.csv") == std::vector<std::string>{"3", "0", "1", "2"});
+    REQUIRE(status.closedFiles.size() == 4);
+    REQUIRE(status.closedFiles[0].find("ch3_") != std::string::npos);
+    for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(status.sessionDirectory)) {
+        if (entry.path().extension() != ".h264") {
+            continue;
+        }
+        const bool ofFourth = entry.path().filename().string().rfind("ch3_", 0) == 0;
+        REQUIRE(entry.file_size() == PACKET_BYTES * (ofFourth ? 2 : 5));
+    }
+    context->requestStop();
+}
+
+TEST_CASE("StoreStage opens a new file for a channel that comes back") {
+    TempDirectory directory("collector_store_stage_return");
+    const std::unique_ptr<StageContext> context = makeOpenContext(makeConfig(directory.get_path()), 4);
+    for (size_t channel = 0; channel < 4; ++channel) {
+        pushPacket(*context, channel, 0, true);
+    }
+    pushEndOfChannel(*context, 3);
+    for (size_t channel = 0; channel < 3; ++channel) {
+        pushPacket(*context, channel, 1, false);
+    }
+    for (size_t channel = 0; channel < 4; ++channel) {
+        pushPacket(*context, channel, 2, channel == 3);
+    }
+    context->get_packet_queue().close();
+
+    StoreStage stage(*context);
+    stage.run();
+
+    const pipeline_status status = context->get_status();
+    REQUIRE(status.storedPacketTotal == 11);
+    REQUIRE(status.writeFailureTotal == 0);
+    // channel 3 has two files, one before it left and one after it came back
+    REQUIRE(readIndexChannels(status.sessionDirectory / "index.csv") ==
+            std::vector<std::string>{"3", "0", "1", "2", "3"});
+    size_t filesOfFourth = 0;
+    for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(status.sessionDirectory)) {
+        if (entry.path().filename().string().rfind("ch3_", 0) == 0) {
+            filesOfFourth += 1;
+            REQUIRE(entry.file_size() == PACKET_BYTES);
+        }
+    }
+    REQUIRE(filesOfFourth == 2);
+    context->requestStop();
+}
+
+TEST_CASE("StoreStage refuses an end mark for a channel that does not exist, and does nothing for one without a file") {
+    TempDirectory directory("collector_store_stage_bad_mark");
+    const std::unique_ptr<StageContext> context = makeOpenContext(makeConfig(directory.get_path()));
+    pushPacket(*context, 0, 0, true);
+    // P3: the channel of the mark travelled through the queue
+    pushEndOfChannel(*context, 9);
+    // channel 2 has stored nothing yet
+    pushEndOfChannel(*context, 2);
+    pushPacket(*context, 0, 1, false);
+    context->get_packet_queue().close();
+
+    StoreStage stage(*context);
+    stage.run();
+
+    const pipeline_status status = context->get_status();
+    REQUIRE(status.storedPacketTotal == 2);
+    // the bad mark is counted like a bad packet
+    REQUIRE(status.writeFailureTotal == 1);
+    REQUIRE(readIndexChannels(status.sessionDirectory / "index.csv") == std::vector<std::string>{"0"});
     context->requestStop();
 }

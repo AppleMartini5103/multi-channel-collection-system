@@ -292,6 +292,12 @@ int run(int argc, char** argv) {
             result = dispatcher.get_last_result();
             break;
         }
+        // the source of a channel that was let in did not open: the control state gets the count back
+        if (controller.takeChannelChangeFailure()) {
+            control_action failed = makeAction(control_action_type::channel_change_failed);
+            failed.channelCount = controller.get_channel_count();
+            dispatcher.dispatch(failed);
+        }
         for (std::optional<control_command> command = commands.tryPop(); command.has_value();
              command = commands.tryPop()) {
             dispatcher.dispatch(toAction(*command));
