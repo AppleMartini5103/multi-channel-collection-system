@@ -28,11 +28,11 @@ channel_join_result CaptureStage::join() {
     const capture_clock_t::time_point readStart = capture_clock_t::now();
     std::optional<video_source_info> info;
     video_read_result next;
-    const auto closeQuietly = [&source]() {
+    const auto closeQuietly = [&source, channel]() {
         try {
             source.close();
         } catch (...) {
-            // the source has failed already: nothing more to report
+            LOG_WARN(capture, sys, "source close failed after a failed join channel={}", channel);
         }
     };
     try {
@@ -107,7 +107,7 @@ void CaptureStage::run() {
 
     // the first picture is fetched before this channel counts as ready. a camera takes hundreds of
     // milliseconds over it, and ticks that start earlier would pass without a frame of this channel
-    capture_clock_t::time_point readStart = capture_clock_t::now();
+    const capture_clock_t::time_point readStart = capture_clock_t::now();
     video_read_result next;
     try {
         next = source.read();
