@@ -471,7 +471,8 @@ synthetic test pattern; bitrates on camera footage will differ.
 
 One JSON file; the example is [config/collector.example.json](config/collector.example.json). Every
 key, its default and its allowed range are in section 9 of [docs/design.md](docs/design.md). A value
-outside its range is refused with the reason, and the collector does not start.
+outside its range is refused with the reason, and the collector does not start. A key that is not
+known (a misspelt one, for example) is refused the same way and named in the error.
 
 | Section | Keys |
 |---|---|
