@@ -33,6 +33,12 @@ public:
      */
     virtual bool truncate(uint64_t length) = 0;
 
+    /**
+     * @brief makes the operating system hand what was written to the disk, and waits for it
+     * @return false when the disk did not confirm it
+     */
+    virtual bool sync() = 0;
+
     virtual void close() = 0;
 };
 

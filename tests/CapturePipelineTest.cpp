@@ -562,6 +562,10 @@ public:
         return _inner.truncate(length);
     }
 
+    bool sync() override {
+        return _inner.sync();
+    }
+
     void close() override {
         _inner.close();
     }
