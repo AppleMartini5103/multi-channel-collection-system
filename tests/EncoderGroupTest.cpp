@@ -34,6 +34,9 @@ struct meeting {
     size_t inside = 0;
     bool met = false;
     std::atomic<int> timedOut{0};
+    // an encoder the group gave up is destroyed by it: what happened to it is noted here
+    std::atomic<int> closedTotal{0};
+    std::atomic<int> destroyedTotal{0};
 };
 
 class FakeEncoder final : public IEncoder {
@@ -41,6 +44,10 @@ public:
     FakeEncoder(std::shared_ptr<meeting> shared, size_t channel)
         : _meeting(std::move(shared))
         , _channel(channel) {
+    }
+
+    ~FakeEncoder() override {
+        _meeting->destroyedTotal.fetch_add(1);
     }
 
     const char* get_name() const override {
@@ -91,6 +98,7 @@ public:
 
     void close() override {
         closed = true;
+        _meeting->closedTotal.fetch_add(1);
     }
 
     // written by the thread of the group, read by the test after encodeSet() returned or the group stopped
@@ -110,13 +118,15 @@ struct fixture {
     std::vector<FakeEncoder*> fakes;  // owned by the group
     std::unique_ptr<EncoderGroup> group;
 
-    explicit fixture(size_t channels = CHANNELS) {
+    // emptySlots: channels after the encoders that the group has room for and no encoder
+    explicit fixture(size_t channels = CHANNELS, size_t emptySlots = 0) {
         std::vector<std::unique_ptr<IEncoder>> encoders;
         for (size_t channel = 0; channel < channels; ++channel) {
             std::unique_ptr<FakeEncoder> fake = std::make_unique<FakeEncoder>(shared, channel);
             fakes.push_back(fake.get());
             encoders.push_back(std::move(fake));
         }
+        encoders.resize(channels + emptySlots);
         group = std::make_unique<EncoderGroup>(std::move(encoders));
     }
 };
@@ -276,4 +286,130 @@ TEST_CASE("EncoderGroup with no encoder does nothing and ends cleanly") {
     REQUIRE(outputs.empty());
     REQUIRE_FALSE(setup.group->encodeSet(makeJobs(0, 1), outputs));
     REQUIRE(setup.group->get_channel_count() == 0);
+}
+
+TEST_CASE("EncoderGroup has room for a channel without an encoder and refuses a job for it") {
+    fixture setup(3, 1);
+    REQUIRE(setup.group->get_channel_count() == 4);
+    REQUIRE(setup.group->hasEncoder(2));
+    REQUIRE_FALSE(setup.group->hasEncoder(3));
+    REQUIRE_FALSE(setup.group->hasEncoder(4));
+
+    std::vector<std::vector<encoded_packet>> outputs;
+    REQUIRE(setup.group->encodeSet(makeJobs(0, 3), outputs));
+    REQUIRE(outputs.size() == 4);
+    REQUIRE(outputs[2].size() == 1);
+    REQUIRE(outputs[3].empty());
+    // P3: a job for the channel that has no encoder
+    REQUIRE_FALSE(setup.group->encodeSet(makeJobs(1, 4), outputs));
+    for (FakeEncoder* fake : setup.fakes) {
+        REQUIRE(fake->ticks == std::vector<uint64_t>{0});
+    }
+
+    setup.group->stop();
+    std::vector<encoded_packet> held;
+    REQUIRE_FALSE(setup.group->flush(3, held));
+    setup.group->closeAll();
+    REQUIRE(setup.shared->closedTotal.load() == 3);
+}
+
+TEST_CASE("EncoderGroup takes an encoder for an empty channel and encodes with it on a thread of its own") {
+    fixture setup(3, 1);
+    std::vector<std::vector<encoded_packet>> outputs;
+    // sets go by before the channel comes: the new thread must not take a job of theirs
+    REQUIRE(setup.group->encodeSet(makeJobs(0, 3), outputs));
+    REQUIRE(setup.group->encodeSet(makeJobs(1, 3), outputs));
+
+    std::unique_ptr<FakeEncoder> added = std::make_unique<FakeEncoder>(setup.shared, 3);
+    FakeEncoder* fourth = added.get();
+    REQUIRE(setup.group->attach(3, std::move(added)));
+    REQUIRE(setup.group->hasEncoder(3));
+
+    // all four meet inside encode(): the new one runs at the same time as the others
+    setup.shared->expected = 4;
+    REQUIRE(setup.group->encodeSet(makeJobs(2, 4), outputs));
+    REQUIRE(setup.shared->timedOut.load() == 0);
+    REQUIRE(outputs[3].size() == 1);
+    REQUIRE((*outputs[3][0].data)[0] == 3);
+    REQUIRE(fourth->ticks == std::vector<uint64_t>{2});
+    REQUIRE(fourth->threads.size() == 1);
+    REQUIRE(fourth->threads[0] != std::this_thread::get_id());
+    for (size_t channel = 0; channel < 3; ++channel) {
+        REQUIRE(fourth->threads[0] != setup.fakes[channel]->threads[0]);
+    }
+}
+
+TEST_CASE("EncoderGroup refuses an encoder for a channel that has one, that does not exist, or that is none") {
+    fixture setup(3, 1);
+    REQUIRE_FALSE(setup.group->attach(2, std::make_unique<FakeEncoder>(setup.shared, 2)));
+    REQUIRE_FALSE(setup.group->attach(4, std::make_unique<FakeEncoder>(setup.shared, 4)));
+    REQUIRE_FALSE(setup.group->attach(3, nullptr));
+    REQUIRE_FALSE(setup.group->hasEncoder(3));
+    // the refused encoders were not kept
+    REQUIRE(setup.shared->destroyedTotal.load() == 2);
+    std::vector<std::vector<encoded_packet>> outputs;
+    REQUIRE(setup.group->encodeSet(makeJobs(0, 3), outputs));
+}
+
+TEST_CASE("EncoderGroup gives up a channel: its thread ends, what its encoder held comes out, the encoder is closed") {
+    fixture setup;
+    std::vector<std::vector<encoded_packet>> outputs;
+    REQUIRE(setup.group->encodeSet(makeJobs(0), outputs));
+
+    std::vector<encoded_packet> held;
+    REQUIRE(setup.group->detach(3, held));
+    // the fake hands back one packet with this tick when it is flushed
+    REQUIRE(held.size() == 1);
+    REQUIRE(held[0].tick == 9999);
+    REQUIRE(setup.shared->closedTotal.load() == 1);
+    REQUIRE(setup.shared->destroyedTotal.load() == 1);
+    REQUIRE_FALSE(setup.group->hasEncoder(3));
+
+    // the others go on, and a job for the channel that left is refused
+    REQUIRE_FALSE(setup.group->encodeSet(makeJobs(1), outputs));
+    REQUIRE(setup.group->encodeSet(makeJobs(1, 3), outputs));
+    REQUIRE(outputs[0].size() == 1);
+    REQUIRE(outputs[3].empty());
+
+    // nothing to give up twice, and nothing outside the group
+    REQUIRE_FALSE(setup.group->detach(3, held));
+    REQUIRE_FALSE(setup.group->detach(7, held));
+    REQUIRE(held.size() == 1);
+}
+
+TEST_CASE("EncoderGroup takes a channel back after it gave it up") {
+    fixture setup;
+    std::vector<std::vector<encoded_packet>> outputs;
+    REQUIRE(setup.group->encodeSet(makeJobs(0), outputs));
+    std::vector<encoded_packet> held;
+    REQUIRE(setup.group->detach(3, held));
+    REQUIRE(setup.group->encodeSet(makeJobs(1, 3), outputs));
+
+    std::unique_ptr<FakeEncoder> again = std::make_unique<FakeEncoder>(setup.shared, 3);
+    FakeEncoder* fourth = again.get();
+    REQUIRE(setup.group->attach(3, std::move(again)));
+    REQUIRE(setup.group->encodeSet(makeJobs(2), outputs));
+    REQUIRE(setup.group->encodeSet(makeJobs(3), outputs));
+    // only the sets after it came back, each once
+    REQUIRE(fourth->ticks == std::vector<uint64_t>{2, 3});
+    REQUIRE(outputs[3].size() == 1);
+
+    setup.group->stop();
+    held.clear();
+    REQUIRE(setup.group->flush(3, held));
+    REQUIRE(held.size() == 1);
+    setup.group->closeAll();
+    // the one that left, and the four at the end
+    REQUIRE(setup.shared->closedTotal.load() == 5);
+}
+
+TEST_CASE("EncoderGroup reports a channel whose encoder fails to hand back what it held, and still gives it up") {
+    fixture setup;
+    setup.fakes[3]->fault = fake_fault::returns_false;
+    std::vector<encoded_packet> held;
+    REQUIRE_FALSE(setup.group->detach(3, held));
+    REQUIRE_FALSE(setup.group->hasEncoder(3));
+    REQUIRE(setup.shared->closedTotal.load() == 1);
+    std::vector<std::vector<encoded_packet>> outputs;
+    REQUIRE(setup.group->encodeSet(makeJobs(0, 3), outputs));
 }
