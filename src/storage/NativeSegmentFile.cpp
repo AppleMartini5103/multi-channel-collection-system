@@ -68,6 +68,11 @@ bool NativeSegmentFile::truncate(uint64_t length) {
     return SetFilePointerEx(_handle, position, nullptr, FILE_BEGIN) != 0 && SetEndOfFile(_handle) != 0;
 }
 
+bool NativeSegmentFile::sync() {
+    // the data and the metadata of this file. the entry in the folder goes with it
+    return isOpen() && FlushFileBuffers(_handle) != 0;
+}
+
 void NativeSegmentFile::close() {
     if (isOpen()) {
         CloseHandle(_handle);
@@ -78,7 +83,8 @@ void NativeSegmentFile::close() {
 #else
 
 NativeSegmentFile::NativeSegmentFile()
-    : _descriptor(CLOSED_DESCRIPTOR) {
+    : _descriptor(CLOSED_DESCRIPTOR)
+    , _isDirectorySynced(false) {
 }
 
 bool NativeSegmentFile::isOpen() const {
@@ -89,6 +95,8 @@ bool NativeSegmentFile::open(const std::filesystem::path& path) {
     close();
     // O_CLOEXEC: a child process does not inherit the file
     _descriptor = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, FILE_MODE);
+    _directory = path.parent_path();
+    _isDirectorySynced = false;
     return isOpen();
 }
 
@@ -116,6 +124,26 @@ bool NativeSegmentFile::truncate(uint64_t length) {
     }
     const off_t end = static_cast<off_t>(length);
     return ::ftruncate(_descriptor, end) == 0 && ::lseek(_descriptor, end, SEEK_SET) == end;
+}
+
+bool NativeSegmentFile::sync() {
+    if (!isOpen() || ::fsync(_descriptor) != 0) {
+        return false;
+    }
+    if (_isDirectorySynced) {
+        return true;
+    }
+    // fsync of a file does not promise that its name is on the disk: the name is an entry of the
+    // folder, and the folder is flushed on its own
+    const std::filesystem::path folder = _directory.empty() ? std::filesystem::path(".") : _directory;
+    const int directory = ::open(folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (directory == CLOSED_DESCRIPTOR) {
+        return false;
+    }
+    const bool synced = ::fsync(directory) == 0;
+    ::close(directory);
+    _isDirectorySynced = synced;
+    return synced;
 }
 
 void NativeSegmentFile::close() {

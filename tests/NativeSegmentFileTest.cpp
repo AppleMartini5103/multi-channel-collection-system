@@ -115,3 +115,21 @@ TEST_CASE("NativeSegmentFile writes nothing for an empty buffer and reports succ
     file.close();
     REQUIRE(std::filesystem::file_size(path) == 0);
 }
+
+TEST_CASE("NativeSegmentFile hands an open file to the disk and refuses a closed one") {
+    TempDirectory directory("collector_native_file_sync");
+    const std::filesystem::path path = directory.get_path() / "a.bin";
+    NativeSegmentFile file;
+
+    REQUIRE_FALSE(file.sync());
+    REQUIRE(file.open(path));
+    REQUIRE(file.sync());  // an empty file
+    REQUIRE(file.write({1, 2, 3}));
+    REQUIRE(file.sync());
+    REQUIRE(file.sync());  // twice in a row
+    REQUIRE(file.write({4}));
+    file.close();
+    REQUIRE_FALSE(file.sync());
+
+    REQUIRE(readAll(path) == std::vector<uint8_t>{1, 2, 3, 4});
+}

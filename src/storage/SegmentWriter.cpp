@@ -169,9 +169,18 @@ bool SegmentWriter::dropPacket() {
 }
 
 void SegmentWriter::closeSegment(std::vector<segment_record>& closed) {
+    // design 4.17: a closed file is on the disk, not only in the cache of the operating system.
+    // the record goes to the index after this, so the index never names a file that may vanish
+    const std::chrono::steady_clock::time_point syncStart = std::chrono::steady_clock::now();
+    if (!_file->sync()) {
+        LOG_ERROR(store, sys, "sync failed channel={} file={}", _config.channel, _current.fileName);
+    }
+    const int64_t syncMicros =
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - syncStart).count();
     _file->close();
     _isOpen = false;
-    LOG_INFO(store, life, "segment closed channel={} segment={} file={} packets={} bytes={}", _config.channel,
-             _current.segment, _current.fileName, _current.packetCount, _current.byteCount);
+    LOG_INFO(store, life, "segment closed channel={} segment={} file={} packets={} bytes={} sync_us={}",
+             _config.channel, _current.segment, _current.fileName, _current.packetCount, _current.byteCount,
+             syncMicros);
     closed.push_back(_current);
 }

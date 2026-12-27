@@ -69,6 +69,9 @@ struct file_script {
     int openCalls = 0;
     int writeCalls = 0;
     int closeCalls = 0;
+    int syncCalls = 0;
+    bool failSync = false;
+    std::vector<std::string> calls;  // open, sync and close in the order they came
     std::vector<uint64_t> truncatedTo;
     int failOpenFrom = -1;   // open call number (from 1) at which opening starts to fail; -1 never
     int failOpenUntil = -1;  // last open call number that fails; -1 means every later one fails too
@@ -94,7 +97,14 @@ public:
             return false;
         }
         const std::ofstream marker(path);
+        _script->calls.emplace_back("open");
         return true;
+    }
+
+    bool sync() override {
+        _script->syncCalls += 1;
+        _script->calls.emplace_back("sync");
+        return !_script->failSync;
     }
 
     bool write(const std::vector<uint8_t>& /*bytes*/) override {
@@ -109,6 +119,7 @@ public:
 
     void close() override {
         _script->closeCalls += 1;
+        _script->calls.emplace_back("close");
     }
 
 private:
@@ -394,4 +405,54 @@ TEST_CASE("SegmentWriter writes a real file again after the directory comes back
     REQUIRE(closed.size() == 1);
     REQUIRE(closed[0].packetCount == 2);
     REQUIRE(std::filesystem::file_size(target / closed[0].fileName) == 2 * TEST_PACKET_BYTES);
+}
+
+TEST_CASE("SegmentWriter hands a file to the disk before it closes it, at a boundary and at the end") {
+    TempDirectory directory("collector_segment_writer_sync");
+    const std::shared_ptr<file_script> script = std::make_shared<file_script>();
+    SegmentWriter writer(makeScriptedConfig(directory.get_path(), script));
+    std::vector<segment_record> closed;
+
+    REQUIRE(writer.write(makePacket(0, true), closed));
+    REQUIRE(writer.write(makePacket(1, false), closed));
+    REQUIRE(script->syncCalls == 0);  // not per packet
+
+    REQUIRE(writer.write(makePacket(TEST_SEGMENT_TICKS, true), closed));
+    REQUIRE(script->calls == std::vector<std::string>{"open", "sync", "close", "open"});
+
+    writer.close(closed);
+    REQUIRE(script->calls == std::vector<std::string>{"open", "sync", "close", "open", "sync", "close"});
+    REQUIRE(closed.size() == 2);
+}
+
+TEST_CASE("SegmentWriter hands the kept part of a failed file to the disk, and nothing of a removed one") {
+    TempDirectory directory("collector_segment_writer_sync_fail");
+    const std::shared_ptr<file_script> script = std::make_shared<file_script>();
+    script->failWriteFrom = 2;
+    script->failWriteUntil = 3;
+    SegmentWriter writer(makeScriptedConfig(directory.get_path(), script));
+    std::vector<segment_record> closed;
+
+    REQUIRE(writer.write(makePacket(0, true), closed));
+    REQUIRE_FALSE(writer.write(makePacket(1, false), closed));
+    REQUIRE(script->calls == std::vector<std::string>{"open", "sync", "close"});
+
+    // the next file fails on its first write: it is removed, so there is nothing to keep
+    REQUIRE_FALSE(writer.write(makePacket(2, true), closed));
+    REQUIRE(script->calls == std::vector<std::string>{"open", "sync", "close", "open", "close"});
+}
+
+TEST_CASE("SegmentWriter still closes and records a file the disk did not confirm") {
+    TempDirectory directory("collector_segment_writer_sync_refused");
+    const std::shared_ptr<file_script> script = std::make_shared<file_script>();
+    script->failSync = true;
+    SegmentWriter writer(makeScriptedConfig(directory.get_path(), script));
+    std::vector<segment_record> closed;
+
+    REQUIRE(writer.write(makePacket(0, true), closed));
+    writer.close(closed);
+    REQUIRE(script->closeCalls == 1);
+    REQUIRE(closed.size() == 1);
+    REQUIRE(closed[0].packetCount == 1);
+    REQUIRE(writer.isStoring());
 }
