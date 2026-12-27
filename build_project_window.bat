@@ -10,6 +10,24 @@ REM   build_project_window.bat rebuild    wipe build\ first
 set SCRIPT_DIR=%~dp0
 cd /d "%SCRIPT_DIR%"
 
+REM The compiler writes its "including file" notes in the code page of the console, and Ninja
+REM finds the headers a source depends on by the wording CMake recorded when it configured.
+REM A build under another code page than the configure does not see the notes, records no
+REM header and then misses every header edit. So the whole script runs under one code page,
+REM and the code page of the caller is put back at the end.
+set BUILD_CODE_PAGE=65001
+set ORIGINAL_CODE_PAGE=
+for /f "tokens=2 delims=:" %%C in ('chcp') do set "ORIGINAL_CODE_PAGE=%%C"
+if defined ORIGINAL_CODE_PAGE set "ORIGINAL_CODE_PAGE=%ORIGINAL_CODE_PAGE: =%"
+if defined ORIGINAL_CODE_PAGE set "ORIGINAL_CODE_PAGE=%ORIGINAL_CODE_PAGE:.=%"
+chcp %BUILD_CODE_PAGE% >nul
+
+call :main %*
+set RESULT=%errorlevel%
+if defined ORIGINAL_CODE_PAGE chcp %ORIGINAL_CODE_PAGE% >nul
+exit /b %RESULT%
+
+:main
 echo [1/4] Locating Visual Studio...
 set "VSWHERE_DIR=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer"
 if not exist "%VSWHERE_DIR%\vswhere.exe" (
@@ -31,11 +49,17 @@ if errorlevel 1 (
 )
 set PATH=%VS_ROOT%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;%VS_ROOT%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%
 
-if /i "%1"=="rebuild" (
-    echo [2/4] Cleaning build directory...
+REM A build directory without the mark was configured by an older script, maybe under another
+REM code page: its record of the headers cannot be trusted, so it is made again once.
+set "CODE_PAGE_MARK=build\.configured_under_code_page_%BUILD_CODE_PAGE%"
+set CLEAN_REASON=
+if /i "%1"=="rebuild" set "CLEAN_REASON=rebuild was asked for"
+if not defined CLEAN_REASON if exist build if not exist "%CODE_PAGE_MARK%" set "CLEAN_REASON=build\ was not configured by this script under code page %BUILD_CODE_PAGE%"
+if defined CLEAN_REASON (
+    echo [2/4] Cleaning build directory: !CLEAN_REASON!...
     if exist build rmdir /s /q build
 ) else (
-    echo [2/4] Keeping build directory. Use "rebuild" after editing a header if results look stale.
+    echo [2/4] Keeping build directory.
 )
 
 echo [3/4] Configuring and building...
@@ -44,6 +68,7 @@ if errorlevel 1 (
     echo [ERROR] Configure failed.
     exit /b 1
 )
+type nul > "%CODE_PAGE_MARK%"
 cmake --build build
 if errorlevel 1 (
     echo [ERROR] Build failed.

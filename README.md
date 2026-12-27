@@ -102,6 +102,13 @@ they run from an ordinary prompt (cmd or PowerShell; not from inside Git Bash, w
 confuses the MSYS2 shell the script starts). x264 and FFmpeg are built in `C:\cs3p` and then copied into
 `3rdparty/_install/`, because their make files do not survive a path with spaces.
 
+`build_project_window.bat` configures and builds under code page 65001 and puts the console back
+afterwards. The compiler writes its "including file" notes in the code page of the console, and Ninja
+knows which headers a source depends on only from those notes; a build under another code page than
+the configure records no header and then misses header edits. A `build\` folder the script did not
+configure is made again once. Running `cmake --build build` by hand is safe only from a console under
+the same code page (`chcp 65001`).
+
 ### Linux (Ubuntu 24.04 x64)
 
 ```bash
