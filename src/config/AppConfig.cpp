@@ -1,8 +1,12 @@
 #include "config/AppConfig.h"
 
+#include <algorithm>
 #include <charconv>
 #include <fstream>
+#include <initializer_list>
+#include <optional>
 #include <sstream>
+#include <string_view>
 #include <system_error>
 
 #include <nlohmann/json.hpp>
@@ -110,6 +114,26 @@ bool readRange(const json_t& sensor, const char* name, value_range& range) {
            range.maximum <= MAX_SENSOR_MAGNITUDE;
 }
 
+// the first key of the object that is not in the list, as "prefix.key". a key that is not known is
+// refused instead of ignored: a misspelt key would otherwise run with its default and say nothing
+// (user decision 2026-12-27)
+std::optional<std::string> findUnknownKey(const json_t& object, const std::string& prefix,
+                                          std::initializer_list<std::string_view> known) {
+    if (!object.is_object()) {
+        return std::nullopt;
+    }
+    for (const auto& item : object.items()) {
+        if (std::find(known.begin(), known.end(), item.key()) == known.end()) {
+            return prefix.empty() ? item.key() : prefix + "." + item.key();
+        }
+    }
+    return std::nullopt;
+}
+
+config_load_result refuseUnknownKey(const std::string& name) {
+    return refuse("unknown key " + name);
+}
+
 // the section of the document with this name, or an empty object when it is absent
 json_t section(const json_t& document, const char* name) {
     if (!document.contains(name)) {
@@ -139,12 +163,24 @@ config_load_result parseAppConfig(const std::string& text) {
             return refuse("the top level must be an object");
         }
 
+        if (const std::optional<std::string> unknown =
+                findUnknownKey(document, "",
+                               {"collector_id", "capture", "encoder", "storage", "queue", "shutdown", "status", "mqtt",
+                                "tls", "sensor"})) {
+            return refuseUnknownKey(*unknown);
+        }
         config.collectorId = document.value("collector_id", config.collectorId);
         if (!isValidCollectorId(config.collectorId)) {
             return refuse("collector_id must be 1 to 64 characters of letters, digits, '_' or '-'");
         }
 
         const json_t capture = section(document, "capture");
+        if (const std::optional<std::string> unknown =
+                findUnknownKey(capture, "capture",
+                               {"fps", "decoder_threads", "release_wait_ms", "read_ahead_frames",
+                                "jitter_buffer_frames", "channels"})) {
+            return refuseUnknownKey(*unknown);
+        }
         config.fps = capture.value("fps", config.fps);
         if (!isValidCaptureFps(config.fps)) {
             return refuse("capture.fps must be between 20 and 30");
@@ -179,6 +215,10 @@ config_load_result parseAppConfig(const std::string& text) {
             return refuse("capture.channels must have 3 or 4 entries");
         }
         for (const json_t& entry : channels) {
+            if (const std::optional<std::string> unknown =
+                    findUnknownKey(entry, "capture.channels[]", {"type", "path", "loop", "backend"})) {
+                return refuseUnknownKey(*unknown);
+            }
             channel_config channel;
             if (!parseSourceType(entry.value("type", std::string("file")), channel.type)) {
                 return refuse("capture.channels[].type must be file, webcam or network");
@@ -207,6 +247,10 @@ config_load_result parseAppConfig(const std::string& text) {
         }
 
         const json_t encoder = section(document, "encoder");
+        if (const std::optional<std::string> unknown =
+                findUnknownKey(encoder, "encoder", {"backend", "preset", "zerolatency", "threads"})) {
+            return refuseUnknownKey(*unknown);
+        }
         config.encoderPreset = encoder.value("preset", config.encoderPreset);
         if (config.encoderPreset.empty()) {
             return refuse("encoder.preset must not be empty");
@@ -224,6 +268,10 @@ config_load_result parseAppConfig(const std::string& text) {
         }
 
         const json_t storage = section(document, "storage");
+        if (const std::optional<std::string> unknown =
+                findUnknownKey(storage, "storage", {"output_dir", "segment_seconds", "cut_mode"})) {
+            return refuseUnknownKey(*unknown);
+        }
         const std::string outputDir = storage.value("output_dir", config.outputDir.string());
         if (outputDir.empty()) {
             return refuse("storage.output_dir must not be empty");
@@ -238,6 +286,10 @@ config_load_result parseAppConfig(const std::string& text) {
         }
 
         const json_t queue = section(document, "queue");
+        if (const std::optional<std::string> unknown =
+                findUnknownKey(queue, "queue", {"backend", "frame_sets", "packets"})) {
+            return refuseUnknownKey(*unknown);
+        }
         config.queueFrameSets = queue.value("frame_sets", config.queueFrameSets);
         if (config.queueFrameSets < 1 || config.queueFrameSets > MAX_QUEUE_FRAME_SETS) {
             return refuse("queue.frame_sets must be between 1 and 1024");
@@ -258,6 +310,9 @@ config_load_result parseAppConfig(const std::string& text) {
         }
 
         const json_t shutdown = section(document, "shutdown");
+        if (const std::optional<std::string> unknown = findUnknownKey(shutdown, "shutdown", {"drain_limit_ms"})) {
+            return refuseUnknownKey(*unknown);
+        }
         const int64_t drainLimitMs = shutdown.value("drain_limit_ms", static_cast<int64_t>(config.drainLimit.count()));
         if (drainLimitMs < 0 || drainLimitMs > MAX_DRAIN_LIMIT_MS) {
             return refuse("shutdown.drain_limit_ms must be between 0 and 600000");
@@ -265,6 +320,11 @@ config_load_result parseAppConfig(const std::string& text) {
         config.drainLimit = std::chrono::milliseconds(drainLimitMs);
 
         const json_t status = section(document, "status");
+        if (const std::optional<std::string> unknown = findUnknownKey(
+                status, "status",
+                {"server_url", "http_client", "period_s", "connect_timeout_ms", "read_timeout_ms", "retry_delay_s"})) {
+            return refuseUnknownKey(*unknown);
+        }
         config.statusServerUrl = status.value("server_url", config.statusServerUrl);
         if (!config.statusServerUrl.empty() && !parseServerUrl(config.statusServerUrl).has_value()) {
             return refuse("status.server_url must be empty, http://host[:port] or https://host[:port]");
@@ -301,6 +361,10 @@ config_load_result parseAppConfig(const std::string& text) {
         config.statusRetryDelay = std::chrono::seconds(retryS);
 
         const json_t mqtt = section(document, "mqtt");
+        if (const std::optional<std::string> unknown =
+                findUnknownKey(mqtt, "mqtt", {"broker_url", "client_id", "status_topic", "control_topic"})) {
+            return refuseUnknownKey(*unknown);
+        }
         config.mqttBrokerUrl = mqtt.value("broker_url", config.mqttBrokerUrl);
         if (!config.mqttBrokerUrl.empty() && !parseBrokerUrl(config.mqttBrokerUrl).has_value()) {
             return refuse("mqtt.broker_url must be empty, tcp://host[:port] or ssl://host[:port]");
@@ -319,6 +383,9 @@ config_load_result parseAppConfig(const std::string& text) {
         }
 
         const json_t tls = section(document, "tls");
+        if (const std::optional<std::string> unknown = findUnknownKey(tls, "tls", {"ca_file"})) {
+            return refuseUnknownKey(*unknown);
+        }
         config.tlsCaFile = tls.value("ca_file", std::string());
         const std::optional<server_address> statusServer = parseServerUrl(config.statusServerUrl);
         const std::optional<server_address> broker = parseBrokerUrl(config.mqttBrokerUrl);
@@ -328,6 +395,11 @@ config_load_result parseAppConfig(const std::string& text) {
         }
 
         const json_t sensor = section(document, "sensor");
+        if (const std::optional<std::string> unknown = findUnknownKey(
+                sensor, "sensor",
+                {"type", "path", "loop", "period_ms", "seed", "temperature", "humidity", "acceleration"})) {
+            return refuseUnknownKey(*unknown);
+        }
         const std::string sensorType = sensor.value("type", std::string("simulated"));
         if (sensorType == "simulated") {
             config.sensorType = sensor_source_type::simulated;
@@ -350,6 +422,15 @@ config_load_result parseAppConfig(const std::string& text) {
             return refuse("sensor.seed must be an unsigned integer");
         }
         config.sensorSeed = sensor.value("seed", config.sensorSeed);
+        for (const char* const name : {"temperature", "humidity", "acceleration"}) {
+            if (!sensor.contains(name)) {
+                continue;
+            }
+            if (const std::optional<std::string> unknown =
+                    findUnknownKey(sensor.at(name), std::string("sensor.") + name, {"min", "max"})) {
+                return refuseUnknownKey(*unknown);
+            }
+        }
         if (!readRange(sensor, "temperature", config.sensorTemperature) ||
             !readRange(sensor, "humidity", config.sensorHumidity) ||
             !readRange(sensor, "acceleration", config.sensorAcceleration)) {
