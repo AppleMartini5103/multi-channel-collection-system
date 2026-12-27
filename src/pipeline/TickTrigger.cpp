@@ -127,10 +127,10 @@ void TickTrigger::run() {
     }
 }
 
-uint64_t TickTrigger::get_delayedTotal() const {
+uint64_t TickTrigger::get_delayed_total() const {
     return _delayedTotal.load();
 }
 
-uint64_t TickTrigger::get_unwaitedTotal() const {
+uint64_t TickTrigger::get_unwaited_total() const {
     return _unwaitedTotal.load();
 }

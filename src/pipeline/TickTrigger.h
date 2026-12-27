@@ -63,8 +63,8 @@ public:
      */
     std::optional<uint64_t> waitForTick(uint64_t minTick);
 
-    uint64_t get_delayedTotal() const;
-    uint64_t get_unwaitedTotal() const;
+    uint64_t get_delayed_total() const;
+    uint64_t get_unwaited_total() const;
 
 private:
     void run();

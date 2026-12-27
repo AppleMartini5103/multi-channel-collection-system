@@ -140,3 +140,33 @@ TEST_CASE("TickTrigger wakes a waiting thread when it is stopped") {
     trigger.stop();
     trigger.stop();
 }
+
+TEST_CASE("TickTrigger counts nothing as late before it has released a tick") {
+    // the first tick is a minute away
+    const FrameClock clock(capture_clock_t::now() + std::chrono::seconds(60), TEST_FPS);
+    TickTrigger trigger(clock, 1, std::chrono::nanoseconds(0));
+    REQUIRE(trigger.get_delayed_total() == 0);
+    REQUIRE(trigger.get_unwaited_total() == 0);
+    trigger.start();
+    trigger.stop();
+    REQUIRE(trigger.get_delayed_total() == 0);
+    REQUIRE(trigger.get_unwaited_total() == 0);
+}
+
+TEST_CASE("TickTrigger counts the ticks it released without every thread, and none as delayed when it never waits") {
+    // two threads are expected and one comes: with no wait limit every tick goes out without the other
+    const FrameClock clock(capture_clock_t::now() + START_LEAD, TEST_FPS);
+    TickTrigger trigger(clock, 2, std::chrono::nanoseconds(0));
+    trigger.start();
+
+    uint64_t next = 0;
+    for (int round = 0; round < 3; ++round) {
+        const std::optional<uint64_t> tick = trigger.waitForTick(next);
+        REQUIRE(tick.has_value());
+        next = *tick + 1;
+    }
+    trigger.stop();
+
+    REQUIRE(trigger.get_unwaited_total() >= 3);
+    REQUIRE(trigger.get_delayed_total() == 0);
+}
