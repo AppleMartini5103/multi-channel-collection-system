@@ -1,0 +1,5 @@
+size,channels_of_size,decoder_threads,preset,queue_backend,seconds,elapsed_s,exit,verified,locked,rejected,worst_offset_us,delayed_ticks,unwaited_ticks,tick_missed,frame_dropped,frame_high,packet_dropped,packet_high,stored_packets,write_failures,avg_cores,peak_mem_mb,stored_mb,encoder_threads,collector,tick_wait,worst_lateness_us
+1920x1080,4,1,veryfast,mutex,240,241.5,0,7195,7195,0,216,15,0,0,0,4,0,26,28780,0,2.42,1704,527,0,collector,spin,218
+1920x1080,4,1,veryfast,mutex,240,241.6,0,7197,7197,0,316,0,0,0,0,4,0,28,28788,0,2.26,1706,527,0,collector,sleep,2494
+1920x1080,4,1,veryfast,mutex,240,241.5,0,7196,7196,0,99,31,0,0,0,4,0,26,28784,0,2.42,1706,527,0,collector,spin,281
+1920x1080,4,1,veryfast,mutex,240,240.5,0,7194,7194,0,200,0,0,0,0,4,0,26,28776,0,2.27,1697,527,0,collector,sleep,2115
