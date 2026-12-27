@@ -244,3 +244,300 @@ TEST_CASE("LockFreeStageQueue has no room once it is closed, even when it is emp
     queue.close();
     REQUIRE_FALSE(queue.waitForRoom(std::chrono::milliseconds(0)));
 }
+
+namespace {
+
+constexpr int PRODUCER_COUNT = 4;
+constexpr int ITEMS_PER_PRODUCER = 20000;
+// more producers than the queue has spare nodes
+constexpr int CROWD_COUNT = 32;
+constexpr int ITEMS_PER_CROWD_PRODUCER = 2000;
+
+// an item that tells who made it and in which order
+struct tagged_item {
+    int producer = 0;
+    int sequence = 0;
+};
+
+// one mark for each item of each producer: set once, by whoever ends up holding the item
+class SeenMarks {
+public:
+    SeenMarks(int producers, int itemsPerProducer)
+        : _itemsPerProducer(itemsPerProducer)
+        , _marks(static_cast<size_t>(producers) * static_cast<size_t>(itemsPerProducer)) {
+        for (std::atomic<int>& mark : _marks) {
+            mark.store(0);
+        }
+    }
+
+    void mark(const tagged_item& item) {
+        _marks[static_cast<size_t>(item.producer) * static_cast<size_t>(_itemsPerProducer) +
+               static_cast<size_t>(item.sequence)]
+            .fetch_add(1);
+    }
+
+    // items seen exactly once, and items seen more than once
+    void count(uint64_t& once, uint64_t& repeated) const {
+        once = 0;
+        repeated = 0;
+        for (const std::atomic<int>& mark : _marks) {
+            const int times = mark.load();
+            if (times == 1) {
+                once += 1;
+            } else if (times > 1) {
+                repeated += 1;
+            }
+        }
+    }
+
+private:
+    int _itemsPerProducer;
+    std::vector<std::atomic<int>> _marks;
+};
+
+}  // namespace
+
+TEST_CASE("LockFreeStageQueue loses nothing and keeps each producer's order below the ceiling") {
+    // the ceiling is never reached, so every item must come out
+    LockFreeStageQueue<tagged_item> queue(static_cast<size_t>(PRODUCER_COUNT) * ITEMS_PER_PRODUCER,
+                                          overflow_policy::drop_oldest);
+
+    std::atomic<int> received{0};
+    std::atomic<int> outOfOrder{0};
+    std::thread consumer([&queue, &received, &outOfOrder]() {
+        std::vector<int> next(PRODUCER_COUNT, 0);
+        while (std::optional<tagged_item> item = queue.popWait()) {
+            if (item->sequence != next[static_cast<size_t>(item->producer)]) {
+                outOfOrder += 1;
+            }
+            next[static_cast<size_t>(item->producer)] = item->sequence + 1;
+            received += 1;
+        }
+    });
+
+    std::vector<std::thread> producers;
+    producers.reserve(PRODUCER_COUNT);
+    for (int producer = 0; producer < PRODUCER_COUNT; ++producer) {
+        producers.emplace_back([&queue, producer]() {
+            for (int sequence = 0; sequence < ITEMS_PER_PRODUCER; ++sequence) {
+                queue.push(tagged_item{producer, sequence});
+            }
+        });
+    }
+    for (std::thread& producer : producers) {
+        producer.join();
+    }
+    queue.close();
+    consumer.join();
+
+    REQUIRE(received == PRODUCER_COUNT * ITEMS_PER_PRODUCER);
+    REQUIRE(outOfOrder == 0);
+    const stage_queue_stats stats = queue.get_stats();
+    REQUIRE(stats.droppedTotal == 0);
+    REQUIRE(stats.rejectedTotal == 0);
+    REQUIRE(stats.size == 0);
+}
+
+TEST_CASE("LockFreeStageQueue accounts for every item when one thread makes it overflow") {
+    constexpr int ITEM_COUNT = 1000;
+    LockFreeStageQueue<int> queue(8, overflow_policy::drop_oldest);
+
+    uint64_t evicted = 0;
+    for (int value = 0; value < ITEM_COUNT; ++value) {
+        if (queue.push(value).evicted.has_value()) {
+            evicted += 1;
+        }
+    }
+    queue.close();
+
+    uint64_t popped = 0;
+    while (queue.popWait().has_value()) {
+        popped += 1;
+    }
+    const stage_queue_stats stats = queue.get_stats();
+    REQUIRE(stats.droppedTotal == evicted);
+    REQUIRE(popped + evicted == ITEM_COUNT);
+    REQUIRE(popped == queue.get_capacity());
+    REQUIRE(stats.highWater == queue.get_capacity());
+}
+
+TEST_CASE("LockFreeStageQueue hands every item to exactly one holder when producers overflow it together") {
+    // a small ceiling and a slow consumer: most items are evicted by the producers themselves
+    LockFreeStageQueue<tagged_item> queue(8, overflow_policy::drop_oldest);
+    SeenMarks seen(PRODUCER_COUNT, ITEMS_PER_PRODUCER);
+    std::atomic<uint64_t> refused{0};
+    std::atomic<uint64_t> evictedCount{0};
+    std::atomic<uint64_t> poppedCount{0};
+
+    std::thread consumer([&queue, &seen, &poppedCount]() {
+        while (std::optional<tagged_item> item = queue.popWait()) {
+            seen.mark(*item);
+            poppedCount += 1;
+            std::this_thread::yield();
+        }
+    });
+    std::vector<std::thread> producers;
+    producers.reserve(PRODUCER_COUNT);
+    for (int producer = 0; producer < PRODUCER_COUNT; ++producer) {
+        producers.emplace_back([&queue, &seen, &refused, &evictedCount, producer]() {
+            for (int sequence = 0; sequence < ITEMS_PER_PRODUCER; ++sequence) {
+                const tagged_item item{producer, sequence};
+                stage_push_outcome<tagged_item> outcome = queue.push(item);
+                if (outcome.evicted.has_value()) {
+                    seen.mark(*outcome.evicted);
+                    evictedCount += 1;
+                }
+                if (outcome.result == push_result::rejected) {
+                    // a refused item stays with its producer
+                    seen.mark(item);
+                    refused += 1;
+                }
+            }
+        });
+    }
+    for (std::thread& producer : producers) {
+        producer.join();
+    }
+    queue.close();
+    consumer.join();
+
+    uint64_t once = 0;
+    uint64_t repeated = 0;
+    seen.count(once, repeated);
+    REQUIRE(repeated == 0);
+    REQUIRE(once == static_cast<uint64_t>(PRODUCER_COUNT) * ITEMS_PER_PRODUCER);
+
+    const stage_queue_stats stats = queue.get_stats();
+    REQUIRE(stats.droppedTotal == evictedCount);
+    REQUIRE(stats.poppedTotal == poppedCount);
+    REQUIRE(stats.rejectedTotal == refused);
+    REQUIRE(stats.pushedTotal == stats.poppedTotal + stats.droppedTotal);
+    REQUIRE(stats.size == 0);
+    REQUIRE(stats.droppedTotal > 0);
+}
+
+TEST_CASE("LockFreeStageQueue hands every item to exactly one of several consumers") {
+    constexpr int CONSUMER_COUNT = 3;
+    LockFreeStageQueue<tagged_item> queue(64, overflow_policy::reject);
+    SeenMarks seen(PRODUCER_COUNT, ITEMS_PER_PRODUCER);
+    std::atomic<uint64_t> poppedCount{0};
+
+    std::vector<std::thread> consumers;
+    consumers.reserve(CONSUMER_COUNT);
+    for (int consumer = 0; consumer < CONSUMER_COUNT; ++consumer) {
+        consumers.emplace_back([&queue, &seen, &poppedCount]() {
+            while (std::optional<tagged_item> item = queue.popWait()) {
+                seen.mark(*item);
+                poppedCount += 1;
+            }
+        });
+    }
+    std::vector<std::thread> producers;
+    producers.reserve(PRODUCER_COUNT);
+    for (int producer = 0; producer < PRODUCER_COUNT; ++producer) {
+        producers.emplace_back([&queue, producer]() {
+            for (int sequence = 0; sequence < ITEMS_PER_PRODUCER; ++sequence) {
+                // the policy is reject: come back until the consumers have made room
+                while (queue.push(tagged_item{producer, sequence}).result == push_result::rejected) {
+                    std::this_thread::yield();
+                }
+            }
+        });
+    }
+    for (std::thread& producer : producers) {
+        producer.join();
+    }
+    queue.close();
+    for (std::thread& consumer : consumers) {
+        consumer.join();
+    }
+
+    uint64_t once = 0;
+    uint64_t repeated = 0;
+    seen.count(once, repeated);
+    REQUIRE(repeated == 0);
+    REQUIRE(once == static_cast<uint64_t>(PRODUCER_COUNT) * ITEMS_PER_PRODUCER);
+    REQUIRE(poppedCount == static_cast<uint64_t>(PRODUCER_COUNT) * ITEMS_PER_PRODUCER);
+    REQUIRE(queue.get_stats().size == 0);
+}
+
+TEST_CASE("LockFreeStageQueue loses no accepted item when it is closed while producers push") {
+    constexpr int ROUNDS = 200;
+    for (int round = 0; round < ROUNDS; ++round) {
+        LockFreeStageQueue<int> queue(1024, overflow_policy::reject);
+        std::atomic<uint64_t> accepted{0};
+        std::atomic<bool> go{false};
+
+        std::vector<std::thread> producers;
+        producers.reserve(PRODUCER_COUNT);
+        for (int producer = 0; producer < PRODUCER_COUNT; ++producer) {
+            producers.emplace_back([&queue, &accepted, &go]() {
+                while (!go.load()) {
+                }
+                for (int value = 0; value < 100; ++value) {
+                    if (queue.push(value).result == push_result::accepted) {
+                        accepted += 1;
+                    }
+                }
+            });
+        }
+        uint64_t popped = 0;
+        std::thread consumer([&queue, &popped]() {
+            while (queue.popWait().has_value()) {
+                popped += 1;
+            }
+        });
+        go.store(true);
+        queue.close();
+        for (std::thread& producer : producers) {
+            producer.join();
+        }
+        consumer.join();
+
+        // the consumer was told the end only after the last accepted item
+        REQUIRE(popped == accepted);
+        REQUIRE(queue.get_stats().size == 0);
+    }
+}
+
+TEST_CASE("LockFreeStageQueue stays consistent with more producers than spare nodes") {
+    // capacity 1 and 32 producers: pushes collide, some may find no spare node and be refused
+    LockFreeStageQueue<tagged_item> queue(1, overflow_policy::drop_oldest);
+    SeenMarks seen(CROWD_COUNT, ITEMS_PER_CROWD_PRODUCER);
+    std::atomic<uint64_t> refused{0};
+
+    std::vector<std::thread> producers;
+    producers.reserve(CROWD_COUNT);
+    for (int producer = 0; producer < CROWD_COUNT; ++producer) {
+        producers.emplace_back([&queue, &seen, &refused, producer]() {
+            for (int sequence = 0; sequence < ITEMS_PER_CROWD_PRODUCER; ++sequence) {
+                const tagged_item item{producer, sequence};
+                stage_push_outcome<tagged_item> outcome = queue.push(item);
+                if (outcome.evicted.has_value()) {
+                    seen.mark(*outcome.evicted);
+                }
+                if (outcome.result == push_result::rejected) {
+                    seen.mark(item);
+                    refused += 1;
+                }
+            }
+        });
+    }
+    for (std::thread& producer : producers) {
+        producer.join();
+    }
+    queue.close();
+    while (std::optional<tagged_item> item = queue.popWait()) {
+        seen.mark(*item);
+    }
+
+    uint64_t once = 0;
+    uint64_t repeated = 0;
+    seen.count(once, repeated);
+    REQUIRE(repeated == 0);
+    REQUIRE(once == static_cast<uint64_t>(CROWD_COUNT) * ITEMS_PER_CROWD_PRODUCER);
+    const stage_queue_stats stats = queue.get_stats();
+    REQUIRE(stats.rejectedTotal == refused);
+    REQUIRE(stats.pushedTotal + stats.rejectedTotal == static_cast<uint64_t>(CROWD_COUNT) * ITEMS_PER_CROWD_PRODUCER);
+    REQUIRE(stats.size == 0);
+}
