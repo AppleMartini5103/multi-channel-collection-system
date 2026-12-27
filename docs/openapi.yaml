@@ -273,6 +273,19 @@ components:
           type: integer
           minimum: 0
           description: Frames of this channel waiting to be encoded
+        storing:
+          type: boolean
+          default: true
+          description: >-
+            False from a failed file write of this channel until a keyframe is stored again.
+            A status without this field is read as true
+        write_failures:
+          type: integer
+          minimum: 0
+          default: 0
+          description: >-
+            Packets of this channel that were not stored since the collector started.
+            A status without this field is read as 0
     SyncStatus:
       type: object
       required: [max_offset_ms, locked]
