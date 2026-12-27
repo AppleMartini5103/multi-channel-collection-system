@@ -423,6 +423,7 @@ add_executable(collector_tests
   tests/SensorFileWriterTest.cpp
   tests/ServerUrlTest.cpp
   tests/SimulatedSensorSourceTest.cpp
+  tests/StageQueueFactoryTest.cpp
   tests/StageQueueTest.cpp
   tests/StatusBuilderTest.cpp
   tests/StatusHistoryTest.cpp
