@@ -8,7 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <httplib.h>
 
-#include "network/ServerUrl.h"
+#include "util/ServerUrl.h"
 #include "source/NetworkStreamVideoSource.h"
 
 // integration: the real source against an HTTP server on the loopback interface that hands out

@@ -13,16 +13,6 @@ constexpr int MAX_NAME_ATTEMPTS = 1000;
 
 }  // namespace
 
-const char* toText(segment_cut_mode mode) {
-    switch (mode) {
-        case segment_cut_mode::force_keyframe:
-            return "force_keyframe";
-        case segment_cut_mode::plain_cut:
-            return "plain_cut";
-    }
-    return "unknown";
-}
-
 SegmentWriter::SegmentWriter(const segment_writer_config& config)
     : _config(config)
     , _isOpen(false) {

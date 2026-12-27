@@ -6,7 +6,7 @@
 #include <memory>
 #include <string>
 
-#include "network/ServerUrl.h"
+#include "util/ServerUrl.h"
 
 // times and quality of service: user decision 2026-11-29
 // user decision 2026-11-29: keepalive 20 s, the wait before a reconnect doubles from 2 s up to 30 s

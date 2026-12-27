@@ -6,7 +6,7 @@
 #include <optional>
 #include <string>
 
-#include "network/ServerUrl.h"
+#include "util/ServerUrl.h"
 #include "source/FfmpegReader.h"
 #include "source/IVideoSource.h"
 

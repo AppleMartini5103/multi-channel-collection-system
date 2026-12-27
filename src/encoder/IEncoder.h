@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "source/IVideoSource.h"
+#include "model/DecodedPicture.h"
 
 struct encoder_config {
     int width = 0;

@@ -4,7 +4,7 @@
 #include <string>
 
 #include "network/IStatusSender.h"
-#include "network/ServerUrl.h"
+#include "util/ServerUrl.h"
 
 struct http_status_sender_config {
     server_address server;
