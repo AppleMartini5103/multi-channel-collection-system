@@ -9,15 +9,19 @@
 #include "network/ServerUrl.h"
 
 // times and quality of service: user decision 2026-11-29
+// user decision 2026-11-29: keepalive 20 s, the wait before a reconnect doubles from 2 s up to 30 s
+constexpr int64_t MQTT_KEEP_ALIVE_S = 20;
+constexpr int64_t MQTT_MAX_RECONNECT_DELAY_S = 30;
+
 struct mqtt_client_config {
     server_address broker;
     std::string clientId;
     // CA certificate the broker is verified against. used when the address is ssl
     std::string caFile;
     std::chrono::seconds connectTimeout{3};
-    std::chrono::seconds keepAlive{20};
-    std::chrono::seconds minReconnectDelay{2};   // wait after the first failed connect
-    std::chrono::seconds maxReconnectDelay{30};  // the wait doubles up to this
+    std::chrono::seconds keepAlive{MQTT_KEEP_ALIVE_S};
+    std::chrono::seconds minReconnectDelay{2};                           // wait after the first failed connect
+    std::chrono::seconds maxReconnectDelay{MQTT_MAX_RECONNECT_DELAY_S};  // the wait doubles up to this
     int qos = 1;
 };
 

@@ -54,7 +54,7 @@ public:
         return "start_fake";
     }
 
-    bool is_live() const override {
+    bool isLive() const override {
         return _behaviour.live;
     }
 

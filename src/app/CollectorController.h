@@ -26,7 +26,7 @@
  * the sensors are read while
  * the pipeline runs and recorded into the same session folder.
  *
- * start(), stop() and set_channelCount() belong to the controlling thread, which reaches them
+ * start(), stop() and set_channel_count() belong to the controlling thread, which reaches them
  * through the ControlDispatcher: they are the effects of the control path. hasEnded(),
  * isRunning(), makeStatusInput() and get_pipeline_status() are safe from any thread
  */
@@ -53,9 +53,9 @@ public:
      * @brief the number of channels the next start uses
      * @return false when the count is outside 3 to 4 or above the configured channels
      */
-    bool set_channelCount(size_t count) override;
+    bool set_channel_count(size_t count) override;
 
-    size_t get_channelCount() const;
+    size_t get_channel_count() const;
     bool isRunning() const;
 
     /**

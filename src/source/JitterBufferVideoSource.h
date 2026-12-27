@@ -33,7 +33,7 @@
  *   ticks in between have no frame. refills are counted
  * - the end of the inner source or its failure is answered after the pictures before it
  *
- * is_live() is that of the inner source: the caller reads on while a run waits for its start.
+ * isLive() is that of the inner source: the caller reads on while a run waits for its start.
  *
  * like every IVideoSource: open(), read(), get_info() and close() belong to one thread, the
  * capture thread of the channel. the inner source is opened and closed on that thread too, and
@@ -51,7 +51,7 @@ public:
     JitterBufferVideoSource& operator=(const JitterBufferVideoSource&) = delete;
 
     const char* get_name() const override;
-    bool is_live() const override;
+    bool isLive() const override;
     bool open() override;
     std::optional<video_source_info> get_info() const override;
 
@@ -66,7 +66,7 @@ public:
     /**
      * @return times the queue ran empty since open() and had to fill again
      */
-    uint64_t get_refillTotal() const;
+    uint64_t get_refill_total() const;
 
 private:
     void run();

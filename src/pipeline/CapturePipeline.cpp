@@ -356,7 +356,7 @@ void CapturePipeline::runCapture(size_t channel) {
     // a stream left unread falls behind the present and stalls later, and its first frame would be
     // as old as the wait was long. a file is left alone, nothing of it may be skipped
     uint64_t droppedBeforeStart = 0;
-    if (source.is_live()) {
+    if (source.isLive()) {
         while (!isGateSettled()) {
             video_read_result newer = source.read();
             if (newer.status == video_read_status::ok) {

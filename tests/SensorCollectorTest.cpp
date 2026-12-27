@@ -157,7 +157,7 @@ TEST_CASE("SensorCollector reads once per period, keeps the latest reading and r
     REQUIRE_FALSE(stats.sourceEnded);
 
     // stopping finished the file: it is named with the session folder and holds a header and the rows
-    const std::vector<std::string> closed = collector.get_closedFiles();
+    const std::vector<std::string> closed = collector.get_closed_files();
     REQUIRE(closed.size() == 1);
     const std::string folder = directory.get_path().filename().string();
     REQUIRE(closed[0].rfind(folder + "/sensor_", 0) == 0);
@@ -207,5 +207,5 @@ TEST_CASE("SensorCollector keeps the last reading when the source ends") {
     REQUIRE(collector.get_latest()->temperature == 4.0);
     collector.stop();
     collector.stop();
-    REQUIRE(collector.get_closedFiles().size() == 1);
+    REQUIRE(collector.get_closed_files().size() == 1);
 }

@@ -51,10 +51,26 @@ enum class queue_backend {
     lock_free  // LockFreeStageQueue
 };
 
-// defaults: user decision 2026-11-28 unless a line says otherwise
+// the defaults of app_config. user decision 2026-11-28 unless a line says otherwise
+constexpr int DEFAULT_FPS = 30;
+constexpr uint64_t DEFAULT_SEGMENT_SECONDS = 180;
+constexpr size_t DEFAULT_QUEUE_PACKETS = 64;  // provisional until the benchmark, user decision 2026-11-29
+constexpr int64_t DEFAULT_DRAIN_LIMIT_MS = 30000;
+constexpr int64_t DEFAULT_STATUS_PERIOD_S = 20;
+constexpr int64_t DEFAULT_STATUS_CONNECT_TIMEOUT_MS = 3000;
+constexpr int64_t DEFAULT_STATUS_READ_TIMEOUT_MS = 3000;
+constexpr int64_t DEFAULT_STATUS_RETRY_DELAY_S = 10;
+constexpr int64_t DEFAULT_SENSOR_PERIOD_MS = 100;
+constexpr double DEFAULT_TEMPERATURE_MIN = -40.0;  // degrees Celsius assumed
+constexpr double DEFAULT_TEMPERATURE_MAX = 85.0;
+constexpr double DEFAULT_ACCELERATION_MAX = 19.6;  // metres per second squared assumed. the minimum is its negative
+
+// the fields follow the sections of the settings file, not the order that would pack them tightest:
+// there is one object of this type in the process
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding) kept in the order of the settings file
 struct app_config {
     std::string collectorId = "collector01";
-    int fps = 30;
+    int fps = DEFAULT_FPS;
     // one thread decodes 1080p at 440 frames a second and kept up with three 1080p RTSP streams;
     // more threads changed neither the CPU nor the misses and cost memory (docs/experiments 16)
     int decoderThreads = 1;
@@ -71,20 +87,20 @@ struct app_config {
     encoder_backend encoderBackend = encoder_backend::x264;
     int encoderThreads = 0;
     std::filesystem::path outputDir = "output";
-    uint64_t segmentSeconds = 180;
+    uint64_t segmentSeconds = DEFAULT_SEGMENT_SECONDS;
     segment_cut_mode cutMode = segment_cut_mode::force_keyframe;
-    size_t queueFrameSets = 8;                          // provisional until the benchmark, user decision 2026-11-29
-    size_t queuePackets = 64;                           // provisional until the benchmark, user decision 2026-11-29
+    size_t queueFrameSets = 8;  // provisional until the benchmark, user decision 2026-11-29
+    size_t queuePackets = DEFAULT_QUEUE_PACKETS;
     queue_backend queueBackend = queue_backend::mutex;  // the assignment asks for this one
-    std::chrono::milliseconds drainLimit{30000};
+    std::chrono::milliseconds drainLimit{DEFAULT_DRAIN_LIMIT_MS};
     // status report (assignment 3.4). keys: user decision 2026-11-29
     std::string statusServerUrl;  // http://host[:port]. empty: the status is not sent
     // which HTTP library sends the status (user decision 2026-12-06). the default is curl (user decision 2026-12-24)
     http_client_kind statusHttpClient = http_client_kind::curl;
-    std::chrono::seconds statusPeriod{20};
-    std::chrono::milliseconds statusConnectTimeout{3000};
-    std::chrono::milliseconds statusReadTimeout{3000};
-    std::chrono::seconds statusRetryDelay{10};
+    std::chrono::seconds statusPeriod{DEFAULT_STATUS_PERIOD_S};
+    std::chrono::milliseconds statusConnectTimeout{DEFAULT_STATUS_CONNECT_TIMEOUT_MS};
+    std::chrono::milliseconds statusReadTimeout{DEFAULT_STATUS_READ_TIMEOUT_MS};
+    std::chrono::seconds statusRetryDelay{DEFAULT_STATUS_RETRY_DELAY_S};
     // MQTT (assignment 3.5). keys: user decision 2026-11-29
     std::string mqttBrokerUrl;  // tcp://host[:port]. empty: MQTT is not used
     std::string mqttClientId;   // the collector id unless the file names one
@@ -97,11 +113,11 @@ struct app_config {
     sensor_source_type sensorType = sensor_source_type::simulated;
     std::filesystem::path sensorPath;  // csv only
     bool sensorLoop = true;            // csv only: start again at the end of the file
-    std::chrono::milliseconds sensorPeriod{100};
-    uint32_t sensorSeed = 1;                      // simulated only
-    value_range sensorTemperature{-40.0, 85.0};   // simulated only. degrees Celsius assumed
-    value_range sensorHumidity{0.0, 100.0};       // simulated only. percent relative humidity assumed
-    value_range sensorAcceleration{-19.6, 19.6};  // simulated only. metres per second squared assumed
+    std::chrono::milliseconds sensorPeriod{DEFAULT_SENSOR_PERIOD_MS};
+    uint32_t sensorSeed = 1;                                                          // simulated only
+    value_range sensorTemperature{DEFAULT_TEMPERATURE_MIN, DEFAULT_TEMPERATURE_MAX};  // simulated only
+    value_range sensorHumidity{0.0, 100.0};  // simulated only. percent relative humidity assumed
+    value_range sensorAcceleration{-DEFAULT_ACCELERATION_MAX, DEFAULT_ACCELERATION_MAX};  // simulated only
 };
 
 // largest camera index a webcam channel may name. a bound chosen by the implementation

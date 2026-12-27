@@ -46,7 +46,7 @@ const char* WebcamVideoSource::get_name() const {
     return "webcam_video";
 }
 
-bool WebcamVideoSource::is_live() const {
+bool WebcamVideoSource::isLive() const {
     // a camera delivers at its own pace
     return true;
 }
@@ -124,6 +124,6 @@ void WebcamVideoSource::close() {
     _info.reset();
 }
 
-uint64_t WebcamVideoSource::get_repeatedTotal() const {
+uint64_t WebcamVideoSource::get_repeated_total() const {
     return _repeatedTotal;
 }

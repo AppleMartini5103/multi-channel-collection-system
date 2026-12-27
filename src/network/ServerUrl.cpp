@@ -6,7 +6,6 @@ constexpr const char* HTTP_SCHEME = "http://";
 constexpr const char* HTTPS_SCHEME = "https://";
 constexpr const char* MQTT_SCHEME = "tcp://";
 constexpr const char* MQTTS_SCHEME = "ssl://";
-constexpr int DEFAULT_HTTP_PORT = 80;
 constexpr int DEFAULT_HTTPS_PORT = 443;
 constexpr int DEFAULT_MQTT_PORT = 1883;
 constexpr int DEFAULT_MQTTS_PORT = 8883;

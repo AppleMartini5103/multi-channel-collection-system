@@ -148,7 +148,7 @@ std::optional<std::vector<history_record>> SqliteStatusHistory::get_latest(size_
     return records;
 }
 
-uint64_t SqliteStatusHistory::get_trimmedTotal() const {
+uint64_t SqliteStatusHistory::get_trimmed_total() const {
     const std::lock_guard<std::mutex> lock(_mutex);
     return _trimmedTotal;
 }

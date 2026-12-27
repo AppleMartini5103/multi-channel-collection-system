@@ -139,8 +139,8 @@ TEST_CASE("NetworkStreamVideoSource reads an HLS stream and connects again when 
 
     // the sample is 60 pictures long. more than that can only come from a second connection
     REQUIRE(readPictures(source, SAMPLE_PICTURES + 10) == SAMPLE_PICTURES + 10);
-    REQUIRE(source.get_lostTotal() >= 1);
-    REQUIRE(source.get_reconnectTotal() >= 1);
+    REQUIRE(source.get_lost_total() >= 1);
+    REQUIRE(source.get_reconnect_total() >= 1);
 }
 
 TEST_CASE("NetworkStreamVideoSource reads a stream over plain HTTP too") {
@@ -169,7 +169,7 @@ TEST_CASE("NetworkStreamVideoSource keeps answering retry while the server is aw
         }
     }
     REQUIRE(retries > 0);
-    const uint64_t attemptsWhileAway = source.get_reconnectTotal();
+    const uint64_t attemptsWhileAway = source.get_reconnect_total();
     // attempts are spaced by the reconnect delay and each takes as long as a refused connect
     // takes: a few in three seconds, not one per read
     REQUIRE(attemptsWhileAway >= 1);
@@ -183,5 +183,5 @@ TEST_CASE("NetworkStreamVideoSource keeps answering retry while the server is aw
 
 TEST_CASE("NetworkStreamVideoSource is a live source") {
     NetworkStreamVideoSource source(makeConfig("rtsp://host/stream"));
-    REQUIRE(source.is_live());
+    REQUIRE(source.isLive());
 }

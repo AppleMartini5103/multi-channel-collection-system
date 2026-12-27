@@ -66,7 +66,7 @@ public:
         return "fake_live";
     }
 
-    bool is_live() const override {
+    bool isLive() const override {
         return true;
     }
 
@@ -163,7 +163,7 @@ TEST_CASE("JitterBufferVideoSource hands nothing out before its depth is held", 
         REQUIRE(result.status == video_read_status::ok);
         REQUIRE(numberOf(result) == expected);
     }
-    REQUIRE(source.get_refillTotal() == 0);
+    REQUIRE(source.get_refill_total() == 0);
 }
 
 TEST_CASE("JitterBufferVideoSource covers pictures that come late", "[jitter]") {
@@ -187,7 +187,7 @@ TEST_CASE("JitterBufferVideoSource covers pictures that come late", "[jitter]") 
         REQUIRE(result.status == video_read_status::ok);
         REQUIRE(numberOf(result) == expected);
     }
-    REQUIRE(source.get_refillTotal() == 0);
+    REQUIRE(source.get_refill_total() == 0);
 }
 
 TEST_CASE("JitterBufferVideoSource leaves its source unread while it is full", "[jitter]") {
@@ -209,7 +209,7 @@ TEST_CASE("JitterBufferVideoSource leaves its source unread while it is full", "
         REQUIRE(result.status == video_read_status::ok);
         REQUIRE(numberOf(result) == expected);
     }
-    REQUIRE(source.get_refillTotal() == 0);
+    REQUIRE(source.get_refill_total() == 0);
 }
 
 TEST_CASE("JitterBufferVideoSource fills again after it ran empty", "[jitter]") {
@@ -224,7 +224,7 @@ TEST_CASE("JitterBufferVideoSource fills again after it ran empty", "[jitter]") 
 
     // empty: one picture is not enough to go on, the depth has to be held again
     REQUIRE(source.read().status == video_read_status::retry);
-    REQUIRE(source.get_refillTotal() == 1);
+    REQUIRE(source.get_refill_total() == 1);
     control->allow(2);
     REQUIRE(waitForDelivered(*control, 5));
     REQUIRE(source.read().status == video_read_status::retry);
@@ -235,7 +235,7 @@ TEST_CASE("JitterBufferVideoSource fills again after it ran empty", "[jitter]") 
     REQUIRE(result.status == video_read_status::ok);
     REQUIRE(numberOf(result) == 3);
     // one stretch without pictures is one refill, however often read() was called in it
-    REQUIRE(source.get_refillTotal() == 1);
+    REQUIRE(source.get_refill_total() == 1);
 }
 
 TEST_CASE("JitterBufferVideoSource answers the failure of its source after the pictures before it", "[jitter]") {
@@ -275,7 +275,7 @@ TEST_CASE("JitterBufferVideoSource is as live as its source", "[jitter]") {
     const std::shared_ptr<live_control> control = std::make_shared<live_control>();
     JitterBufferVideoSource source(makeLive(control), 3);
     // the caller reads it on while a run waits for its start, as it would the source itself
-    REQUIRE(source.is_live());
+    REQUIRE(source.isLive());
     REQUIRE(std::string(source.get_name()) == "fake_live");
 }
 
@@ -304,7 +304,7 @@ TEST_CASE("JitterBufferVideoSource closes its source once and can be opened agai
 
     // what was held at the close is gone: the buffer fills anew
     REQUIRE(source.open());
-    REQUIRE(source.get_refillTotal() == 0);
+    REQUIRE(source.get_refill_total() == 0);
     REQUIRE(source.read().status == video_read_status::retry);
     control->allow(2);
     REQUIRE(readSettled(source).status == video_read_status::ok);

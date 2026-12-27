@@ -101,7 +101,7 @@ public:
     WebcamVideoSource& operator=(const WebcamVideoSource&) = delete;
 
     const char* get_name() const override;
-    bool is_live() const override;
+    bool isLive() const override;
     bool open() override;
     std::optional<video_source_info> get_info() const override;
     video_read_result read() override;
@@ -111,7 +111,7 @@ public:
      * @return the pictures since the last open() that were byte for byte the one before (design
      *         4.14). call it from the thread that reads
      */
-    uint64_t get_repeatedTotal() const;
+    uint64_t get_repeated_total() const;
 
 private:
     camera_request _request;

@@ -88,7 +88,7 @@ TEST_CASE("CollectorController reports a stopped collector before the first star
     CollectorController controller(makeConfig(directory.get_path(), true));
     REQUIRE_FALSE(controller.isRunning());
     REQUIRE_FALSE(controller.hasEnded());
-    REQUIRE(controller.get_channelCount() == CONFIGURED_CHANNELS);
+    REQUIRE(controller.get_channel_count() == CONFIGURED_CHANNELS);
 
     const status_input input = controller.makeStatusInput();
     REQUIRE(input.state == collector_state::stopped);
@@ -133,11 +133,11 @@ TEST_CASE("CollectorController changes the channel count for the next start") {
     CollectorController controller(makeConfig(directory.get_path(), true));
 
     // outside 3 to 4, or more than the configuration has
-    REQUIRE_FALSE(controller.set_channelCount(2));
-    REQUIRE_FALSE(controller.set_channelCount(5));
-    REQUIRE(controller.get_channelCount() == CONFIGURED_CHANNELS);
+    REQUIRE_FALSE(controller.set_channel_count(2));
+    REQUIRE_FALSE(controller.set_channel_count(5));
+    REQUIRE(controller.get_channel_count() == CONFIGURED_CHANNELS);
 
-    REQUIRE(controller.set_channelCount(3));
+    REQUIRE(controller.set_channel_count(3));
     REQUIRE(controller.makeStatusInput().pipeline.channels.size() == 3);
     REQUIRE(controller.start());
     REQUIRE(waitForVerified(controller, 10));

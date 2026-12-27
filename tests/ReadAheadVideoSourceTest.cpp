@@ -205,5 +205,5 @@ TEST_CASE("a read ahead source is as live as the source it reads", "[source]") {
     const std::shared_ptr<fake_counters> counters = std::make_shared<fake_counters>();
     ReadAheadVideoSource source(makeFake(counters, 3), 4);
     // the fake is not live, like a file
-    REQUIRE_FALSE(source.is_live());
+    REQUIRE_FALSE(source.isLive());
 }

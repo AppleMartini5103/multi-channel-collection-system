@@ -67,7 +67,7 @@ sensor_collector_stats SensorCollector::get_stats() const {
     return _stats;
 }
 
-std::vector<std::string> SensorCollector::get_closedFiles() const {
+std::vector<std::string> SensorCollector::get_closed_files() const {
     const std::lock_guard<std::mutex> lock(_mutex);
     return _closedFiles;
 }

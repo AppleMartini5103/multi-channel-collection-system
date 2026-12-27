@@ -11,12 +11,18 @@
 #include "source/IVideoSource.h"
 
 // times: user decision 2026-11-11
+constexpr int64_t STREAM_OPEN_TIMEOUT_MS = 5000;
+constexpr int64_t STREAM_READ_TIMEOUT_MS = 3000;
+constexpr int64_t STREAM_RECONNECT_DELAY_MS = 2000;
+
 struct network_stream_config {
     std::string url;  // rtsp:// or http:// (HLS). checked with isValidStreamUrl()
     int decoderThreads = 1;
-    std::chrono::milliseconds openTimeout{5000};     // connecting and reading the stream header
-    std::chrono::milliseconds readTimeout{3000};     // one blocking read; also the longest time without a frame
-    std::chrono::milliseconds reconnectDelay{2000};  // wait after a lost connection before connecting again
+    std::chrono::milliseconds openTimeout{STREAM_OPEN_TIMEOUT_MS};  // connecting and reading the stream header
+    std::chrono::milliseconds readTimeout{
+        STREAM_READ_TIMEOUT_MS};  // one blocking read; also the longest time without a frame
+    std::chrono::milliseconds reconnectDelay{
+        STREAM_RECONNECT_DELAY_MS};  // wait after a lost connection before connecting again
 };
 
 /**
@@ -36,14 +42,14 @@ public:
     explicit NetworkStreamVideoSource(const network_stream_config& config);
 
     const char* get_name() const override;
-    bool is_live() const override;
+    bool isLive() const override;
     bool open() override;
     std::optional<video_source_info> get_info() const override;
     video_read_result read() override;
     void close() override;
 
-    uint64_t get_reconnectTotal() const;
-    uint64_t get_lostTotal() const;
+    uint64_t get_reconnect_total() const;
+    uint64_t get_lost_total() const;
 
 private:
     void dropConnection(const char* reason);

@@ -5,9 +5,12 @@
 #include <optional>
 #include <string>
 
+// the port of an http:// address that names none
+constexpr int DEFAULT_HTTP_PORT = 80;
+
 struct server_address {
     std::string host;
-    int port = 80;
+    int port = DEFAULT_HTTP_PORT;
     bool tls = false;  // https:// or ssl://: the connection is encrypted and the peer is verified
 };
 
