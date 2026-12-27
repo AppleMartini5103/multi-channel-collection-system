@@ -15,6 +15,7 @@
 #include "model/VideoFrame.h"
 #include "pipeline/IStageQueue.h"
 #include "pipeline/StageQueueFactory.h"
+#include "pipeline/TickTrigger.h"
 #include "storage/ISegmentFile.h"
 
 struct pipeline_config {
@@ -36,6 +37,8 @@ struct pipeline_config {
     std::chrono::milliseconds drainLimit{0};
     // how long the release of a tick waits for a channel that is not ready. zero never waits
     std::chrono::milliseconds releaseWaitLimit{8};
+    // how the capture threads wait for a tick (design 4.20)
+    tick_wait_mode tickWait = tick_wait_mode::spin;
 };
 
 struct channel_status {

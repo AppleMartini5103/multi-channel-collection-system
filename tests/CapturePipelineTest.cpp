@@ -324,6 +324,22 @@ TEST_CASE("CapturePipeline reports how old the picture of each channel was at it
     REQUIRE(status.channels[2].worstPictureAge == std::chrono::nanoseconds(0));
 }
 
+TEST_CASE("CapturePipeline stores its sets when the capture threads sleep until their tick") {
+    TempDirectory directory("collector_pipeline_tick_wait_sleep");
+    pipeline_config config = makeConfig(directory.get_path());
+    config.tickWait = tick_wait_mode::sleep;
+    CapturePipeline pipeline(config, makeSources(TEST_CHANNEL_COUNT, 30), makeEncoder);
+    REQUIRE(pipeline.start());
+    REQUIRE(pipeline.wait().ok);
+
+    const pipeline_status status = pipeline.get_status();
+    REQUIRE(status.encodedSetTotal > 0);
+    REQUIRE(status.storedPacketTotal == status.encodedSetTotal * TEST_CHANNEL_COUNT);
+    for (const channel_status& channel : status.channels) {
+        REQUIRE(channel.capturedTotal > 0);
+    }
+}
+
 TEST_CASE("CapturePipeline reports the failure of a source that cannot be opened") {
     TempDirectory directory("collector_pipeline_open_failure");
     CapturePipeline pipeline(makeConfig(directory.get_path()),

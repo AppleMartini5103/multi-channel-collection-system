@@ -100,6 +100,7 @@ pipeline_config makePipelineConfig(const app_config& config, size_t channelCount
     pipeline.cutMode = config.cutMode;
     pipeline.drainLimit = config.drainLimit;
     pipeline.releaseWaitLimit = config.releaseWaitLimit;
+    pipeline.tickWait = config.tickWait == tick_wait::sleep ? tick_wait_mode::sleep : tick_wait_mode::spin;
     return pipeline;
 }
 

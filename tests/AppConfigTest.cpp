@@ -429,6 +429,31 @@ TEST_CASE("AppConfig chooses the stage queue by name", "[config]") {
     }
 }
 
+TEST_CASE("AppConfig chooses how the capture threads wait for a tick by name", "[config]") {
+    // without the key: the way used so far (user decision 2026-12-27)
+    const config_load_result plain = parseAppConfig(withCapture(R"("release_wait_ms": 8)"));
+    REQUIRE(plain.config.has_value());
+    REQUIRE(plain.config->tickWait == tick_wait::spin);
+
+    const config_load_result spin = parseAppConfig(withCapture(R"("tick_wait": "spin")"));
+    REQUIRE(spin.config.has_value());
+    REQUIRE(spin.config->tickWait == tick_wait::spin);
+
+    const config_load_result sleep = parseAppConfig(withCapture(R"("tick_wait": "sleep")"));
+    REQUIRE(sleep.config.has_value());
+    REQUIRE(sleep.config->tickWait == tick_wait::sleep);
+    // the other keys of the section keep their defaults
+    REQUIRE(sleep.config->releaseWaitLimit.count() == 8);
+
+    for (const char* text :
+         {R"("tick_wait": "")", R"("tick_wait": "SPIN")", R"("tick_wait": "yield")", R"("tick_wait": "block")",
+          R"("tick_wait": 0)", R"("tick_wait": null)", R"("tick_wait": true)", R"("tick_wait": ["spin"])"}) {
+        const config_load_result refused = parseAppConfig(withCapture(text));
+        REQUIRE_FALSE(refused.config.has_value());
+        REQUIRE(refused.error.find("capture.tick_wait") != std::string::npos);
+    }
+}
+
 TEST_CASE("AppConfig refuses a key it does not know and names it") {
     SECTION("a section that does not exist") {
         const config_load_result refused = parseAppConfig(withSection(R"("storege": { "output_dir": "out" })"));
