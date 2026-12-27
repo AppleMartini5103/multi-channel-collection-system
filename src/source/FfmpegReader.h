@@ -7,6 +7,7 @@
 #include <string>
 
 #include "source/IVideoSource.h"
+#include "util/BufferPool.h"
 
 // the implicit move constructor may throw: the std::map of this standard library allocates when moved
 // NOLINTNEXTLINE(bugprone-exception-escape) a property of std::map here, the type is only moved at start
@@ -17,6 +18,8 @@ struct ffmpeg_reader_config {
     // zero means no limit. a blocking open or read is given up after this long
     std::chrono::milliseconds openTimeout{0};
     std::chrono::milliseconds readTimeout{0};
+    // most picture buffers kept for reuse (design 4.18). zero: a new buffer for every picture
+    size_t idleBufferLimit = 0;
 };
 
 /**
@@ -36,6 +39,7 @@ public:
     bool open();
     std::optional<video_source_info> get_info() const;
     video_read_result read();
+    buffer_pool_stats get_buffer_stats() const;
 
     /**
      * @return false when the stream cannot be rewound, for example a live stream
@@ -48,5 +52,6 @@ private:
     struct state;
 
     ffmpeg_reader_config _config;
+    BufferPool _pool;
     std::unique_ptr<state> _state;
 };

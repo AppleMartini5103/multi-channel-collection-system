@@ -88,7 +88,12 @@ struct FfmpegReader::state {
 
 FfmpegReader::FfmpegReader(const ffmpeg_reader_config& config)
     : _config(config)
+    , _pool(config.idleBufferLimit)
     , _state(nullptr) {
+}
+
+buffer_pool_stats FfmpegReader::get_buffer_stats() const {
+    return _pool.get_stats();
 }
 
 FfmpegReader::~FfmpegReader() {
@@ -242,7 +247,8 @@ video_read_result FfmpegReader::read() {
     }
 
     const size_t lumaSize = static_cast<size_t>(width) * static_cast<size_t>(height);
-    std::shared_ptr<std::vector<uint8_t>> pixels = std::make_shared<std::vector<uint8_t>>(lumaSize * 3 / 2);
+    // design 4.18: a buffer that came back is used again. its planes are written below
+    std::shared_ptr<std::vector<uint8_t>> pixels = _pool.acquire(lumaSize * 3 / 2);
     uint8_t* planes[4] = {pixels->data(), pixels->data() + lumaSize, pixels->data() + lumaSize + lumaSize / 4, nullptr};
     int strides[4] = {width, width / 2, width / 2, 0};
 

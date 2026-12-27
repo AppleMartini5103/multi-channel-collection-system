@@ -3,6 +3,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -104,4 +105,75 @@ TEST_CASE("FileVideoSource can be opened again after close") {
 TEST_CASE("FileVideoSource is not a live source: what is not read now is still there later") {
     FileVideoSource source(makeConfig("sample_320x240_30fps_2s.mp4"));
     REQUIRE_FALSE(source.isLive());
+}
+
+TEST_CASE("FileVideoSource reads the next picture into the buffer of a released one") {
+    file_video_config config = makeConfig("sample_320x240_30fps_2s.mp4");
+    config.idleBufferLimit = 2;
+    FileVideoSource source(config);
+    REQUIRE(source.open());
+
+    video_read_result first = source.read();
+    REQUIRE(first.status == video_read_status::ok);
+    const uint8_t* const address = first.picture.pixels->data();
+    first = video_read_result{};  // the last owner lets go
+
+    const video_read_result second = source.read();
+    REQUIRE(second.status == video_read_status::ok);
+    REQUIRE(second.picture.pixels->data() == address);
+    const buffer_pool_stats stats = source.get_buffer_stats();
+    REQUIRE(stats.allocatedTotal == 1);
+    REQUIRE(stats.reusedTotal == 1);
+    REQUIRE(second.picture.pixels->size() == static_cast<size_t>(SAMPLE_WIDTH) * SAMPLE_HEIGHT * 3 / 2);
+}
+
+TEST_CASE("FileVideoSource leaves a picture that is still held untouched while it reads on") {
+    file_video_config config = makeConfig("sample_320x240_30fps_2s.mp4");
+    config.idleBufferLimit = 2;
+    FileVideoSource source(config);
+    REQUIRE(source.open());
+
+    // held as a queued frame holds it: more pictures at once than the pool keeps
+    std::vector<video_read_result> held;
+    std::vector<std::vector<uint8_t>> copies;
+    for (int index = 0; index < 6; ++index) {
+        video_read_result result = source.read();
+        REQUIRE(result.status == video_read_status::ok);
+        copies.push_back(*result.picture.pixels);
+        held.push_back(std::move(result));
+        // some come back and are used again in between
+        if (index % 2 == 1) {
+            REQUIRE(source.read().status == video_read_status::ok);
+        }
+    }
+    for (size_t index = 0; index < held.size(); ++index) {
+        INFO("picture=" << index);
+        REQUIRE(*held[index].picture.pixels == copies[index]);
+        for (size_t other = index + 1; other < held.size(); ++other) {
+            REQUIRE(held[index].picture.pixels->data() != held[other].picture.pixels->data());
+        }
+    }
+    // the moving test picture: two pictures in a row are not the same bytes
+    REQUIRE(copies[0] != copies[1]);
+    // nine reads: two of them were answered with a buffer that had come back
+    const buffer_pool_stats stats = source.get_buffer_stats();
+    REQUIRE(stats.allocatedTotal + stats.reusedTotal == 9);
+    REQUIRE(stats.reusedTotal == 2);
+}
+
+TEST_CASE("FileVideoSource lets a picture outlive the source that read it") {
+    file_video_config config = makeConfig("sample_320x240_30fps_2s.mp4");
+    config.idleBufferLimit = 2;
+    video_read_result kept;
+    {
+        FileVideoSource source(config);
+        REQUIRE(source.open());
+        kept = source.read();
+        REQUIRE(kept.status == video_read_status::ok);
+        source.close();
+    }
+    const std::vector<uint8_t> copy = *kept.picture.pixels;
+    REQUIRE(copy.size() == static_cast<size_t>(SAMPLE_WIDTH) * SAMPLE_HEIGHT * 3 / 2);
+    kept = video_read_result{};
+    SUCCEED();
 }

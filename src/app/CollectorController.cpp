@@ -23,6 +23,10 @@ namespace {
 constexpr int REQUESTED_CAMERA_WIDTH = 1920;
 constexpr int REQUESTED_CAMERA_HEIGHT = 1080;
 
+// pictures of one channel alive besides the queued ones: the one being read, the one the capture
+// thread holds and the one in the encoder (design 4.18, implementation assumption)
+constexpr size_t PICTURES_IN_FLIGHT = 3;
+
 // a camera and a stream deliver at their own pace: a few pictures are held back so that a late one
 // does not leave its tick without a frame
 std::unique_ptr<IVideoSource> withJitterBuffer(std::unique_ptr<IVideoSource> live, const app_config& config) {
@@ -60,6 +64,7 @@ std::vector<std::unique_ptr<IVideoSource>> makeSources(const app_config& config,
             network_stream_config streamConfig;
             streamConfig.url = channel.path;
             streamConfig.decoderThreads = config.decoderThreads;
+            streamConfig.idleBufferLimit = config.queueFrameSets + config.jitterBufferFrames + PICTURES_IN_FLIGHT;
             sources.push_back(withJitterBuffer(std::make_unique<NetworkStreamVideoSource>(streamConfig), config));
             continue;
         }
@@ -67,6 +72,7 @@ std::vector<std::unique_ptr<IVideoSource>> makeSources(const app_config& config,
         fileConfig.path = channel.path;
         fileConfig.loop = channel.loop;
         fileConfig.decoderThreads = config.decoderThreads;
+        fileConfig.idleBufferLimit = config.queueFrameSets + config.readAheadFrames + PICTURES_IN_FLIGHT;
         std::unique_ptr<IVideoSource> file = std::make_unique<FileVideoSource>(fileConfig);
         if (config.readAheadFrames > 0) {
             // a file can be read ahead of its ticks; a camera and a stream deliver at their own pace

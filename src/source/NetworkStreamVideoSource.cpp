@@ -22,6 +22,7 @@ ffmpeg_reader_config makeReaderConfig(const network_stream_config& config) {
     reader.decoderThreads = config.decoderThreads;
     reader.openTimeout = config.openTimeout;
     reader.readTimeout = config.readTimeout;
+    reader.idleBufferLimit = config.idleBufferLimit;
     if (startsWith(config.url, "rtsp://")) {
         // TCP: a camera stream over UDP loses packets and with them whole pictures
         reader.options["rtsp_transport"] = "tcp";

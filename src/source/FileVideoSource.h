@@ -11,6 +11,8 @@ struct file_video_config {
     std::string path;
     bool loop = false;  // start again from the first picture at the end of the file
     int decoderThreads = 1;
+    // most picture buffers kept for reuse (design 4.18). zero: a new buffer for every picture
+    size_t idleBufferLimit = 0;
 };
 
 /**
@@ -27,6 +29,7 @@ public:
     void close() override;
 
     uint64_t get_loop_total() const;
+    buffer_pool_stats get_buffer_stats() const;
 
 private:
     file_video_config _config;

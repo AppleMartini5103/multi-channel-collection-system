@@ -23,6 +23,8 @@ struct network_stream_config {
         STREAM_READ_TIMEOUT_MS};  // one blocking read; also the longest time without a frame
     std::chrono::milliseconds reconnectDelay{
         STREAM_RECONNECT_DELAY_MS};  // wait after a lost connection before connecting again
+    // most picture buffers kept for reuse (design 4.18). zero: a new buffer for every picture
+    size_t idleBufferLimit = 0;
 };
 
 /**

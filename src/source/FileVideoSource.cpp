@@ -8,6 +8,7 @@ ffmpeg_reader_config makeReaderConfig(const file_video_config& config) {
     ffmpeg_reader_config reader;
     reader.url = config.path;
     reader.decoderThreads = config.decoderThreads;
+    reader.idleBufferLimit = config.idleBufferLimit;
     return reader;
 }
 
@@ -67,4 +68,8 @@ void FileVideoSource::close() {
 
 uint64_t FileVideoSource::get_loop_total() const {
     return _loopTotal;
+}
+
+buffer_pool_stats FileVideoSource::get_buffer_stats() const {
+    return _reader.get_buffer_stats();
 }
