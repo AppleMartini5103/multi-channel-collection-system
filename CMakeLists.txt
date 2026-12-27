@@ -398,6 +398,7 @@ add_executable(collector_tests
   tests/CurlStatusSenderTest.cpp
   tests/CsvSensorSourceTest.cpp
   tests/FileVideoSourceTest.cpp
+  tests/FrameBufferExperimentTest.cpp
   tests/FrameClockTest.cpp
   tests/FrameSetAssemblerTest.cpp
   tests/HttpStatusTest.cpp
