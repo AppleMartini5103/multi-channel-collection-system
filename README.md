@@ -256,7 +256,7 @@ curl -X POST -d '{"command":"start"}' http://127.0.0.1:8080/control
 |---|---|
 | `stop` | stops capturing, saves what is queued, and waits. The process stays; `state` becomes `stopped` |
 | `start` | collects again, into a new session folder |
-| `set_channels` | restarts with the first N configured channels. N is 3 or 4 |
+| `set_channels` | uses the first N configured channels. N is 3 or 4. While collecting, only the fourth channel comes or goes: the other three keep their ticks, their files and the session folder |
 
 The server answers 200 once the broker acknowledged the command, 400 for a body it cannot read, and
 503 when the broker cannot be reached. `received_at` is the server's local time; the time zone of the
@@ -679,7 +679,7 @@ docs/            design document, OpenAPI specification, experiments
 src/
   app/           collector entry point, ControlDispatcher (actions, reducer, effects), CollectorController
   server/        status server entry point, StatusServer, StatusStore, control publisher
-  pipeline/      CapturePipeline, CaptureStage, EncodeStage, EncoderGroup, StoreStage, StageContext, TickTrigger, FrameClock, FrameSetAssembler, SyncVerifier, StageQueue, LockFreeStageQueue
+  pipeline/      CapturePipeline, CaptureStage, EncodeStage, EncoderGroup, StoreStage, StageContext, ChannelPlan, TickTrigger, FrameClock, FrameSetAssembler, SyncVerifier, StageQueue, LockFreeStageQueue
   source/        IVideoSource and ISensorSource with their implementations
   encoder/       IEncoder, X264Encoder, FfmpegEncoder
   storage/       SegmentWriter, ISegmentFile, NativeSegmentFile, IndexFile, UnlockedFile, SensorFileWriter
