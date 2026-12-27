@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <vector>
 
@@ -17,8 +18,10 @@ constexpr int WIDTH = 320;
 constexpr int HEIGHT = 240;
 constexpr int FPS = 30;
 
-// what the fake encoders of one test were asked to do
+// what the fake encoders of one test were asked to do. the encoders run on the threads of the
+// stage, one per channel: the calls are guarded by the mutex
 struct encoder_log {
+    std::mutex mutex;
     struct call {
         size_t encoder = 0;  // in the order the stage made them: one per channel
         uint64_t tick = 0;
@@ -31,7 +34,7 @@ struct encoder_log {
     int closeCalls = 0;
 };
 
-// one packet per picture, at once. the stage runs in the thread of the test: no locking
+// one packet per picture, at once
 class FakeEncoder final : public IEncoder {
 public:
     FakeEncoder(std::shared_ptr<encoder_log> log, size_t number)
@@ -49,7 +52,10 @@ public:
 
     bool encode(const decoded_picture& picture, uint64_t tick, bool forceKeyframe,
                 std::vector<encoded_packet>& output) override {
-        _log->calls.push_back({_number, tick, forceKeyframe});
+        {
+            const std::lock_guard<std::mutex> lock(_log->mutex);
+            _log->calls.push_back({_number, tick, forceKeyframe});
+        }
         encoded_packet packet;
         packet.tick = tick;
         packet.keyframe = forceKeyframe;

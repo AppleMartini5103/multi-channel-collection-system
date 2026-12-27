@@ -10,6 +10,7 @@
 
 #include "model/CaptureLimits.h"
 #include "pipeline/DrainReporter.h"
+#include "pipeline/EncoderGroup.h"
 #include "pipeline/FrameSetAssembler.h"
 #include "pipeline/SyncVerifier.h"
 #include "util/log/Logger.h"
@@ -56,6 +57,10 @@ void EncodeStage::run() {
         }
         encoders.push_back(std::move(encoder));
     }
+    // design 4.19: the channels of a set are encoded at the same time, each encoder on a thread of its own
+    EncoderGroup group(std::move(encoders));
+    std::vector<encode_job> jobs;
+    std::vector<std::vector<encoded_packet>> outputs;
 
     const uint64_t segmentTicks = config.segmentSeconds * static_cast<uint64_t>(config.fps);
     FrameSetAssembler assembler(_context.get_channel_count(), MAX_WAITING_SETS);
@@ -121,17 +126,25 @@ void EncodeStage::run() {
         const uint64_t segment = set.tick / segmentTicks;
         const bool forceKeyframe =
             config.cutMode == segment_cut_mode::force_keyframe && (!hasEncoded || segment != lastSegment);
+        jobs.clear();
         for (const video_frame& frame : set.frames) {
-            decoded_picture picture;
-            picture.width = frame.width;
-            picture.height = frame.height;
-            picture.pixels = frame.pixels;
+            encode_job job;
+            job.channel = frame.channel;
+            job.picture.width = frame.width;
+            job.picture.height = frame.height;
+            job.picture.pixels = frame.pixels;
+            job.tick = set.tick;
             // a keyframe the store stage asked for after a failed write (design 4.16)
-            const bool requested = _context.takeKeyframeRequest(frame.channel);
-            if (!encoders[frame.channel]->encode(picture, set.tick, forceKeyframe || requested, packets)) {
-                throw std::runtime_error("encode failed channel=" + std::to_string(frame.channel));
-            }
-            pushPackets(frame.channel);
+            job.forceKeyframe = _context.takeKeyframeRequest(frame.channel) || forceKeyframe;
+            jobs.push_back(std::move(job));
+        }
+        if (!group.encodeSet(jobs, outputs)) {
+            throw std::runtime_error("encode failed tick=" + std::to_string(set.tick));
+        }
+        // in channel order, as before: the store stage sees the packets of a set in the same order
+        for (const encode_job& job : jobs) {
+            packets = std::move(outputs[job.channel]);
+            pushPackets(job.channel);
         }
         hasEncoded = true;
         lastSegment = segment;
@@ -165,16 +178,17 @@ void EncodeStage::run() {
         for (frame_set& set : ready) {
             processSet(set);
         }
+        // the threads end first: what the encoders still hold is taken on this thread
+        group.stop();
         for (size_t channel = 0; channel < _context.get_channel_count(); ++channel) {
-            if (!encoders[channel]->flush(packets)) {
+            if (!group.flush(channel, packets)) {
                 throw std::runtime_error("encoder flush failed channel=" + std::to_string(channel));
             }
             pushPacketsAtEnd(channel);
         }
     }
-    for (const std::unique_ptr<IEncoder>& encoder : encoders) {
-        encoder->close();
-    }
+    group.stop();
+    group.closeAll();
 
     const frame_set_assembler_stats assembled = assembler.get_stats();
     LOG_INFO(encode, stat, "encode stage ended complete_sets={} incomplete_sets={} late_frames={} discarded={}",

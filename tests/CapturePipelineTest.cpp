@@ -368,7 +368,9 @@ private:
     X264Encoder _inner;
 };
 
-constexpr std::chrono::milliseconds SLOW_ENCODE_TIME(30);
+// the channels of a set are encoded at the same time (design 4.19): a set costs one encode time,
+// and that is longer than the 33 ms between two sets
+constexpr std::chrono::milliseconds SLOW_ENCODE_TIME(90);
 constexpr size_t BACKLOG_FRAMES = 60;
 
 std::unique_ptr<IEncoder> makeSlowEncoder() {
@@ -416,7 +418,7 @@ TEST_CASE("CapturePipeline saves a long backlog at a stop when there is no drain
     INFO("drain_ms=" << drainTime.count() << " encoded_sets=" << status.encodedSetTotal);
     REQUIRE(result.ok);
     // the backlog took time to save, and nothing of it was given up
-    REQUIRE(drainTime >= SLOW_ENCODE_TIME * static_cast<int>(BACKLOG_FRAMES / 2));
+    REQUIRE(drainTime >= SLOW_ENCODE_TIME * static_cast<int>(BACKLOG_FRAMES / TEST_CHANNEL_COUNT / 2));
     REQUIRE(status.discardedAtStopTotal == 0);
     REQUIRE(status.frameQueue.droppedTotal == 0);
     REQUIRE(status.storedPacketTotal == status.encodedSetTotal * TEST_CHANNEL_COUNT);

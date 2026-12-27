@@ -12,6 +12,9 @@
 # STEP_BASE_DIR names.
 # One row for each run goes to docs/experiments/step_channels_<system>.csv. With STEP_SYSTEM_NAME
 # the system part of the file name is that name instead of windows or linux.
+# STEP_COLLECTOR names another collector binary than build/collector, to compare two builds.
+# STEP_ENCODER_THREADS sets encoder.threads; without it the value of the example file stays.
+# STEP_ONLY_CHANNELS runs one count of channels of the size instead of 1 to 4.
 # The log of each run stays in output/step.
 # Run it from the root of the repository, with nothing else working on the machine. The settings
 # it does not change are those of config/collector.example.json.
@@ -35,7 +38,8 @@ case "$(uname -s)" in
     *) SYSTEM=windows; SUFFIX=".exe" ;;
 esac
 
-COLLECTOR="build/collector${SUFFIX}"
+COLLECTOR="${STEP_COLLECTOR:-build/collector${SUFFIX}}"
+ENCODER_THREADS="${STEP_ENCODER_THREADS:-}"
 WORK="output/step"
 CSV="docs/experiments/step_channels_${STEP_SYSTEM_NAME:-$SYSTEM}.csv"
 EXAMPLE="config/collector.example.json"
@@ -100,7 +104,13 @@ make_config() {
         sed -E "s#\"output_dir\": \"[^\"]*\"#\"output_dir\": \"$WORK/out\"#; \
                 s#\"decoder_threads\": [0-9]+#\"decoder_threads\": $DECODER_THREADS#; \
                 s#\"preset\": \"[^\"]*\"#\"preset\": \"$PRESET\"#; \
-                s#\"backend\": \"(mutex|lock_free)\"#\"backend\": \"$QUEUE_BACKEND\"#" > "$target"
+                s#\"backend\": \"(mutex|lock_free)\"#\"backend\": \"$QUEUE_BACKEND\"#" |
+        if [ -n "$ENCODER_THREADS" ]; then
+            # "threads" alone is the encoder's: the decoder's key is decoder_threads
+            sed -E "s#^( *)\"threads\": [0-9]+#\\1\"threads\": $ENCODER_THREADS#"
+        else
+            cat
+        fi > "$target"
     echo "$target"
 }
 
@@ -126,10 +136,12 @@ run_measured() {
 }
 
 if [ ! -s "$CSV" ]; then
-    echo "size,channels_of_size,decoder_threads,preset,queue_backend,seconds,elapsed_s,exit,verified,locked,rejected,worst_offset_us,delayed_ticks,unwaited_ticks,tick_missed,frame_dropped,frame_high,packet_dropped,packet_high,stored_packets,write_failures,avg_cores,peak_mem_mb,stored_mb" > "$CSV"
+    echo "size,channels_of_size,decoder_threads,preset,queue_backend,seconds,elapsed_s,exit,verified,locked,rejected,worst_offset_us,delayed_ticks,unwaited_ticks,tick_missed,frame_dropped,frame_high,packet_dropped,packet_high,stored_packets,write_failures,avg_cores,peak_mem_mb,stored_mb,encoder_threads,collector" > "$CSV"
 fi
 
-for ((channels = 1; channels <= MAX_CHANNELS; channels++)); do
+FIRST_CHANNELS="${STEP_ONLY_CHANNELS:-1}"
+LAST_CHANNELS="${STEP_ONLY_CHANNELS:-$MAX_CHANNELS}"
+for ((channels = FIRST_CHANNELS; channels <= LAST_CHANNELS; channels++)); do
     config="$(make_config "$channels")"
     log="$WORK/${SIZE}_c${channels}_d${DECODER_THREADS}_${PRESET}_${QUEUE_BACKEND}.txt"
     rm -rf "$WORK/out"
@@ -137,7 +149,7 @@ for ((channels = 1; channels <= MAX_CHANNELS; channels++)); do
     cores="$(awk -v cpu="$cpu_seconds" -v wall="$elapsed" 'BEGIN { printf "%.2f", (wall > 0 ? cpu / wall : 0) }')"
     stored_mb="$(du -sm "$WORK/out" 2>/dev/null | cut -f1)"
     missed="$(grep -ac "tick missed" "$log")"
-    echo "$SIZE,$channels,$DECODER_THREADS,$PRESET,$QUEUE_BACKEND,$SECONDS_PER_RUN,$elapsed,$code,$(stat_value "$log" sync verified),$(stat_value "$log" sync locked),$(stat_value "$log" sync rejected),$(stat_value "$log" sync worst_offset_us),$(stat_value "$log" trigger delayed_ticks),$(stat_value "$log" trigger unwaited_ticks),$missed,$(stat_value "$log" queues frame_dropped),$(stat_value "$log" queues frame_high),$(stat_value "$log" queues packet_dropped),$(stat_value "$log" queues packet_high),$(stat_value "$log" output stored_packets),$(stat_value "$log" output write_failures),$cores,$peak_mb,$stored_mb" >> "$CSV"
+    echo "$SIZE,$channels,$DECODER_THREADS,$PRESET,$QUEUE_BACKEND,$SECONDS_PER_RUN,$elapsed,$code,$(stat_value "$log" sync verified),$(stat_value "$log" sync locked),$(stat_value "$log" sync rejected),$(stat_value "$log" sync worst_offset_us),$(stat_value "$log" trigger delayed_ticks),$(stat_value "$log" trigger unwaited_ticks),$missed,$(stat_value "$log" queues frame_dropped),$(stat_value "$log" queues frame_high),$(stat_value "$log" queues packet_dropped),$(stat_value "$log" queues packet_high),$(stat_value "$log" output stored_packets),$(stat_value "$log" output write_failures),$cores,$peak_mb,$stored_mb,${ENCODER_THREADS:-$(example_value threads)},$(basename "$COLLECTOR" "$SUFFIX")" >> "$CSV"
     tail -1 "$CSV"
     rm -rf "$WORK/out"
 done

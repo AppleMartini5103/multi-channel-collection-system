@@ -673,7 +673,7 @@ docs/            design document, OpenAPI specification, experiments
 src/
   app/           collector entry point, ControlDispatcher (actions, reducer, effects), CollectorController
   server/        status server entry point, StatusServer, StatusStore, control publisher
-  pipeline/      CapturePipeline, CaptureStage, EncodeStage, StoreStage, StageContext, TickTrigger, FrameClock, FrameSetAssembler, SyncVerifier, StageQueue, LockFreeStageQueue
+  pipeline/      CapturePipeline, CaptureStage, EncodeStage, EncoderGroup, StoreStage, StageContext, TickTrigger, FrameClock, FrameSetAssembler, SyncVerifier, StageQueue, LockFreeStageQueue
   source/        IVideoSource and ISensorSource with their implementations
   encoder/       IEncoder, X264Encoder, FfmpegEncoder
   storage/       SegmentWriter, ISegmentFile, NativeSegmentFile, IndexFile, SensorFileWriter
