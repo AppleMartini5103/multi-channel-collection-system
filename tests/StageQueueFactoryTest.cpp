@@ -25,7 +25,8 @@ TEST_CASE("makeStageQueue builds the lock-free queue for the lock-free backend")
 
 TEST_CASE("makeStageQueue hands the overflow policy to the queue it builds") {
     for (const stage_queue_backend backend : {stage_queue_backend::mutex, stage_queue_backend::lock_free}) {
-        const std::unique_ptr<IStageQueue<int>> dropping = makeStageQueue<int>(backend, 1, overflow_policy::drop_oldest);
+        const std::unique_ptr<IStageQueue<int>> dropping =
+            makeStageQueue<int>(backend, 1, overflow_policy::drop_oldest);
         dropping->push(1);
         REQUIRE(dropping->push(2).result == push_result::dropped_oldest);
 

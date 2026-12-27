@@ -181,9 +181,9 @@ private:
     static_assert(std::atomic<uint64_t>::is_always_lock_free, "the queue needs lock-free 64 bit atomics");
 
     struct node {
-        std::atomic<uint64_t> next{0};        // node number and generation count
-        std::atomic<uint32_t> spareNext{0};   // the next spare node, while this one is spare
-        std::atomic<T*> value{nullptr};       // owned by the queue from append() to takeOldest()
+        std::atomic<uint64_t> next{0};       // node number and generation count
+        std::atomic<uint32_t> spareNext{0};  // the next spare node, while this one is spare
+        std::atomic<T*> value{nullptr};      // owned by the queue from append() to takeOldest()
     };
 
     // raises the number of producers inside push() for the life of the object
@@ -312,7 +312,7 @@ private:
     std::atomic<uint64_t> _spare;          // top of the stack of spare nodes
     std::atomic<size_t> _size;             // items queued, counted before the node is linked
     std::atomic<size_t> _highWater;
-    std::atomic<size_t> _pushing;          // producers inside push()
+    std::atomic<size_t> _pushing;  // producers inside push()
     std::atomic<bool> _closed;
     std::atomic<uint64_t> _pushedTotal;
     std::atomic<uint64_t> _poppedTotal;

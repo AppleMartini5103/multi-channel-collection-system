@@ -73,8 +73,8 @@ struct app_config {
     std::filesystem::path outputDir = "output";
     uint64_t segmentSeconds = 180;
     segment_cut_mode cutMode = segment_cut_mode::force_keyframe;
-    size_t queueFrameSets = 8;  // provisional until the benchmark, user decision 2026-11-29
-    size_t queuePackets = 64;   // provisional until the benchmark, user decision 2026-11-29
+    size_t queueFrameSets = 8;                          // provisional until the benchmark, user decision 2026-11-29
+    size_t queuePackets = 64;                           // provisional until the benchmark, user decision 2026-11-29
     queue_backend queueBackend = queue_backend::mutex;  // the assignment asks for this one
     std::chrono::milliseconds drainLimit{30000};
     // status report (assignment 3.4). keys: user decision 2026-11-29

@@ -240,8 +240,8 @@ TEST_CASE("CapturePipeline stores every verified set as a decodable segment file
     const stage_queue_backend backend = GENERATE(stage_queue_backend::mutex, stage_queue_backend::lock_free);
     CAPTURE(toText(backend));
     TempDirectory directory("collector_pipeline_store");
-    CapturePipeline pipeline(makeConfig(directory.get_path(), backend),
-                             makeSources(TEST_CHANNEL_COUNT, PICTURE_COUNT), makeEncoder);
+    CapturePipeline pipeline(makeConfig(directory.get_path(), backend), makeSources(TEST_CHANNEL_COUNT, PICTURE_COUNT),
+                             makeEncoder);
     REQUIRE(pipeline.start());
     const pipeline_result result = pipeline.wait();
     const pipeline_status status = pipeline.get_status();
