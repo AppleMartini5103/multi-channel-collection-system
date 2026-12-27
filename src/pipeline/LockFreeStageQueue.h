@@ -81,7 +81,7 @@ public:
                 return outcome;
             }
             // nothing to take when the consumer made room in between: then the item just fits
-            std::unique_ptr<T> oldest = takeOldest();
+            const std::unique_ptr<T> oldest = takeOldest();
             if (oldest) {
                 _size.fetch_sub(1);
                 _droppedTotal.fetch_add(1);
@@ -97,6 +97,7 @@ public:
             _rejectedTotal.fetch_add(1);
             return outcome;
         }
+        // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks) the queue owns the item until takeOldest()
         append(index, holder.release());
         _pushedTotal.fetch_add(1);
         raiseHighWater(sizeAfter > _capacity ? _capacity : sizeAfter);
@@ -119,7 +120,7 @@ public:
     }
 
     std::optional<T> tryPop() override {
-        std::unique_ptr<T> oldest = takeOldest();
+        const std::unique_ptr<T> oldest = takeOldest();
         if (!oldest) {
             return std::nullopt;
         }
