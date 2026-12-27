@@ -128,7 +128,8 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | --- | --- | --- | --- |
 | `CapturePipeline` | 부르는 쪽 | 설정 검사, 단계 스레드의 시작과 합류, 단계가 던진 예외를 결과로 모음 | 단계 클래스 셋과 `StageContext` |
 | `CaptureStage` | 채널마다 1 개 | 소스를 열고, 눈금마다 그림에 시각을 찍어 프레임 큐에 넣는다 | `IVideoSource`, `StageContext` |
-| `EncodeStage` | 1 개 | 프레임을 눈금별로 묶어 검증하고, 통과한 묶음을 인코딩해 패킷 큐에 넣는다 | `IEncoder`, `FrameSetAssembler`, `SyncVerifier`, `StageContext` |
+| `EncodeStage` | 1 개 | 프레임을 눈금별로 묶어 검증하고, 통과한 묶음을 인코딩해 패킷 큐에 넣는다 | `EncoderGroup`, `FrameSetAssembler`, `SyncVerifier`, `StageContext` |
+| `EncoderGroup` | 1 개, 스레드는 채널마다 1 개 | 한 묶음의 그림을 채널마다의 스레드에서 함께 인코딩하고 모두 끝나면 돌아온다 (4.19 절) | `IEncoder` |
 | `StoreStage` | 1 개 | 패킷을 구간 파일에 쓰고 색인을 남긴다. 쓰기가 실패한 채널의 키프레임을 요청한다 | `SegmentWriter`, `IndexFile`, `StageContext` |
 | `StageContext` | 없음 (여러 스레드가 부름) | 단계들이 함께 쓰는 것: 두 큐, 시작 관문과 공통 시계, 정지 요청, 상태 | `IStageQueue`, `TickTrigger`, `FrameClock` |
 
@@ -163,7 +164,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 
 - 과제 3.2 의 "캡처 스레드 → 인코딩 스레드 → 저장 스레드" 가 단계 스레드다. 단계 사이의 큐는 `std::mutex` 와 `std::condition_variable` 로 만든 `StageQueue` 다. 설정으로 락 없는 구현을 대신 고를 수 있다 (4.15 절).
 - 단계 스레드의 종료와 예외는 `std::promise` / `std::future` 로 전달한다. `CapturePipeline::wait()` 가 모든 스레드를 합류시킨 뒤 첫 실패의 이유를 돌려준다.
-- 캡처 스레드는 채널마다 하나, 인코딩 스레드와 저장 스레드는 하나씩이다. 인코딩 스레드가 프레임을 눈금별로 묶고, 검증하고, 채널마다의 인코더를 차례로 부른다.
+- 캡처 스레드는 채널마다 하나, 인코딩 스레드와 저장 스레드는 하나씩이다. 인코딩 스레드가 프레임을 눈금별로 묶고 검증한다. 통과한 묶음의 그림은 채널마다 하나씩 있는 인코더 스레드가 함께 인코딩하고, 인코딩 스레드는 모두 끝나기를 기다린다 (4.19 절).
 - 신호 스레드 하나가 눈금마다 모든 캡처 스레드를 함께 푼다 (4.11 절).
 - 블로킹 호출은 그 일을 맡은 스레드 안에만 있다 (P2). 영상 읽기는 캡처 스레드, 인코딩과 파일 쓰기는 각 단계 스레드, HTTP 와 MQTT 발행은 상태 전송 스레드, 센서 읽기와 센서 파일은 센서 스레드다.
 - 주 스레드로 들어오는 길은 명령 큐 하나뿐이다. MQTT 라이브러리의 스레드는 명령의 형식만 검사해 큐에 넣는다.
@@ -324,7 +325,8 @@ classDiagram
     CaptureStage o-- StageContext
     EncodeStage o-- StageContext
     StoreStage o-- StageContext
-    EncodeStage o-- IEncoder
+    EncodeStage *-- EncoderGroup
+    EncoderGroup *-- IEncoder
     StageContext *-- TickTrigger
     EncodeStage *-- FrameSetAssembler
     EncodeStage *-- SyncVerifier
@@ -809,6 +811,21 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 
 기다리는 스레드가 일하는 스레드보다 많아질 수 있다. `encoder.threads` 가 0 이면 x264 가 인코더마다 스레드를 여러 개 만들고, 채널 넷이 동시에 돌면 그 수가 코어 수를 넘는다. 스레드가 코어보다 많으면 문맥 전환이 늘 뿐 일은 빨라지지 않으므로 값을 재서 정한다.
 
+잰 결과 (`docs/experiments` 30 절, 조건마다 60 초 한 번):
+
+| 조건 | 차례로 | 함께 |
+| --- | --- | --- |
+| 1920x1080 넷, `encoder.threads` 1, Windows PC | 프레임 2,639 장 버림 | 버림 없음, 메모리 780 MB |
+| 1920x1080 넷, `encoder.threads` 1, Linux PC | 프레임 4,144 장 버림 | 버림 없음, 메모리 845 MB |
+| 1920x1080 넷, `encoder.threads` 0 | 버림 없음, 1,691 MB 와 2,338 MB | 버림 없음, 1,699 MB 와 2,338 MB |
+| 4K 넷, `encoder.threads` 1, Windows PC | 프레임 3,729 장 버림 | 버림 없음, 메모리 1,498 MB |
+| 4K 넷, `encoder.threads` 0, Linux PC (코어를 다 씀) | 묶음 306 개 저장, 놓친 눈금 783 | 묶음 516 개 저장, 놓친 눈금 1,426 |
+
+- 인코더가 이미 여러 스레드를 쓰고 코어가 남으면 (`encoder.threads` 0 이나 2) 함께 인코딩해서 얻는 것이 없다. 얻는 것은 인코더마다 스레드 하나만 줄 수 있게 된 것이다. 그때 메모리가 절반 아래로 준다.
+- 코어를 다 쓰는 장비에서는 잃는 자리가 프레임 큐에서 캡처 스레드로 옮겨 간다. 인코딩 스레드가 코어를 다 쓰면 캡처 스레드가 눈금에 깨어나지 못한다. 저장한 묶음은 같거나 많았지만, 이 구조가 부족한 CPU 를 메우지는 않는다.
+- 채널 하나의 인코딩 시간은 줄지 않는다. Linux PC 에서 4K 하나에 스레드 하나는 함께 인코딩해도 따라가지 못했다.
+- 권장: 1920x1080 넷은 `encoder.threads` 1. 기본값은 0 그대로다 (사용자 결정 2026-12-27).
+
 ## 5. Safety and Security Design
 
 - 기구를 움직이는 출력이 없으므로 안전 상태 기계는 해당 없음.
@@ -1051,6 +1068,7 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `StatusServer` 의 부하 (통합) | 명령이 브로커를 기다리는 동안의 상태 수신, 스레드가 모두 바쁠 때 기다렸다 처리됨, 스레드와 대기 자리가 모두 찼을 때 즉시 끊김, 쉬는 keep-alive 클라이언트가 스레드를 쥐는 시간. 값을 정한 실험은 `[experiment]` 태그로 따로 돌린다 |
 | TLS (통합) | 시험 안에서 만든 CA 와 인증서로: HTTPS 로 보낸 상태가 저장됨, 다른 CA 의 인증서를 가진 서버에는 보내지 않음, 다른 호스트 이름의 인증서를 가진 서버에는 보내지 않음, 평문과 TLS 를 섞으면 실패, 읽을 수 없는 인증서나 맞지 않는 키로는 서버가 시작하지 않음 |
 | `EncodeStage` (단독) | 가짜 인코더와 손으로 넣은 프레임으로: 시각이 가까운 묶음의 인코딩과 채널별 패킷, 시각이 벌어진 묶음과 채널이 빠진 묶음은 패킷 없음, 키프레임 요청은 그 채널의 인코더에 한 번만, 없는 채널의 요청은 무시, 인코더가 열리지 않으면 예외, 시작하지 못한 실행은 큐만 비움 |
+| `EncoderGroup` | 가짜 인코더로: 모든 채널의 패킷을 모두 끝난 뒤에 돌려줌, 네 인코더가 동시에 `encode()` 안에 있음 (서로를 기다리는 가짜 인코더), 인코더마다 늘 같은 스레드이고 부른 쪽과 다른 스레드, 채널 안의 그림 순서, 일부 채널만 있는 묶음과 빈 묶음, 실패한 인코더와 예외는 그 묶음의 실패이고 나머지는 끝까지 기다림, 채널 번호가 겹치거나 범위 밖이면 아무것도 인코딩하지 않음 (P3), 멈춘 뒤에만 부른 쪽 스레드에서 flush 와 close, 인코더가 없는 그룹 |
 | `StoreStage` (단독) | 손으로 넣은 패킷으로: 채널별 파일과 색인의 줄 수, 없는 채널의 패킷 거절과 나머지의 저장, 쓰기가 실패한 채널만 키프레임 요청, 출력 폴더를 만들지 못하면 예외, 시작하지 못한 실행은 아무것도 쓰지 않음 |
 | `CapturePipeline` 의 쓰기 실패 | 한 채널의 쓰기가 실패하는 동안 다른 채널은 모두 저장됨, 그 채널은 요청한 키프레임에서 새 파일로 돌아옴 (구간 경계도 인코더의 키프레임도 없는 실행에서 1 초 안팎), 두 파일 모두 단독으로 풀림, 채널별 실패 수의 합이 전체와 같음. 모든 채널이 쓰지 못해도 캡처와 인코딩은 끝까지 돎 |
 | `CapturePipeline` 의 정지 | 인코더가 밀린 상태에서 정지: 한도가 없으면 밀린 것을 전부 저장, 한도가 지나면 남은 것을 버리고 수를 기록하며 한도 근처에서 끝남 |
@@ -1080,7 +1098,7 @@ collection-system/
 │   ├── encoder/                  # IEncoder, X264Encoder, FfmpegEncoder
 │   ├── model/                    # VideoFrame, DecodedPicture, SensorSample, ValueRange, SegmentCutMode, CaptureLimits, CollectorStatus
 │   ├── network/                  # StatusReporter, IStatusSender and its senders, MqttClient
-│   ├── pipeline/                 # CapturePipeline, CaptureStage, EncodeStage, StoreStage, StageContext, TickTrigger, IStageQueue, StageQueue, LockFreeStageQueue, FrameClock, FrameSetAssembler, SyncVerifier
+│   ├── pipeline/                 # CapturePipeline, CaptureStage, EncodeStage, EncoderGroup, StoreStage, StageContext, TickTrigger, IStageQueue, StageQueue, LockFreeStageQueue, FrameClock, FrameSetAssembler, SyncVerifier
 │   ├── protocol/                 # StatusJson, ControlCommand
 │   ├── sensor/                   # SensorCollector
 │   ├── server/                   # status_server executable, StatusServer, StatusStore, IStatusHistory, IControlPublisher
