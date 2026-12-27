@@ -925,7 +925,7 @@ collection-system/
 | --- | --- |
 | 영상 입력 `IVideoSource` 와 파일 구현 `FileVideoSource` (FFmpeg 8.0.1) | 구현됨 |
 | 영상 입력의 웹캠 구현 (`WebcamVideoSource`, OpenCV VideoCapture) | 구현됨. USB 카메라 한 대를 네 채널 중 하나로 두고 확인함 (2026-12-01). 카메라가 25 fps 만 내서 `capture.fps` 를 25 로 맞춰야 탈락이 없다. 여러 대는 시험하지 않음 (B.3) |
-| ccap 으로 읽는 웹캠 (`CcapCameraDevice`, `capture.channels[].backend`) | 구현됨. Windows 에서 시험과 60 초 실행. 가진 카메라에서 ccap 은 초당 15 장만 주어 30 fps 에서 묶음의 절반이 탈락한다 (`docs/experiments` 18 절). 이유는 확인하지 못함. Linux 에서는 번호 N 을 경로 `/dev/videoN` 으로 연다. ccap 은 번호를 받으면 카메라의 이름으로 바꾸어 그 이름을 가진 첫 장치 파일을 여는데, Linux 는 카메라마다 그림을 내지 않는 장치 파일을 하나 더 만들고 이름이 같아서, 그 파일이 먼저 잡히면 열리지 않는다 (카메라 두 대를 꽂은 Ubuntu 24.04 에서 번호 0~3 모두 실패, 2026-12-14). 고친 뒤 같은 장비에서 수집기를 8 초씩 돌려 확인했다: 번호 0 과 2 는 열리고, 그림을 내지 않는 장치 파일인 1 과 없는 5 는 `device_not_available` 로 끝난다 (2026-12-22). 두 카메라로 100 회씩 쟀다 (`docs/experiments` 24.5, 24.6 절). 카메라가 한 대뿐인 Linux 장비에서는 번호 0 으로 열어 100 회씩 쟀다 (25.5, 25.6 절) |
+| ccap 으로 읽는 웹캠 (`CcapCameraDevice`, `capture.channels[].backend`) | 구현됨. Windows 에서 시험과 60 초 실행. 가진 카메라에서 ccap 은 초당 15 장만 주어 30 fps 에서 묶음의 절반이 탈락한다 (`docs/experiments` 18 절). 이유는 확인하지 못함. Linux 에서는 번호 N 을 경로 `/dev/videoN` 으로 연다. ccap 은 번호를 받으면 카메라의 이름으로 바꾸어 그 이름을 가진 첫 장치 파일을 여는데, Linux 는 카메라마다 그림을 내지 않는 장치 파일을 하나 더 만들고 이름이 같아서, 그 파일이 먼저 잡히면 열리지 않는다 (카메라 두 대를 꽂은 Ubuntu 24.04 에서 번호 0~3 모두 실패, 2026-12-14). 고친 뒤 같은 장비에서 수집기를 8 초씩 돌려 확인했다: 번호 0 과 2 는 열리고, 그림을 내지 않는 장치 파일인 1 과 없는 5 는 `device_not_available` 로 끝난다 (2026-12-22). 두 카메라로 100 회씩 쟀다 (`docs/experiments` 24.5, 24.6 절). 카메라가 한 대뿐인 Linux 장비에서는 번호 0 으로 열어 100 회씩 쟀다 (25.5, 25.6 절). Linux 에서 ccap 은 카메라가 놓여 있는 형식 그대로 연다. 압축하지 않은 형식에 놓인 C920 은 1920x1080 을 초당 5 장만 낸다. 카메라 쪽의 형식을 요청하는 코드는 없다 (25.9 절) |
 | 영상 입력의 네트워크 구현 (`NetworkStreamVideoSource`, RTSP 와 HTTP 위의 HLS) | 구현됨. HLS 는 자동 시험, RTSP 는 공개 스트림 네 개를 네 채널로 받아 확인함 (`docs/experiments` 7 절). https 는 받지 않음. FFmpeg 를 TLS 없이 빌드했다 |
 | libx264 인코더 `X264Encoder` (`IEncoder`) | 구현됨 |
 | libavcodec 을 거치는 libx264 인코더 (`FfmpegEncoder`, `encoder.backend`) | 구현됨. Windows 에서 시험과 60 초 실행 (`docs/experiments` 19 절). Linux 에서 인코더만 100 회, 수집기 30 초 100 회 (24.2, 24.3 절) |
@@ -942,7 +942,7 @@ collection-system/
 | 프로세스를 다시 띄우지 않는 채널 수 변경 | 구현됨. 파이프라인은 다시 시작한다 (4.10 절) |
 | 로그 파일 | 구현됨. 크기로 돌려 쓰는 파일 3 개 (8 절) |
 | 통합 시험 스크립트, README, 클래스와 시퀀스 다이어그램 | 구현됨 |
-| 수집기의 Linux 빌드 | 구현됨. `build_project_linux.sh`. Ubuntu 24.04, GCC 13.3 에서 빌드, 단위 시험, 통합 시험, Docker 이미지 빌드가 통과함. 캡처 스레드는 실시간 스케줄링 (`SCHED_FIFO` 의 가장 낮은 우선순위) 을 요청하고, 권한이 없으면 경고를 남기고 그대로 돈다. V4L2 카메라는 Motion-JPEG 로 읽는다 |
+| 수집기의 Linux 빌드 | 구현됨. `build_project_linux.sh`. Ubuntu 24.04, GCC 13.3 에서 빌드, 단위 시험, 통합 시험, Docker 이미지 빌드가 통과함. 캡처 스레드는 실시간 스케줄링 (`SCHED_FIFO` 의 가장 낮은 우선순위) 을 요청하고, 권한이 없으면 경고를 남기고 그대로 돈다. V4L2 카메라는 `opencv` 로 열 때 Motion-JPEG 로 읽는다 |
 | 파일 채널의 미리 읽기 (`ReadAheadVideoSource`) | 구현됨. 해독을 전용 스레드로 옮기고 상한 있는 큐로 넘긴다. 파일 채널의 읽기 최악값이 약 30 ms 에서 0.02 ms 로 내려감 |
 | 첫 프레임을 쥔 뒤에 눈금 시작, 대기 중 실시간 입력 계속 읽기 | 구현됨 (4.12 절). 가짜 입력으로 시험: 느린 첫 읽기, 느린 열기, `retry`, 첫 프레임 실패, 대기 중 정지 |
 | 실시간 입력의 지터 버퍼 (`JitterBufferVideoSource`) | 구현됨 (4.13 절). 가짜 입력으로 시험: 채우기 전에는 내주지 않음, 늦은 프레임을 덮음, 가득 차면 읽지 않음, 빈 뒤 다시 채움, 실패와 `retry` 의 전달, 닫고 다시 열기. 웹캠과 RTSP 스트림 셋으로 1 시간 실행 |
