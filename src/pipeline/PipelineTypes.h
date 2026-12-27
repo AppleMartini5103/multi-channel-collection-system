@@ -1,0 +1,77 @@
+#pragma once
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "encoder/IEncoder.h"
+#include "model/CollectorStatus.h"
+#include "model/SegmentCutMode.h"
+#include "model/VideoFrame.h"
+#include "pipeline/IStageQueue.h"
+#include "pipeline/StageQueueFactory.h"
+#include "storage/ISegmentFile.h"
+
+struct pipeline_config {
+    std::string collectorId;  // first part of the name of the folder this run writes into
+    int fps = 0;              // common capture rate of all channels
+    std::string encoderPreset;
+    bool encoderZeroLatency = false;
+    int encoderThreads = 0;
+    size_t frameQueueCapacity = 0;   // frames waiting between capture and encode, all channels together
+    size_t packetQueueCapacity = 0;  // packets waiting between encode and store, all channels together
+    // the implementation of both queues. the mutex queue is the one the assignment asks for
+    stage_queue_backend queueBackend = stage_queue_backend::mutex;
+    std::filesystem::path outputRoot;
+    uint64_t segmentSeconds = 0;
+    segment_cut_mode cutMode = segment_cut_mode::force_keyframe;
+    // makes the file of a segment. empty: a file of the operating system. a test puts a failing one here
+    segment_file_factory_t segmentFileFactory;
+    // how long the stages may go on saving what is queued after a stop request. zero means no limit
+    std::chrono::milliseconds drainLimit{0};
+    // how long the release of a tick waits for a channel that is not ready. zero never waits
+    std::chrono::milliseconds releaseWaitLimit{8};
+};
+
+struct channel_status {
+    size_t id = 0;
+    double fps = 0.0;  // frames captured per second, measured over the last second
+    uint64_t capturedTotal = 0;
+    uint64_t queueLength = 0;  // frames of this channel waiting for the encode stage
+    // why a set fails, per channel: a tick without a frame makes the set incomplete, a late stamp widens the offset
+    uint64_t skippedTickTotal = 0;              // ticks passed while the next picture was not ready yet
+    std::chrono::nanoseconds worstRead{0};      // longest time one read of the source took
+    std::chrono::nanoseconds worstLateness{0};  // largest stamp time minus tick time
+    bool storing = true;                        // false from a failed write until a keyframe is stored again
+    uint64_t writeFailureTotal = 0;             // packets of this channel that were not stored
+};
+
+struct pipeline_status {
+    std::vector<channel_status> channels;
+    sync_stats sync;
+    stage_queue_stats frameQueue;
+    stage_queue_stats packetQueue;
+    stage_queue_backend queueBackend = stage_queue_backend::mutex;
+    uint64_t encodedSetTotal = 0;
+    uint64_t storedPacketTotal = 0;
+    uint64_t writeFailureTotal = 0;
+    uint64_t discardedAtStopTotal = 0;  // frames and packets given up when the drain limit ran out
+    uint64_t delayedTickTotal = 0;      // ticks released late for every channel because one was waited for
+    uint64_t unwaitedTickTotal = 0;     // ticks released without every channel: the wait limit ran out
+    std::filesystem::path sessionDirectory;
+    std::chrono::system_clock::time_point sessionStart;  // wall clock time of capture tick 0
+    // closed segment files as "session folder/file", oldest first, at most MAX_REPORTED_FILES
+    std::vector<std::string> closedFiles;
+};
+
+struct pipeline_result {
+    bool ok = false;
+    std::string error;  // what the first failed stage reported
+};
+
+using encoder_factory_t = std::function<std::unique_ptr<IEncoder>()>;

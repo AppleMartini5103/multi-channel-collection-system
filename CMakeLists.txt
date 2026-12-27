@@ -331,6 +331,11 @@ add_library(collector_core STATIC
   src/network/StatusReporter.cpp
   # pipeline
   src/pipeline/CapturePipeline.cpp
+  src/pipeline/CaptureStage.cpp
+  src/pipeline/DrainReporter.cpp
+  src/pipeline/EncodeStage.cpp
+  src/pipeline/StageContext.cpp
+  src/pipeline/StoreStage.cpp
   src/pipeline/FrameClock.cpp
   src/pipeline/FrameSetAssembler.cpp
   src/pipeline/SyncVerifier.cpp
@@ -399,6 +404,7 @@ add_executable(collector_tests
   tests/ControlFlowTest.cpp
   tests/CurlStatusSenderTest.cpp
   tests/CsvSensorSourceTest.cpp
+  tests/EncodeStageTest.cpp
   tests/FileVideoSourceTest.cpp
   tests/FrameBufferExperimentTest.cpp
   tests/FrameClockTest.cpp
@@ -420,6 +426,7 @@ add_executable(collector_tests
   tests/StageQueueFactoryTest.cpp
   tests/StageQueueTest.cpp
   tests/StatusBuilderTest.cpp
+  tests/StoreStageTest.cpp
   tests/StatusHistoryTest.cpp
   tests/StatusJsonTest.cpp
   tests/StatusReporterTest.cpp

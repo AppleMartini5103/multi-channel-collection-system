@@ -122,6 +122,23 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
 | `MqttClient` | 감시 1 개와 라이브러리의 스레드 | 이벤트 | 브로커 연결을 유지하고, 받은 명령을 검사해 큐로 넘긴다 |
 | `StatusServer` (별도 프로그램) | 작업 4 개 | 요청이 올 때 | 상태를 받아 보관하고, 조회에 답하고, 명령을 브로커로 발행한다 |
 
+`CapturePipeline` 은 스레드를 세우고 끝을 모으는 일만 한다. 단계마다 하는 일은 단계 클래스에 있다 (2026-12-27 에 나눔. 고치기 전에는 한 클래스의 세 함수였다).
+
+| 클래스 | 스레드 | 책임 | 아는 것 |
+| --- | --- | --- | --- |
+| `CapturePipeline` | 부르는 쪽 | 설정 검사, 단계 스레드의 시작과 합류, 단계가 던진 예외를 결과로 모음 | 단계 클래스 셋과 `StageContext` |
+| `CaptureStage` | 채널마다 1 개 | 소스를 열고, 눈금마다 그림에 시각을 찍어 프레임 큐에 넣는다 | `IVideoSource`, `StageContext` |
+| `EncodeStage` | 1 개 | 프레임을 눈금별로 묶어 검증하고, 통과한 묶음을 인코딩해 패킷 큐에 넣는다 | `IEncoder`, `FrameSetAssembler`, `SyncVerifier`, `StageContext` |
+| `StoreStage` | 1 개 | 패킷을 구간 파일에 쓰고 색인을 남긴다. 쓰기가 실패한 채널의 키프레임을 요청한다 | `SegmentWriter`, `IndexFile`, `StageContext` |
+| `StageContext` | 없음 (여러 스레드가 부름) | 단계들이 함께 쓰는 것: 두 큐, 시작 관문과 공통 시계, 정지 요청, 상태 | `IStageQueue`, `TickTrigger`, `FrameClock` |
+
+나눈 근거:
+
+- 단계는 서로를 모른다. 앞 단계의 출력 큐와 뒤 단계의 입력 큐만 안다 (파이프와 필터). 한 단계의 내부를 바꿔도 다른 단계의 코드는 그대로다.
+- 여러 스레드가 함께 쓰는 변수는 `StageContext` 한 곳에 모았다. 어떤 변수를 어떤 잠금이 지키는지가 한 클래스 안에서 닫힌다. 고치기 전에는 세 함수가 같은 클래스의 멤버를 모두 볼 수 있어, 함수 하나를 읽어서는 그 변수를 누가 더 쓰는지 알 수 없었다.
+- 단계 하나를 스레드 없이 시험할 수 있다. 큐에 손으로 넣고 `run()` 을 부른 뒤 반대쪽 큐나 파일을 본다. 고치기 전에는 캡처부터 저장까지 다 돌려야 인코딩 단계 하나를 볼 수 있었다.
+- 바깥에서 보는 동작은 그대로다. `CapturePipeline` 의 공개 함수, 설정, 상태, 로그, 파일 형식을 바꾸지 않았다.
+
 처음 설계는 libuv 이벤트 루프 하나에 컴포넌트를 올리는 것이었고, 그 뼈대 (`UvLoop`, `MessageBus`, `StateSlot`) 를 먼저 만들었다. 채택하지 않았고 2026-12-27 에 코드와 libuv 를 뺐다 (사용자 결정 2026-12-27, 경과는 `docs/experiments` 28 절). 이벤트 루프는 기다림이 많고 계산이 짧은 일 (소켓, 타이머) 을 스레드 하나에 모으는 구조다. 이 시스템의 일은 반대다. 영상 해독, 인코딩, 파일 쓰기는 CPU 나 디스크를 오래 쥐는 블로킹 작업이라 루프에 올리면 루프 전체가 멈춘다. 그래서 과제 3.2 가 요구한 대로 단계마다 전용 스레드를 두고 상한 있는 큐로 이었다. 루프가 맡으려던 일 가운데 남는 것은 "결정은 한 곳에서" 뿐이고, 그것은 주 스레드가 한다. 파이프라인을 세우고 내리는 결정은 주 스레드 하나만 하고, 다른 스레드의 요청은 상한이 있는 큐로만 들어온다. 쓰지 않는 코드를 남겨 두면 읽는 사람이 구조를 잘못 짐작하고, 빌드와 정적 분석이 쓰지 않는 것까지 떠안는다.
 
 ### 3.4 스레드 모델
@@ -299,16 +316,23 @@ classDiagram
     IControlTarget <|.. CollectorController
     CollectorController *-- CapturePipeline
     CollectorController *-- SensorCollector
-    CapturePipeline o-- IVideoSource
-    CapturePipeline o-- IEncoder
-    CapturePipeline *-- TickTrigger
-    CapturePipeline *-- FrameSetAssembler
-    CapturePipeline *-- SyncVerifier
-    CapturePipeline *-- SegmentWriter
+    CapturePipeline *-- StageContext
+    CapturePipeline *-- CaptureStage
+    CapturePipeline *-- EncodeStage
+    CapturePipeline *-- StoreStage
+    CaptureStage o-- IVideoSource
+    CaptureStage o-- StageContext
+    EncodeStage o-- StageContext
+    StoreStage o-- StageContext
+    EncodeStage o-- IEncoder
+    StageContext *-- TickTrigger
+    EncodeStage *-- FrameSetAssembler
+    EncodeStage *-- SyncVerifier
+    StoreStage *-- SegmentWriter
     SegmentWriter *-- ISegmentFile
     ISegmentFile <|.. NativeSegmentFile
-    CapturePipeline *-- IndexFile
-    CapturePipeline *-- IStageQueue
+    StoreStage *-- IndexFile
+    StageContext *-- IStageQueue
     IStageQueue <|.. StageQueue
     IStageQueue <|.. LockFreeStageQueue
     SensorCollector o-- ISensorSource
@@ -1006,6 +1030,8 @@ Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌
 | `SqliteStatusHistory`, `StatusServer` 의 이력 (통합) | 최신순, 빈 이력, 재시작 뒤에도 남음, 상한을 넘은 행의 삭제와 개수, 따옴표와 줄바꿈이 든 문자열, 열 수 없는 파일. 서버: 이력 없는 서버의 503, 받은 상태가 모두 기록됨, 거절된 상태는 기록되지 않음, `limit` 의 경계와 잘못된 값 7 가지, 쓰기와 읽기 실패의 500 |
 | `StatusServer` 의 부하 (통합) | 명령이 브로커를 기다리는 동안의 상태 수신, 스레드가 모두 바쁠 때 기다렸다 처리됨, 스레드와 대기 자리가 모두 찼을 때 즉시 끊김, 쉬는 keep-alive 클라이언트가 스레드를 쥐는 시간. 값을 정한 실험은 `[experiment]` 태그로 따로 돌린다 |
 | TLS (통합) | 시험 안에서 만든 CA 와 인증서로: HTTPS 로 보낸 상태가 저장됨, 다른 CA 의 인증서를 가진 서버에는 보내지 않음, 다른 호스트 이름의 인증서를 가진 서버에는 보내지 않음, 평문과 TLS 를 섞으면 실패, 읽을 수 없는 인증서나 맞지 않는 키로는 서버가 시작하지 않음 |
+| `EncodeStage` (단독) | 가짜 인코더와 손으로 넣은 프레임으로: 시각이 가까운 묶음의 인코딩과 채널별 패킷, 시각이 벌어진 묶음과 채널이 빠진 묶음은 패킷 없음, 키프레임 요청은 그 채널의 인코더에 한 번만, 없는 채널의 요청은 무시, 인코더가 열리지 않으면 예외, 시작하지 못한 실행은 큐만 비움 |
+| `StoreStage` (단독) | 손으로 넣은 패킷으로: 채널별 파일과 색인의 줄 수, 없는 채널의 패킷 거절과 나머지의 저장, 쓰기가 실패한 채널만 키프레임 요청, 출력 폴더를 만들지 못하면 예외, 시작하지 못한 실행은 아무것도 쓰지 않음 |
 | `CapturePipeline` 의 쓰기 실패 | 한 채널의 쓰기가 실패하는 동안 다른 채널은 모두 저장됨, 그 채널은 요청한 키프레임에서 새 파일로 돌아옴 (구간 경계도 인코더의 키프레임도 없는 실행에서 1 초 안팎), 두 파일 모두 단독으로 풀림, 채널별 실패 수의 합이 전체와 같음. 모든 채널이 쓰지 못해도 캡처와 인코딩은 끝까지 돎 |
 | `CapturePipeline` 의 정지 | 인코더가 밀린 상태에서 정지: 한도가 없으면 밀린 것을 전부 저장, 한도가 지나면 남은 것을 버리고 수를 기록하며 한도 근처에서 끝남 |
 | `SensorFileWriter` | 머리 행과 행의 형식, 소수 둘째 자리, 간격마다 새 파일, 세션 동안 이어지는 번호, 세션 시작 전의 표본, 쓸 수 없는 폴더 |
@@ -1034,7 +1060,7 @@ collection-system/
 │   ├── encoder/                  # IEncoder, X264Encoder, FfmpegEncoder
 │   ├── model/                    # VideoFrame, DecodedPicture, SensorSample, ValueRange, SegmentCutMode, CaptureLimits, CollectorStatus
 │   ├── network/                  # StatusReporter, IStatusSender and its senders, MqttClient
-│   ├── pipeline/                 # CapturePipeline, TickTrigger, IStageQueue, StageQueue, LockFreeStageQueue, FrameClock, FrameSetAssembler, SyncVerifier
+│   ├── pipeline/                 # CapturePipeline, CaptureStage, EncodeStage, StoreStage, StageContext, TickTrigger, IStageQueue, StageQueue, LockFreeStageQueue, FrameClock, FrameSetAssembler, SyncVerifier
 │   ├── protocol/                 # StatusJson, ControlCommand
 │   ├── sensor/                   # SensorCollector
 │   ├── server/                   # status_server executable, StatusServer, StatusStore, IStatusHistory, IControlPublisher
