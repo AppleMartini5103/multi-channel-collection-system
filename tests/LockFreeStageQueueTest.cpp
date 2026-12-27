@@ -146,3 +146,101 @@ TEST_CASE("LockFreeStageQueue releases the items it refuses and the items it evi
     }
     REQUIRE(alive == 2);
 }
+
+TEST_CASE("LockFreeStageQueue keeps the remaining items after close and then reports the end") {
+    LockFreeStageQueue<int> queue(4, overflow_policy::drop_oldest);
+    queue.push(1);
+    queue.push(2);
+    queue.close();
+
+    REQUIRE(queue.isClosed());
+    REQUIRE(queue.push(3).result == push_result::rejected);
+    REQUIRE(queue.get_stats().rejectedTotal == 1);
+    REQUIRE(queue.popWait() == 1);
+    REQUIRE(queue.popWait() == 2);
+    REQUIRE_FALSE(queue.popWait().has_value());
+    // the end is reported every time it is asked for
+    REQUIRE_FALSE(queue.popWait().has_value());
+}
+
+TEST_CASE("LockFreeStageQueue close ends the wait of a consumer on an empty queue") {
+    LockFreeStageQueue<int> queue(4, overflow_policy::drop_oldest);
+    std::promise<void> started;
+    std::future<bool> ended = std::async(std::launch::async, [&queue, &started]() {
+        started.set_value();
+        return queue.popWait().has_value();
+    });
+    started.get_future().wait();
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    queue.close();
+    REQUIRE(ended.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
+    REQUIRE_FALSE(ended.get());
+}
+
+TEST_CASE("LockFreeStageQueue hands a waiting consumer the item that arrives later") {
+    LockFreeStageQueue<int> queue(4, overflow_policy::drop_oldest);
+    std::future<std::optional<int>> taken = std::async(std::launch::async, [&queue]() {
+        return queue.popWait();
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    queue.push(5);
+    REQUIRE(taken.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
+    REQUIRE(taken.get() == 5);
+}
+
+TEST_CASE("LockFreeStageQueue tells at once that there is room when it is not full") {
+    LockFreeStageQueue<int> queue(2, overflow_policy::drop_oldest);
+    queue.push(1);
+    REQUIRE(queue.waitForRoom(std::chrono::milliseconds(0)));
+}
+
+TEST_CASE("LockFreeStageQueue gives up waiting for room when nothing is taken out") {
+    constexpr std::chrono::milliseconds LIMIT(50);
+    LockFreeStageQueue<int> queue(1, overflow_policy::drop_oldest);
+    queue.push(1);
+    const std::chrono::steady_clock::time_point before = std::chrono::steady_clock::now();
+    REQUIRE_FALSE(queue.waitForRoom(LIMIT));
+    REQUIRE(std::chrono::steady_clock::now() - before >= LIMIT);
+    // the wait changed nothing
+    REQUIRE(queue.get_stats().size == 1);
+    REQUIRE(queue.get_stats().droppedTotal == 0);
+}
+
+TEST_CASE("LockFreeStageQueue ends the wait for room when the consumer takes an item") {
+    constexpr std::chrono::seconds LIMIT(10);
+    LockFreeStageQueue<int> queue(1, overflow_policy::drop_oldest);
+    queue.push(1);
+    std::thread consumer([&queue]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        queue.tryPop();
+    });
+    const std::chrono::steady_clock::time_point before = std::chrono::steady_clock::now();
+    const bool room = queue.waitForRoom(LIMIT);
+    const std::chrono::steady_clock::duration waited = std::chrono::steady_clock::now() - before;
+    consumer.join();
+    REQUIRE(room);
+    REQUIRE(waited < LIMIT);
+    REQUIRE(queue.push(2).result == push_result::accepted);
+}
+
+TEST_CASE("LockFreeStageQueue ends the wait for room without room when it is closed") {
+    constexpr std::chrono::seconds LIMIT(10);
+    LockFreeStageQueue<int> queue(1, overflow_policy::drop_oldest);
+    queue.push(1);
+    std::thread closer([&queue]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        queue.close();
+    });
+    const std::chrono::steady_clock::time_point before = std::chrono::steady_clock::now();
+    const bool room = queue.waitForRoom(LIMIT);
+    const std::chrono::steady_clock::duration waited = std::chrono::steady_clock::now() - before;
+    closer.join();
+    REQUIRE_FALSE(room);
+    REQUIRE(waited < LIMIT);
+}
+
+TEST_CASE("LockFreeStageQueue has no room once it is closed, even when it is empty") {
+    LockFreeStageQueue<int> queue(2, overflow_policy::drop_oldest);
+    queue.close();
+    REQUIRE_FALSE(queue.waitForRoom(std::chrono::milliseconds(0)));
+}
