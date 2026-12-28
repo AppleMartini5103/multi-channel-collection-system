@@ -485,7 +485,7 @@ known (a misspelt one, for example) is refused the same way and named in the err
 |---|---|
 | `capture` | `fps` (20 to 30), `channels[]` (3 or 4; a webcam channel may name its library with `backend`: `opencv` or `ccap`), `decoder_threads`, `release_wait_ms`, `tick_wait` (`spin`, the default: the capture threads hold their core for the last 2 ms before a tick, or `sleep`: they sleep until the tick is released), `read_ahead_frames` (4; 0 turns it off), `jitter_buffer_frames` (3; 0 turns it off) |
 | `encoder` | `backend` (`x264`: libx264 called directly, or `ffmpeg`: the same libx264 through libavcodec), `preset`, `zerolatency`, `threads` |
-| `storage` | `output_dir`, `segment_seconds` (180), `cut_mode` |
+| `storage` | `output_dir`, `segment_seconds` (180), `cut_mode`, `disk_usage_stop_percent` (90; once the disk that holds `output_dir` is used to this percentage or more, no new file is opened: collecting goes on, storing stays off until `stop` and `start`. 0 turns it off) |
 | `queue` | `frame_sets`, `packets`, `backend` (`mutex`, the default and the queue the assignment asks for, or `lock_free`) |
 | `sync` | `rejected_set` (`drop`, the default: a set that fails the 2 ms verdict is not encoded, as the assignment asks; or `store`: the pictures it has are stored all the same and the set is listed in `unlocked.csv`) |
 | `status` | `server_url`, `http_client` (`curl`, the default, or `httplib`), `period_s` (20 to 30), timeouts, `retry_delay_s` |
@@ -543,7 +543,7 @@ The tables are in [docs/experiments/README.md](docs/experiments/README.md), and
 build\collector_tests.exe
 ```
 
-420 test cases, 53,194 assertions (Windows x64, `Release`, 2026-12-27). The same 420 run on Ubuntu 24.04 with GCC 13.3: 53,499 assertions (2026-12-27). Four need a real broker and are skipped
+448 test cases, 54,417 assertions (Windows x64, `Release`, 2026-12-28). The same 448 run on Ubuntu 24.04 with GCC 13.3: 54,722 assertions (2026-12-28). Four need a real broker and are skipped
 unless it is named: `MQTT_TEST_BROKER=tcp://127.0.0.1:1883` for two, and
 `MQTT_TEST_TLS_BROKER=ssl://127.0.0.1:8883` with `MQTT_TEST_CA_FILE=certs/ca.crt` for the two over TLS.
 
