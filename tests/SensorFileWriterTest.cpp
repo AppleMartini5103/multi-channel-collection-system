@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -331,4 +332,61 @@ TEST_CASE("SensorFileWriter keeps the rows of a file when the next interval cann
         files += 1;
     }
     CHECK(files == 1);
+}
+
+TEST_CASE("SensorFileWriter opens no new file once the disk guard refuses and keeps the file before it") {
+    const TempDirectory directory("sensor_writer_guard_interval");
+    const std::chrono::system_clock::time_point start = std::chrono::system_clock::now();
+    const std::shared_ptr<int> percent = std::make_shared<int>(40);
+    const std::shared_ptr<int> calls = std::make_shared<int>(0);
+    sensor_file_config config = makeConfig(directory.get_path(), start);
+    config.diskGuard = std::make_shared<DiskGuard>(90, [percent, calls]() {
+        *calls += 1;
+        return std::optional<int>(*percent);
+    });
+    SensorFileWriter writer(config);
+    std::vector<std::string> closed;
+    const sensor_sample sample{1.0, 2.0, 3.0};
+
+    CHECK(writer.write(sample, start, closed));
+    *percent = 91;
+    // the file in progress goes on: the disk is asked only when a file is opened
+    CHECK(writer.write(sample, start + std::chrono::seconds(1), closed));
+    CHECK(*calls == 1);
+
+    CHECK_FALSE(writer.write(sample, start + std::chrono::seconds(60), closed));
+    *percent = 5;
+    CHECK_FALSE(writer.write(sample, start + std::chrono::seconds(61), closed));
+    CHECK_FALSE(writer.write(sample, start + std::chrono::seconds(120), closed));
+    CHECK(*calls == 2);
+    writer.close(closed);
+
+    CHECK(writer.get_row_total() == 2);
+    REQUIRE(closed.size() == 1);
+    CHECK(readLines(directory.get_path() / closed[0]).size() == 3);
+    size_t files = 0;
+    for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(directory.get_path())) {
+        static_cast<void>(entry);
+        files += 1;
+    }
+    CHECK(files == 1);
+}
+
+TEST_CASE("SensorFileWriter writes nothing when the disk is at the limit from the start") {
+    const TempDirectory directory("sensor_writer_guard_start");
+    const std::chrono::system_clock::time_point start = std::chrono::system_clock::now();
+    sensor_file_config config = makeConfig(directory.get_path(), start);
+    config.diskGuard = std::make_shared<DiskGuard>(90, []() {
+        return std::optional<int>(90);
+    });
+    SensorFileWriter writer(config);
+    std::vector<std::string> closed;
+    const sensor_sample sample{1.0, 2.0, 3.0};
+
+    CHECK_FALSE(writer.write(sample, start, closed));
+    CHECK_FALSE(writer.write(sample, start, closed));
+    writer.close(closed);
+    CHECK(closed.empty());
+    CHECK(writer.get_row_total() == 0);
+    CHECK(std::filesystem::is_empty(directory.get_path()));
 }

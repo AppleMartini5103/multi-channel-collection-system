@@ -10,6 +10,7 @@
 
 #include "encoder/IEncoder.h"
 #include "model/SegmentCutMode.h"
+#include "storage/DiskGuard.h"
 #include "storage/ISegmentFile.h"
 
 // one finished file, as written to the index
@@ -32,7 +33,8 @@ struct segment_writer_config {
     uint64_t segmentTicks = 0;  // length of one file in capture ticks: interval in seconds * fps
     segment_cut_mode cutMode = segment_cut_mode::force_keyframe;
     std::chrono::system_clock::time_point tickZeroTime;  // wall clock time of tick 0, for the file names
-    segment_file_factory_t makeFile;  // makes the file of a segment. empty: a file of the operating system
+    segment_file_factory_t makeFile;       // makes the file of a segment. empty: a file of the operating system
+    std::shared_ptr<DiskGuard> diskGuard;  // asked before a file is opened. empty: every file is opened
 };
 
 /**
@@ -60,7 +62,8 @@ public:
     bool write(const encoded_packet& packet, std::vector<segment_record>& closed);
 
     /**
-     * @return false from a failed open or write until a keyframe is stored again
+     * @return false from a failed open or write until a keyframe is stored again, and for good
+     * once the disk guard refused a file
      */
     bool isStoring() const;
 
@@ -90,6 +93,7 @@ private:
     segment_record _current;
     bool _isOpen;
     bool _awaitingKeyframe;      // a failure happened: nothing is stored before the next keyframe
+    bool _isGuardStopped;        // the disk guard refused a file: nothing is stored until a new session
     uint64_t _failureTotal;      // packets not stored since the writer was made
     uint64_t _lostSinceFailure;  // packets not stored since the failure in progress began
 };

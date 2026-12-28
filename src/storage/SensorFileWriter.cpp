@@ -16,6 +16,9 @@ constexpr std::string_view CSV_HEADER = "no,time,temperature,humidity,accelerati
 // longest row: a 20 digit number, a 23 character time and three values of up to 24 characters
 constexpr size_t ROW_CAPACITY = 128;
 
+// logged when the guard stopped without a usage of its own to show
+constexpr int UNKNOWN_PERCENT = -1;
+
 }  // namespace
 
 SensorFileWriter::SensorFileWriter(const sensor_file_config& config)
@@ -25,7 +28,8 @@ SensorFileWriter::SensorFileWriter(const sensor_file_config& config)
     , _fileBytes(0)
     , _lostRows(0)
     , _isOpen(false)
-    , _isFailing(false) {
+    , _isFailing(false)
+    , _isGuardStopped(false) {
 }
 
 SensorFileWriter::~SensorFileWriter() {
@@ -49,8 +53,21 @@ bool SensorFileWriter::write(const sensor_sample& sample, std::chrono::system_cl
     if (_isOpen && segment != _segment) {
         close(closed);
     }
-    if (!_isOpen && !openSegment(segment)) {
-        return false;
+    if (!_isOpen) {
+        if (_isGuardStopped) {
+            return false;
+        }
+        if (_config.diskGuard && !_config.diskGuard->allowsNewFile()) {
+            // design 4.23: the disk is at its limit. the rows are counted by the caller
+            LOG_ERROR(store, sys, "sensor storing stopped reason=disk_usage usage_percent={} limit_percent={}",
+                      _config.diskGuard->get_last_usage_percent().value_or(UNKNOWN_PERCENT),
+                      _config.diskGuard->get_stop_percent());
+            _isGuardStopped = true;
+            return false;
+        }
+        if (!openSegment(segment)) {
+            return false;
+        }
     }
 
     std::array<char, ROW_CAPACITY> row{};
