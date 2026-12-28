@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -133,6 +134,32 @@ segment_writer_config makeScriptedConfig(const std::filesystem::path& directory,
         return std::make_unique<ScriptedFile>(script);
     };
     return config;
+}
+
+// a guard whose disk usage the test sets. calls counts how often the disk was asked
+struct guarded_disk {
+    std::shared_ptr<int> percent = std::make_shared<int>(0);
+    std::shared_ptr<int> calls = std::make_shared<int>(0);
+    std::shared_ptr<DiskGuard> guard;
+};
+
+guarded_disk makeGuardedDisk(int percent, int stopPercent) {
+    guarded_disk disk;
+    *disk.percent = percent;
+    disk.guard = std::make_shared<DiskGuard>(stopPercent, [usage = disk.percent, calls = disk.calls]() {
+        *calls += 1;
+        return std::optional<int>(*usage);
+    });
+    return disk;
+}
+
+size_t countFiles(const std::filesystem::path& directory) {
+    size_t files = 0;
+    for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(directory)) {
+        static_cast<void>(entry);
+        files += 1;
+    }
+    return files;
 }
 
 }  // namespace
@@ -455,4 +482,116 @@ TEST_CASE("SegmentWriter still closes and records a file the disk did not confir
     REQUIRE(closed.size() == 1);
     REQUIRE(closed[0].packetCount == 1);
     REQUIRE(writer.isStoring());
+}
+
+TEST_CASE("SegmentWriter opens no new file once the disk guard refuses and keeps the file before it") {
+    TempDirectory directory("collector_segment_writer_guard_boundary");
+    const guarded_disk disk = makeGuardedDisk(50, 90);
+    segment_writer_config config = makeConfig(directory.get_path(), segment_cut_mode::force_keyframe);
+    config.diskGuard = disk.guard;
+    SegmentWriter writer(config);
+    std::vector<segment_record> closed;
+
+    REQUIRE(writer.write(makePacket(0, true), closed));
+    REQUIRE(writer.write(makePacket(29, false), closed));
+    *disk.percent = 95;
+    // the file in progress is not cut short: the disk is asked only when a file is opened
+    REQUIRE(writer.write(makePacket(30, false), closed));
+    CHECK(writer.isStoring());
+
+    CHECK_FALSE(writer.write(makePacket(31, true), closed));
+    REQUIRE(closed.size() == 1);
+    CHECK(closed[0].packetCount == 3);
+    CHECK_FALSE(writer.isStoring());
+    // no keyframe is asked for: the storing does not come back by itself
+    CHECK_FALSE(writer.needsKeyframe());
+    CHECK(writer.get_failure_total() == 1);
+
+    *disk.percent = 10;
+    CHECK_FALSE(writer.write(makePacket(32, false), closed));
+    CHECK_FALSE(writer.write(makePacket(61, true), closed));
+    CHECK(writer.get_failure_total() == 3);
+    CHECK(*disk.calls == 2);
+
+    writer.close(closed);
+    CHECK(closed.size() == 1);
+    CHECK(countFiles(directory.get_path()) == 1);
+}
+
+TEST_CASE("SegmentWriter stores nothing when the disk is at the limit from the start") {
+    TempDirectory directory("collector_segment_writer_guard_start");
+    const guarded_disk disk = makeGuardedDisk(90, 90);
+    segment_writer_config config = makeConfig(directory.get_path(), segment_cut_mode::force_keyframe);
+    config.diskGuard = disk.guard;
+    SegmentWriter writer(config);
+    std::vector<segment_record> closed;
+
+    CHECK_FALSE(writer.write(makePacket(0, true), closed));
+    CHECK_FALSE(writer.write(makePacket(1, false), closed));
+    CHECK_FALSE(writer.isStoring());
+    CHECK_FALSE(writer.needsKeyframe());
+    CHECK(writer.get_failure_total() == 2);
+    writer.close(closed);
+    CHECK(closed.empty());
+    CHECK(countFiles(directory.get_path()) == 0);
+}
+
+TEST_CASE("SegmentWriter asks the disk guard once for a file, not for every packet") {
+    TempDirectory directory("collector_segment_writer_guard_calls");
+    const guarded_disk disk = makeGuardedDisk(10, 90);
+    segment_writer_config config = makeConfig(directory.get_path(), segment_cut_mode::force_keyframe);
+    config.diskGuard = disk.guard;
+    SegmentWriter writer(config);
+    std::vector<segment_record> closed;
+
+    for (uint64_t tick = 0; tick < 10; tick++) {
+        REQUIRE(writer.write(makePacket(tick, tick == 0), closed));
+    }
+    CHECK(*disk.calls == 1);
+    REQUIRE(writer.write(makePacket(31, true), closed));
+    CHECK(*disk.calls == 2);
+}
+
+TEST_CASE("SegmentWriter stopped by one channel's guard answer stops the other channel at its next file") {
+    TempDirectory directory("collector_segment_writer_guard_shared");
+    const guarded_disk disk = makeGuardedDisk(50, 90);
+    segment_writer_config first = makeConfig(directory.get_path(), segment_cut_mode::force_keyframe);
+    first.diskGuard = disk.guard;
+    segment_writer_config second = first;
+    second.channel = 3;
+    SegmentWriter firstWriter(first);
+    SegmentWriter secondWriter(second);
+    std::vector<segment_record> closed;
+
+    REQUIRE(firstWriter.write(makePacket(0, true), closed));
+    REQUIRE(secondWriter.write(makePacket(0, true), closed));
+    *disk.percent = 99;
+    CHECK_FALSE(firstWriter.write(makePacket(31, true), closed));
+    // the usage is low again, yet the guard stays stopped for every writer of the session
+    *disk.percent = 5;
+    CHECK_FALSE(secondWriter.write(makePacket(31, true), closed));
+    CHECK_FALSE(secondWriter.isStoring());
+    CHECK(closed.size() == 2);
+}
+
+TEST_CASE("SegmentWriter does not come back after a write failure once the disk guard stopped") {
+    TempDirectory directory("collector_segment_writer_guard_after_failure");
+    const std::shared_ptr<file_script> script = std::make_shared<file_script>();
+    script->failWriteFrom = 2;
+    script->failWriteUntil = 2;
+    const guarded_disk disk = makeGuardedDisk(50, 90);
+    segment_writer_config config = makeScriptedConfig(directory.get_path(), script);
+    config.diskGuard = disk.guard;
+    SegmentWriter writer(config);
+    std::vector<segment_record> closed;
+
+    REQUIRE(writer.write(makePacket(0, true), closed));
+    CHECK_FALSE(writer.write(makePacket(1, false), closed));
+    // a write failed: the writer waits for a keyframe, as before
+    CHECK(writer.needsKeyframe());
+    *disk.percent = 93;
+    CHECK_FALSE(writer.write(makePacket(2, true), closed));
+    CHECK_FALSE(writer.needsKeyframe());
+    CHECK_FALSE(writer.isStoring());
+    CHECK(script->openCalls == 1);
 }

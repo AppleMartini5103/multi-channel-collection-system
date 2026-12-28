@@ -98,6 +98,7 @@ void SensorCollector::run() {
                 fileConfig.directory = session->directory;
                 fileConfig.sessionStart = session->start;
                 fileConfig.segmentSeconds = _config.segmentSeconds;
+                fileConfig.diskGuard = _config.diskGuard;
                 writer = std::make_unique<SensorFileWriter>(fileConfig);
                 sessionFolder = session->directory.filename().string();
             }

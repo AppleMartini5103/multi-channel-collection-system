@@ -63,6 +63,7 @@ void StoreStage::run() {
         writerConfig.cutMode = config.cutMode;
         writerConfig.tickZeroTime = tickZeroWall;
         writerConfig.makeFile = config.segmentFileFactory;
+        writerConfig.diskGuard = config.diskGuard;
         writers.push_back(std::make_unique<SegmentWriter>(writerConfig));
     }
     // tick of the last keyframe request per channel, nothing while the channel stores

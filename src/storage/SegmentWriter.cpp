@@ -12,6 +12,9 @@ namespace {
 // with the interval the assignment uses this never happens; the bound keeps the search finite
 constexpr int MAX_NAME_ATTEMPTS = 1000;
 
+// logged when the guard stopped without a usage of its own to show
+constexpr int UNKNOWN_PERCENT = -1;
+
 }  // namespace
 
 SegmentWriter::SegmentWriter(const segment_writer_config& config)
@@ -19,6 +22,7 @@ SegmentWriter::SegmentWriter(const segment_writer_config& config)
     , _file(config.makeFile ? config.makeFile() : std::make_unique<NativeSegmentFile>())
     , _isOpen(false)
     , _awaitingKeyframe(false)
+    , _isGuardStopped(false)
     , _failureTotal(0)
     , _lostSinceFailure(0) {
 }
@@ -40,7 +44,7 @@ bool SegmentWriter::write(const encoded_packet& packet, std::vector<segment_reco
         _failureTotal += 1;
         return false;
     }
-    if (!_file) {
+    if (!_file || _isGuardStopped) {
         return dropPacket();
     }
     // after a failure the pictures up to the next keyframe cannot be decoded: they refer to
@@ -55,6 +59,16 @@ bool SegmentWriter::write(const encoded_packet& packet, std::vector<segment_reco
         if (_config.cutMode == segment_cut_mode::plain_cut || packet.keyframe) {
             closeSegment(closed);
         }
+    }
+    if (!_isOpen && _config.diskGuard && !_config.diskGuard->allowsNewFile()) {
+        // design 4.23: the disk is at its limit. the storing does not come back by itself, so no
+        // keyframe is waited for
+        LOG_ERROR(store, sys, "storing stopped reason=disk_usage channel={} tick={} usage_percent={} limit_percent={}",
+                  _config.channel, packet.tick, _config.diskGuard->get_last_usage_percent().value_or(UNKNOWN_PERCENT),
+                  _config.diskGuard->get_stop_percent());
+        _isGuardStopped = true;
+        _awaitingKeyframe = false;
+        return dropPacket();
     }
     if (!_isOpen && !openSegment(packet)) {
         if (!_awaitingKeyframe) {
@@ -89,7 +103,7 @@ bool SegmentWriter::write(const encoded_packet& packet, std::vector<segment_reco
 }
 
 bool SegmentWriter::isStoring() const {
-    return !_awaitingKeyframe;
+    return !_awaitingKeyframe && !_isGuardStopped;
 }
 
 bool SegmentWriter::needsKeyframe() const {

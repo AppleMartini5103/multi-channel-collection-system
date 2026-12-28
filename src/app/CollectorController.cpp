@@ -189,15 +189,21 @@ bool CollectorController::start() {
         LOG_ERROR(app, cfg, "sources refused reason={}", sourceError);
         return false;
     }
-    std::unique_ptr<CapturePipeline> pipeline =
-        std::make_unique<CapturePipeline>(makePipelineConfig(_config), std::move(sources),
-                                          [backend = _config.encoderBackend]() -> std::unique_ptr<IEncoder> {
-                                              // the way the encoder library is called is a setting (encoder.backend)
-                                              if (backend == encoder_backend::ffmpeg) {
-                                                  return std::make_unique<FfmpegEncoder>();
-                                              }
-                                              return std::make_unique<X264Encoder>();
-                                          });
+    // design 4.23: one guard for the video files and the sensor files of this start. a new start
+    // makes a new one, which reads the disk again
+    _diskGuard = std::make_shared<DiskGuard>(_config.diskUsageStopPercent, [root = _config.outputDir]() {
+        return readDiskUsagePercent(root);
+    });
+    pipeline_config pipelineConfig = makePipelineConfig(_config);
+    pipelineConfig.diskGuard = _diskGuard;
+    std::unique_ptr<CapturePipeline> pipeline = std::make_unique<CapturePipeline>(
+        pipelineConfig, std::move(sources), [backend = _config.encoderBackend]() -> std::unique_ptr<IEncoder> {
+            // the way the encoder library is called is a setting (encoder.backend)
+            if (backend == encoder_backend::ffmpeg) {
+                return std::make_unique<FfmpegEncoder>();
+            }
+            return std::make_unique<X264Encoder>();
+        });
     if (!pipeline->start()) {
         return false;
     }
@@ -357,6 +363,7 @@ void CollectorController::startSensors(CapturePipeline* running) {
     sensor_collector_config sensorConfig;
     sensorConfig.period = _config.sensorPeriod;
     sensorConfig.segmentSeconds = _config.segmentSeconds;
+    sensorConfig.diskGuard = _diskGuard;
     // the session folder exists once the store stage has created it: asked on the sensor thread
     sensor_session_provider_t provider = [running]() -> std::optional<sensor_session> {
         const pipeline_status status = running->get_status();

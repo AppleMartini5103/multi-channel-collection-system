@@ -364,6 +364,7 @@ add_library(collector_core STATIC
   src/storage/NativeSegmentFile.cpp
   src/storage/SegmentWriter.cpp
   src/storage/SensorFileWriter.cpp
+  src/storage/DiskGuard.cpp
 )
 target_include_directories(collector_core SYSTEM PUBLIC
   ${CURL_SOURCE_DIR}/include
@@ -427,6 +428,7 @@ add_executable(collector_tests
   tests/SegmentWriterTest.cpp
   tests/SensorCollectorTest.cpp
   tests/SensorFileWriterTest.cpp
+  tests/DiskGuardTest.cpp
   tests/ServerUrlTest.cpp
   tests/SimulatedSensorSourceTest.cpp
   tests/StageQueueFactoryTest.cpp

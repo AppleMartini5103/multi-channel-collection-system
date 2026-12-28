@@ -16,6 +16,7 @@
 #include "pipeline/IStageQueue.h"
 #include "pipeline/StageQueueFactory.h"
 #include "pipeline/TickTrigger.h"
+#include "storage/DiskGuard.h"
 #include "storage/ISegmentFile.h"
 
 // what the encode stage does with a set that failed the sync verdict (design 4.21)
@@ -39,6 +40,8 @@ struct pipeline_config {
     segment_cut_mode cutMode = segment_cut_mode::force_keyframe;
     // makes the file of a segment. empty: a file of the operating system. a test puts a failing one here
     segment_file_factory_t segmentFileFactory;
+    // asked before a segment file is opened (design 4.23). empty: every file is opened
+    std::shared_ptr<DiskGuard> diskGuard;
     // how long the stages may go on saving what is queued after a stop request. zero means no limit
     std::chrono::milliseconds drainLimit{0};
     // how long the release of a tick waits for a channel that is not ready. zero never waits

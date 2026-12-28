@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "model/SensorSample.h"
+#include "storage/DiskGuard.h"
 #include "storage/ISegmentFile.h"
 
 struct sensor_file_config {
@@ -17,6 +18,7 @@ struct sensor_file_config {
     std::chrono::system_clock::time_point sessionStart;  // wall clock time of capture tick 0
     uint64_t segmentSeconds = 0;                         // length of one file, the same as for the video
     segment_file_factory_t fileFactory;                  // empty: the files of the operating system
+    std::shared_ptr<DiskGuard> diskGuard;                // asked before a file is opened. empty: every file is opened
 };
 
 /**
@@ -70,5 +72,6 @@ private:
     uint64_t _fileBytes;  // length of the file up to the last row that was written whole
     uint64_t _lostRows;   // rows refused since the last one that was written
     bool _isOpen;
-    bool _isFailing;  // a run of failures is going on and was logged
+    bool _isFailing;       // a run of failures is going on and was logged
+    bool _isGuardStopped;  // the disk guard refused a file: nothing is written until a new session
 };

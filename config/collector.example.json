@@ -23,7 +23,8 @@
   "storage": {
     "output_dir": "output",
     "segment_seconds": 180,
-    "cut_mode": "force_keyframe"
+    "cut_mode": "force_keyframe",
+    "disk_usage_stop_percent": 90
   },
   "queue": {
     "backend": "mutex",

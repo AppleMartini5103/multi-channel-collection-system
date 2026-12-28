@@ -31,6 +31,7 @@ constexpr int64_t MAX_READ_AHEAD_FRAMES = 8;
 // held delays the channel by one period: 8 are 0.27 s at 30 fps
 constexpr int64_t MAX_JITTER_BUFFER_FRAMES = 8;
 constexpr uint64_t MAX_SEGMENT_SECONDS = 86400;  // one day
+constexpr int64_t MAX_DISK_USAGE_PERCENT = 100;
 constexpr size_t MAX_QUEUE_FRAME_SETS = 1024;
 constexpr size_t MAX_QUEUE_PACKETS = 65536;
 constexpr int64_t MAX_DRAIN_LIMIT_MS = 600000;  // ten minutes
@@ -278,8 +279,8 @@ config_load_result parseAppConfig(const std::string& text) {
         }
 
         const json_t storage = section(document, "storage");
-        if (const std::optional<std::string> unknown =
-                findUnknownKey(storage, "storage", {"output_dir", "segment_seconds", "cut_mode"})) {
+        if (const std::optional<std::string> unknown = findUnknownKey(
+                storage, "storage", {"output_dir", "segment_seconds", "cut_mode", "disk_usage_stop_percent"})) {
             return refuseUnknownKey(*unknown);
         }
         const std::string outputDir = storage.value("output_dir", config.outputDir.string());
@@ -293,6 +294,15 @@ config_load_result parseAppConfig(const std::string& text) {
         }
         if (!parseCutMode(storage.value("cut_mode", std::string(toText(config.cutMode))), config.cutMode)) {
             return refuse("storage.cut_mode must be force_keyframe or plain_cut");
+        }
+        if (storage.contains("disk_usage_stop_percent")) {
+            const json_t& limit = storage.at("disk_usage_stop_percent");
+            // read as a 64 bit value first: a number too large for an int must be refused, not cut
+            if (!limit.is_number_integer() || limit.get<int64_t>() < 0 ||
+                limit.get<int64_t>() > MAX_DISK_USAGE_PERCENT) {
+                return refuse("storage.disk_usage_stop_percent must be a whole number between 0 and 100");
+            }
+            config.diskUsageStopPercent = static_cast<int>(limit.get<int64_t>());
         }
 
         const json_t queue = section(document, "queue");

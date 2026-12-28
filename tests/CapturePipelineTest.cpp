@@ -21,6 +21,7 @@
 #include "pipeline/CapturePipeline.h"
 #include "pipeline/StageQueueFactory.h"
 #include "source/FfmpegReader.h"
+#include "storage/DiskGuard.h"
 #include "storage/ISegmentFile.h"
 #include "storage/NativeSegmentFile.h"
 
@@ -1176,4 +1177,72 @@ TEST_CASE("CapturePipeline ends on a stop request while a channel is still comin
     REQUIRE(status.storedPacketTotal == status.encodedSetTotal * 3);
     // a stop is no failure of the change
     REQUIRE_FALSE(pipeline.takeChannelChangeFailure());
+}
+
+TEST_CASE("CapturePipeline goes on capturing and encoding while the disk guard refuses every file") {
+    constexpr uint64_t PICTURE_COUNT = 60;
+    TempDirectory directory("collector_pipeline_disk_guard_start");
+    pipeline_config config = makeConfig(directory.get_path());
+    config.diskGuard = std::make_shared<DiskGuard>(90, []() {
+        return std::optional<int>(95);
+    });
+    CapturePipeline pipeline(config, makeSources(TEST_CHANNEL_COUNT, PICTURE_COUNT), makeEncoder);
+    REQUIRE(pipeline.start());
+    const pipeline_result result = pipeline.wait();
+    const pipeline_status status = pipeline.get_status();
+
+    // user decision 2026-12-28: only the storing stops at the limit
+    REQUIRE(result.ok);
+    REQUIRE(status.encodedSetTotal > 0);
+    REQUIRE(status.sync.rejectedTotal == 0);
+    REQUIRE(status.storedPacketTotal == 0);
+    REQUIRE(status.writeFailureTotal == status.encodedSetTotal * TEST_CHANNEL_COUNT);
+    for (const channel_status& channel : status.channels) {
+        REQUIRE_FALSE(channel.storing);
+        REQUIRE(channel.writeFailureTotal == status.encodedSetTotal);
+    }
+    // the session folder and its index exist, and no video file was made
+    REQUIRE(readIndex(status.sessionDirectory / "index.csv").empty());
+    for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(status.sessionDirectory)) {
+        CAPTURE(entry.path().string());
+        REQUIRE(entry.path().extension() != ".h264");
+    }
+}
+
+TEST_CASE("CapturePipeline finishes the files in progress and opens no other once the disk reaches the limit") {
+    constexpr uint64_t PICTURE_COUNT = 90;  // 3 seconds, a new file every second
+    TempDirectory directory("collector_pipeline_disk_guard_boundary");
+    pipeline_config config = makeConfig(directory.get_path());
+    // the first file of every channel is allowed: the disk is at the limit from the next question on
+    const std::shared_ptr<std::atomic<int>> questions = std::make_shared<std::atomic<int>>(0);
+    config.diskGuard = std::make_shared<DiskGuard>(90, [questions]() {
+        const int question = questions->fetch_add(1) + 1;
+        return std::optional<int>(question <= static_cast<int>(TEST_CHANNEL_COUNT) ? 40 : 95);
+    });
+    CapturePipeline pipeline(config, makeSources(TEST_CHANNEL_COUNT, PICTURE_COUNT), makeEncoder);
+    REQUIRE(pipeline.start());
+    const pipeline_result result = pipeline.wait();
+    const pipeline_status status = pipeline.get_status();
+
+    REQUIRE(result.ok);
+    REQUIRE(status.encodedSetTotal > 60);
+    // one more question found the limit; after that the disk is not asked again
+    REQUIRE(questions->load() == static_cast<int>(TEST_CHANNEL_COUNT) + 1);
+
+    const std::vector<index_row> rows = readIndex(status.sessionDirectory / "index.csv");
+    std::vector<uint64_t> filesOf(TEST_CHANNEL_COUNT, 0);
+    uint64_t indexedPackets = 0;
+    for (const index_row& row : rows) {
+        REQUIRE(row.channel < TEST_CHANNEL_COUNT);
+        filesOf[row.channel] += 1;
+        indexedPackets += row.packetCount;
+    }
+    for (const channel_status& channel : status.channels) {
+        CAPTURE(channel.id);
+        REQUIRE(filesOf[channel.id] == 1);
+        REQUIRE_FALSE(channel.storing);
+        REQUIRE(channel.writeFailureTotal > 0);
+    }
+    REQUIRE(indexedPackets == status.storedPacketTotal);
+    REQUIRE(status.storedPacketTotal + status.writeFailureTotal == status.encodedSetTotal * TEST_CHANNEL_COUNT);
 }
