@@ -66,7 +66,8 @@ enum class rejected_set {
 // the defaults of app_config. user decision 2026-11-28 unless a line says otherwise
 constexpr int DEFAULT_FPS = 30;
 constexpr uint64_t DEFAULT_SEGMENT_SECONDS = 180;
-constexpr size_t DEFAULT_QUEUE_PACKETS = 64;  // provisional until the benchmark, user decision 2026-11-29
+constexpr int DEFAULT_DISK_USAGE_STOP_PERCENT = 90;  // user decision 2026-12-28
+constexpr size_t DEFAULT_QUEUE_PACKETS = 64;         // provisional until the benchmark, user decision 2026-11-29
 constexpr int64_t DEFAULT_DRAIN_LIMIT_MS = 30000;
 constexpr int64_t DEFAULT_STATUS_PERIOD_S = 20;
 constexpr int64_t DEFAULT_STATUS_CONNECT_TIMEOUT_MS = 3000;
@@ -102,6 +103,8 @@ struct app_config {
     std::filesystem::path outputDir = "output";
     uint64_t segmentSeconds = DEFAULT_SEGMENT_SECONDS;
     segment_cut_mode cutMode = segment_cut_mode::force_keyframe;
+    // disk usage in percent from which no new file is opened. 0 turns it off (user decision 2026-12-28)
+    int diskUsageStopPercent = DEFAULT_DISK_USAGE_STOP_PERCENT;
     size_t queueFrameSets = 8;  // provisional until the benchmark, user decision 2026-11-29
     size_t queuePackets = DEFAULT_QUEUE_PACKETS;
     queue_backend queueBackend = queue_backend::mutex;  // the assignment asks for this one

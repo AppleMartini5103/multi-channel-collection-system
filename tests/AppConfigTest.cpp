@@ -47,6 +47,7 @@ TEST_CASE("AppConfig keeps the defaults for every key that is absent") {
     REQUIRE_FALSE(config.encoderZeroLatency);
     REQUIRE(config.segmentSeconds == 180);
     REQUIRE(config.cutMode == segment_cut_mode::force_keyframe);
+    REQUIRE(config.diskUsageStopPercent == 90);
     REQUIRE(config.queueFrameSets == 8);
     REQUIRE(config.queuePackets == 64);
     REQUIRE(config.drainLimit.count() == 30000);
@@ -557,4 +558,24 @@ TEST_CASE("AppConfig accepts a document that names every key it knows") {
     })");
     INFO(result.error);
     REQUIRE(result.config.has_value());
+}
+
+TEST_CASE("AppConfig reads the disk usage limit and refuses one outside 0 to 100") {
+    const auto read = [](const std::string& value) {
+        return parseAppConfig(withSection(R"("storage": { "disk_usage_stop_percent": )" + value + " }"));
+    };
+    REQUIRE(read("75").config.has_value());
+    CHECK(read("75").config->diskUsageStopPercent == 75);
+    // 0 turns the limit off, 100 stops only at a full disk
+    REQUIRE(read("0").config.has_value());
+    CHECK(read("0").config->diskUsageStopPercent == 0);
+    REQUIRE(read("100").config.has_value());
+    CHECK(read("100").config->diskUsageStopPercent == 100);
+
+    CHECK_FALSE(read("-1").config.has_value());
+    CHECK_FALSE(read("101").config.has_value());
+    CHECK_FALSE(read("4000000000").config.has_value());
+    CHECK_FALSE(read("89.5").config.has_value());
+    CHECK_FALSE(read(R"("90")").config.has_value());
+    CHECK_FALSE(read("true").config.has_value());
 }
