@@ -1,19 +1,22 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include <chrono>
 #include <filesystem>
-#include <fstream>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "model/SensorSample.h"
+#include "storage/ISegmentFile.h"
 
 struct sensor_file_config {
     std::filesystem::path directory;                     // the session folder the video files go to
     std::chrono::system_clock::time_point sessionStart;  // wall clock time of capture tick 0
     uint64_t segmentSeconds = 0;                         // length of one file, the same as for the video
+    segment_file_factory_t fileFactory;                  // empty: the files of the operating system
 };
 
 /**
@@ -24,6 +27,10 @@ struct sensor_file_config {
  * time is local to the millisecond, the values have two decimals (user decisions 2026-11-28,
  * 2026-11-29). the interval boundaries are those of the video files: counted from the session
  * start, not from the first reading.
+ *
+ * a row is handed to the operating system by the call that writes it, with no buffer in between,
+ * so a write the disk refuses is seen by that call. the refused row is cut from the file again,
+ * counted by the caller and logged once for a run of failures (design document 4.16).
  *
  * file I/O blocks: use from the sensor thread only
  */
@@ -51,11 +58,17 @@ public:
 
 private:
     bool openSegment(uint64_t segment);
+    bool writeText(const char* text, size_t length);
+    void noteFailure(const char* reason);
+    void noteSuccess();
 
     sensor_file_config _config;
-    std::ofstream _file;
+    std::unique_ptr<ISegmentFile> _file;
     std::string _fileName;
     uint64_t _segment;
     uint64_t _rowTotal;
+    uint64_t _fileBytes;  // length of the file up to the last row that was written whole
+    uint64_t _lostRows;   // rows refused since the last one that was written
     bool _isOpen;
+    bool _isFailing;  // a run of failures is going on and was logged
 };
