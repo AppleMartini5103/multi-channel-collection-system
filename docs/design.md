@@ -970,7 +970,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
 | 큐 | 없음 |
 | 수명 | `start` 마다 새로 만든다. 파이프라인과 센서 수집이 함께 쥔다 |
 
-확인한 것 (Linux PC, 2026-12-28, `docs/experiments` 33.2 절): 메모리 디스크를 89 % 까지 채우고 한도 90 으로 돌렸다. 세 번째 구간을 열 때 네 채널과 센서가 모두 `storing stopped reason=disk_usage usage_percent=90 limit_percent=90` 을 남기고 멈췄다. 그 뒤 50 초 동안 빈 자리는 789 MB 에서 줄지 않았고, 수집은 묶음 2,100 개까지 놓친 눈금 없이 이어졌다. 자리를 비우고 `stop`, `start` 를 보내자 새 세션은 처음부터 저장했다.
+확인한 것 (Linux PC, 2026-12-28, `docs/experiments` 33.2 절): 메모리 디스크를 89 % 까지 채우고 한도 90 으로 돌렸다. 세 번째 구간을 열 때 네 채널과 센서가 모두 `storing stopped reason=disk_usage usage_percent=90 limit_percent=90` 을 남기고 멈췄다. 그 뒤 50 초 동안 빈 자리는 789 MB 에서 줄지 않았고, 수집은 묶음 2,100 개까지 놓친 눈금 없이 이어졌다. 자리를 비우고 `stop`, `start` 를 보내자 새 세션은 처음부터 저장했다. Windows 에서는 1 GB NTFS 가상 디스크로 같은 실행을 했다 (2026-12-29, 33.3 절): 세 번째 구간을 열 때 `usage_percent=91` 로 멈췄고, 빈 자리는 89 MB 에서 줄지 않았고, 수집은 묶음 2,114 개까지 놓친 눈금 없이 이어졌고, `stop`, `start` 뒤에 새 세션이 처음부터 저장했다.
 
 ## 5. Safety and Security Design
 
@@ -1284,7 +1284,7 @@ collection-system/
 | B.5 | Windows 에서 기다리던 캡처 스레드가 신호 뒤 10 ms 안에 실행되지 못하는 이유. 스케줄러 기록으로 본 한 건은 쉬는 코어가 없는 순간에 같은 우선순위의 다른 캡처 스레드 (스트림 해독) 뒤에서 8.8 ms 를 기다린 것이었다 (`docs/experiments` 15 절). 지터 버퍼가 해독을 캡처 스레드 밖으로 옮긴다 (4.13 절). 남은 것: 다른 건도 같은 경우인지, 다른 코어의 낮은 우선순위 스레드를 밀어내지 않은 이유 | 기록을 여러 건 모으고, 문맥 전환의 내용을 풀어 주는 도구 (Windows Performance Analyzer) 로 읽음 |
 | B.3 | 웹캠 여러 대를 함께 쓸 때의 동작. Windows 에서 한 대, Linux 에서 두 대를 함께 여는 것까지 확인했다 (`docs/experiments` 5, 8 절). RTSP 는 공개 스트림 네 개로 확인했다 (7 절) | 장치를 연결해 수동 확인 |
 | B.4 | Linux 에서 과제 조건 (4 채널, 1920x1080, 30 fps) 의 긴 실행. 빌드, 단위 시험, 통합 시험은 Ubuntu 24.04 에서 통과했다. 확인한 장비 (4 코어 8 스레드 노트북) 는 2026-12-01 에는 동기는 지키지만 인코딩이 따라가지 못했고 (`docs/experiments` 8 절), 2026-12-13 ~ 14 의 1 시간 실행 두 번에서는 탈락과 버림 없이 4.7 코어를 썼다 (24.4 절). 여유가 적다. 6 코어 12 스레드 데스크톱 (i7-8700) 에서도 2026-12-26 의 1 시간 실행 두 번이 탈락과 버림 없이 끝났고 5.8 코어를 썼다 (25.1 절) | 6 코어 장비에서 확인함 (2026-12-26). 4 코어 장비의 여유는 그대로다 |
-| B.6 | Windows 에서 디스크가 가득 찰 때와 사용률 한도를 넘을 때의 동작. 실제 디스크로는 Linux PC 에서만 확인했다 (`docs/experiments` 32.4, 33 절). Windows 는 단위 시험과 실제 디스크의 사용률을 읽는 시험까지다 | 작은 가상 디스크를 만들어 저장 폴더로 두고 실행 |
+| B.6 | 수집하는 장비의 실제 저장 장치에서 디스크가 가득 찰 때와 사용률 한도를 넘을 때의 동작. Linux PC 의 메모리 디스크와 Windows 의 1 GB NTFS 가상 디스크에서는 확인했다 (`docs/experiments` 32.4, 33 절) | 대상 장비의 저장 장치를 저장 폴더로 두고 같은 두 실행 |
 
 ## Appendix C. 미구현 항목
 
@@ -1300,7 +1300,7 @@ collection-system/
 | 캡처, 인코딩, 저장 단계 스레드와 `std::future` 종료 전파 (`CapturePipeline`) | 구현됨 |
 | 간격별 영상 파일 분할 (`SegmentWriter`), 인덱스 파일 (`IndexFile`) | 구현됨 |
 | 센서 읽기와 간격별 파일 저장 (`SensorCollector`, `SensorFileWriter`) | 구현됨 |
-| 디스크 사용률 한도에서 저장을 멈춤 (`DiskGuard`, `storage.disk_usage_stop_percent`) | 구현됨. Linux PC 의 메모리 디스크에서 한도를 넘기는 실행으로 확인함 (`docs/experiments` 33.2 절). Windows 에서는 단위 시험만 |
+| 디스크 사용률 한도에서 저장을 멈춤 (`DiskGuard`, `storage.disk_usage_stop_percent`) | 구현됨. Linux PC 의 메모리 디스크에서 한도를 넘기는 실행으로 확인함 (`docs/experiments` 33.2 절). Windows 에서는 1 GB NTFS 가상 디스크로 확인함 (33.3 절) |
 | 실행 파일 `collector` 와 설정 파일 (`AppConfig`) | 구현됨. 입력은 설정의 `type` 으로 파일, 웹캠, 네트워크 중에서 고른다 |
 | HTTP 상태 전송 (`StatusBuilder`, `StatusReporter`, `HttpStatusSender`) | 구현됨. `sensor_status` 는 센서 값이 없으면 null |
 | libcurl 로 보내는 HTTP 상태 전송 (`CurlStatusSender`, `status.http_client`) | 구현됨. Windows 에서 시험과 45 초 실행, 1 시간 실행 (22 절). Linux 에서 100 회 반복과 1 시간 실행 (24.1, 24.4 절) |
