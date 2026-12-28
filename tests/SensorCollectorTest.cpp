@@ -14,6 +14,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "sensor/SensorCollector.h"
+#include "storage/DiskGuard.h"
 
 namespace {
 
@@ -208,4 +209,25 @@ TEST_CASE("SensorCollector keeps the last reading when the source ends") {
     collector.stop();
     collector.stop();
     REQUIRE(collector.get_closed_files().size() == 1);
+}
+
+TEST_CASE("SensorCollector keeps reading and writes nothing while the disk guard refuses a file") {
+    TempDirectory directory("collector_sensor_disk_guard");
+    sensor_collector_config config = makeConfig();
+    config.diskGuard = std::make_shared<DiskGuard>(90, []() {
+        return std::optional<int>(90);
+    });
+    SensorCollector collector(config, std::make_unique<CountingSensorSource>(0, true), sessionIn(directory.get_path()));
+    REQUIRE(collector.start());
+    REQUIRE(waitForRead(collector, 10));
+    // the status keeps the latest reading: only the storing stopped
+    REQUIRE(collector.get_latest().has_value());
+    collector.stop();
+
+    const sensor_collector_stats stats = collector.get_stats();
+    REQUIRE(stats.readTotal >= 10);
+    REQUIRE(stats.writtenTotal == 0);
+    REQUIRE(stats.writeFailureTotal == stats.readTotal);
+    REQUIRE(collector.get_closed_files().empty());
+    REQUIRE(std::filesystem::is_empty(directory.get_path()));
 }

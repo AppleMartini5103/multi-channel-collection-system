@@ -279,3 +279,50 @@ TEST_CASE("CollectorController refuses to start with a source it cannot open") {
     }
     REQUIRE_FALSE(controller.isRunning());
 }
+
+TEST_CASE("CollectorController collects without storing when the disk is at the limit from the start") {
+    TempDirectory directory("collector_controller_disk_limit");
+    app_config config = makeConfig(directory.get_path(), true);
+    // the disk of the test folder is used by 1 percent or more, so this limit is reached at once
+    config.diskUsageStopPercent = 1;
+    CollectorController controller(config);
+
+    REQUIRE(controller.start());
+    REQUIRE(waitForVerified(controller, 30));
+    const status_input input = controller.makeStatusInput();
+    REQUIRE(input.state == collector_state::running);
+    for (const channel_status& channel : input.pipeline.channels) {
+        CAPTURE(channel.id);
+        REQUIRE_FALSE(channel.storing);
+        REQUIRE(channel.writeFailureTotal > 0);
+    }
+    REQUIRE(controller.stop().ok);
+
+    REQUIRE(countSessions(directory.get_path()) == 1);
+    for (const std::filesystem::directory_entry& entry :
+         std::filesystem::recursive_directory_iterator(directory.get_path())) {
+        CAPTURE(entry.path().string());
+        REQUIRE(entry.path().extension() != ".h264");
+        REQUIRE(entry.path().filename().string().rfind("sensor_", 0) != 0);
+    }
+}
+
+TEST_CASE("CollectorController stores as before when the disk limit is turned off") {
+    TempDirectory directory("collector_controller_disk_limit_off");
+    app_config config = makeConfig(directory.get_path(), true);
+    config.diskUsageStopPercent = 0;
+    CollectorController controller(config);
+
+    REQUIRE(controller.start());
+    REQUIRE(waitForVerified(controller, 30));
+    for (const channel_status& channel : controller.makeStatusInput().pipeline.channels) {
+        REQUIRE(channel.storing);
+    }
+    REQUIRE(controller.stop().ok);
+    size_t videoFiles = 0;
+    for (const std::filesystem::directory_entry& entry :
+         std::filesystem::recursive_directory_iterator(directory.get_path())) {
+        videoFiles += entry.path().extension() == ".h264" ? 1 : 0;
+    }
+    REQUIRE(videoFiles >= CONFIGURED_CHANNELS);
+}

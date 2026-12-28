@@ -15,10 +15,13 @@
 
 #include "model/SensorSample.h"
 #include "source/ISensorSource.h"
+#include "storage/DiskGuard.h"
 
 struct sensor_collector_config {
     std::chrono::milliseconds period{0};  // time between two readings
     uint64_t segmentSeconds = 0;          // length of one sensor file
+    // asked before a sensor file is opened (design 4.23). empty: every file is opened
+    std::shared_ptr<DiskGuard> diskGuard;
 };
 
 // where the readings of this run are stored. known once the pipeline has created its folder

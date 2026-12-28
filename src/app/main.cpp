@@ -244,12 +244,13 @@ int run(int argc, char** argv) {
     const app_config& config = *loaded.config;
     LOG_INFO(config, cfg,
              "loaded collector_id={} channels={} fps={} preset={} zerolatency={} segment_s={} cut_mode={} "
-             "queue_frame_sets={} queue_packets={} queue_backend={} tick_wait={} rejected_set={}",
+             "queue_frame_sets={} queue_packets={} queue_backend={} tick_wait={} rejected_set={} "
+             "disk_usage_stop_percent={}",
              config.collectorId, config.channels.size(), config.fps, config.encoderPreset, config.encoderZeroLatency,
              config.segmentSeconds, toText(config.cutMode), config.queueFrameSets, config.queuePackets,
              config.queueBackend == queue_backend::lock_free ? "lock_free" : "mutex",
              config.tickWait == tick_wait::sleep ? "sleep" : "spin",
-             config.rejectedSet == rejected_set::store ? "store" : "drop");
+             config.rejectedSet == rejected_set::store ? "store" : "drop", config.diskUsageStopPercent);
 
     std::signal(SIGINT, onStopSignal);
     std::signal(SIGTERM, onStopSignal);

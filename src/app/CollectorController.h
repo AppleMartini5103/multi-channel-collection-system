@@ -16,6 +16,7 @@
 #include "model/SensorSample.h"
 #include "pipeline/CapturePipeline.h"
 #include "sensor/SensorCollector.h"
+#include "storage/DiskGuard.h"
 
 /**
  * @brief starts and stops the capture pipeline while the process stays alive
@@ -88,6 +89,10 @@ private:
     pipeline_status _lastStatus;                 // guarded by _mutex. of the run that ended last
     size_t _channelCount;                        // guarded by _mutex
     pipeline_result _result;                     // written by the waiter, read after it was joined
+
+    // made at every start and used by the controlling thread only. the pipeline and the sensor
+    // collector of that start hold it as well
+    std::shared_ptr<DiskGuard> _diskGuard;
 
     // created and destroyed by the controlling thread, read by the others under _mutex
     std::unique_ptr<SensorCollector> _sensors;  // guarded by _mutex. null while stopped
