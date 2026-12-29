@@ -1,11 +1,13 @@
-# multi-channel-collection-system
+# Build, run and measurements
 
-A C++17 collection system for multi-channel video and sensor data, built for a GMSL camera rig and
-run here in simulation mode, without the hardware. Three or four 1920x1080 channels are captured at
-20 to 30 fps from files, a webcam or a network stream, stamped **together** on one trigger, verified
-to lie within 2 ms of each other, encoded to H.264 with libx264 and stored in a new file per
-interval. Sensor readings are recorded alongside, the status goes out over HTTP and MQTT, and a
-separate status server relays control commands back.
+How to build and run the collection system, what it stores, and what was measured on it. The structure
+and the reasons behind it are in the system design document, [README.md](../README.md); the full
+record of every design decision is in [design.md](design.md), and every measurement in
+[experiments/README.md](experiments/README.md).
+
+Commands are run from the repository root.
+
+## 0. Results in short
 
 Measured at the assignment's condition (4 channels, 1920x1080, 30 fps, preset `veryfast`, 300 s):
 
@@ -27,10 +29,6 @@ hour (section 9). Built and tested on Windows 11 and on Ubuntu 24.04.
 
 The first design let every channel wake on its own timer and lost 4 frame sets in 215 s with a worst
 offset of 5.198 ms. Section 5 describes how the cause was found and what replaced it.
-
-Design rationale is in [docs/design.md](docs/design.md), the server API in
-[docs/openapi.yaml](docs/openapi.yaml), and the measurements every chosen value comes from in
-[docs/experiments/README.md](docs/experiments/README.md).
 
 ---
 
@@ -159,7 +157,7 @@ bash tools/run_integration_test.sh
 RESULT: PASS
 ```
 
-All 17 checks are in [docs/experiments/integration_test.txt](docs/experiments/integration_test.txt).
+All 17 checks are in [experiments/integration_test.txt](experiments/integration_test.txt).
 
 ### 3.2 The assignment's condition: 4 channels, 1920x1080, 30 fps
 
@@ -404,7 +402,7 @@ waits (the longest read was 43 ms), the trigger released the other three, and th
 frames was rejected as incomplete. The next tick was whole again both times. One of the two
 followed the replay of the input file; the cause of the other could not be told from that log.
 Memory did not grow over the hour. The run log is
-[docs/experiments/run_long_wait8_3600s.txt](docs/experiments/run_long_wait8_3600s.txt).
+[experiments/run_long_wait8_3600s.txt](experiments/run_long_wait8_3600s.txt).
 
 To tell, a missed tick now leaves a record of where the time since the last frame went:
 
@@ -455,7 +453,7 @@ Taken in the 300 s run of section 5.3.
 | Frame queue | at most 4 frames waiting, which is one set |
 | Dropped by a queue | 0 frames, 0 packets |
 
-The run log is [docs/experiments/run_spin_wait8_300s.txt](docs/experiments/run_spin_wait8_300s.txt).
+The run log is [experiments/run_spin_wait8_300s.txt](experiments/run_spin_wait8_300s.txt).
 
 The preset decides most of it. The same condition, 120 s per preset:
 
@@ -476,8 +474,8 @@ synthetic test pattern; bitrates on camera footage will differ.
 
 ## 7. Configuration
 
-One JSON file; the example is [config/collector.example.json](config/collector.example.json). Every
-key, its default and its allowed range are in section 9 of [docs/design.md](docs/design.md). A value
+One JSON file; the example is [config/collector.example.json](../config/collector.example.json). Every
+key, its default and its allowed range are in section 9 of [design.md](design.md). A value
 outside its range is refused with the reason, and the collector does not start. A key that is not
 known (a misspelt one, for example) is refused the same way and named in the error.
 
@@ -532,7 +530,7 @@ line behind a single busy thread only turns an immediate refusal into a three-se
 | Worker threads | 4 | two idle clients, one waiting command, and the status; beyond that the status waits under 2 s and still arrives |
 | Waiting connections | 10 | the arrival rate gives 3 to 4; twice that burst was taken whole, and 64 gained nothing |
 
-The tables are in [docs/experiments/README.md](docs/experiments/README.md), and
+The tables are in [experiments/README.md](experiments/README.md), and
 `build\collector_tests.exe "[experiment]"` reproduces them in about ten minutes.
 
 ---
@@ -562,12 +560,12 @@ configuration key against its range.
 
 | Test | What ran | Result |
 |---|---|---|
-| Smoke, Windows | `tools/run_integration_test.sh`; then the containers, the collector for 60 s, `GET /status`, `stop` and `start` through `POST /control` | 17 of 17 checks; status 200; the collector stopped and started again on the commands. [smoke_windows.txt](docs/experiments/smoke_windows.txt) |
+| Smoke, Windows | `tools/run_integration_test.sh`; then the containers, the collector for 60 s, `GET /status`, `stop` and `start` through `POST /control` | 17 of 17 checks; status 200; the collector stopped and started again on the commands. [smoke_windows.txt](experiments/smoke_windows.txt) |
 | Smoke, Linux | `build_project_linux.sh`, `build_docker_linux.sh`, `tools/run_integration_test.sh` | built, images built, 17 of 17 checks, worst offset 0.019 ms |
 | Soak, Windows, 1 hour | collector, status server and broker; 4 channels 1920x1080 30 fps made from a camera recording; the process sampled every minute | see below |
-| A webcam and three RTSP streams | a USB camera (1920x1080, 30 fps) as channel 0 and three public traffic camera streams as channels 1 to 3, 140 s | 4,209 sets, 4,203 within 2 ms, 6 rejected, worst offset 0.164 ms; see below. [run_webcam_rtsp_after.txt](docs/experiments/run_webcam_rtsp_after.txt) |
+| A webcam and three RTSP streams | a USB camera (1920x1080, 30 fps) as channel 0 and three public traffic camera streams as channels 1 to 3, 140 s | 4,209 sets, 4,203 within 2 ms, 6 rejected, worst offset 0.164 ms; see below. [run_webcam_rtsp_after.txt](experiments/run_webcam_rtsp_after.txt) |
 | Soak, live inputs, 1 hour | collector, status server and broker; a USB camera and three public RTSP streams, all 1920x1080 30 fps | see below |
-| RTSP | four public traffic camera streams (640x480 and 720x480) as the four channels, 120 s | 3,525 sets, all within 2 ms, worst offset 0.099 ms. [run_rtsp_4ch_120s.txt](docs/experiments/run_rtsp_4ch_120s.txt) |
+| RTSP | four public traffic camera streams (640x480 and 720x480) as the four channels, 120 s | 3,525 sets, all within 2 ms, worst offset 0.099 ms. [run_rtsp_4ch_120s.txt](experiments/run_rtsp_4ch_120s.txt) |
 
 The soak, 3,600 s:
 
@@ -582,8 +580,8 @@ The soak, 3,600 s:
 | Handles, threads | 389 throughout; 119 threads |
 | CPU | 3.34 cores on average |
 
-The samples are in [soak_windows_samples.csv](docs/experiments/soak_windows_samples.csv), the log
-in [run_soak_windows_3600s.txt](docs/experiments/run_soak_windows_3600s.txt). The input is heavier
+The samples are in [soak_windows_samples.csv](experiments/soak_windows_samples.csv), the log
+in [run_soak_windows_3600s.txt](experiments/run_soak_windows_3600s.txt). The input is heavier
 than the test pattern of section 6 (a real scene, 8.6 Mbit/s per channel against 4.6), which is why
 the CPU is higher here. On Linux the assignment's condition ran for an hour with each HTTP client
 (section 24 of the experiment record): no rejected set, nothing dropped, 4.7 cores on a 4-core laptop.
@@ -609,8 +607,8 @@ The soak with live inputs, 3,600 s:
 
 Every rejected set lacks a frame; no complete set was above 2 ms. The collector recorded each
 loss of a stream, connected again after 2 s and ran on. The samples are in
-[soak_webcam_rtsp_samples.csv](docs/experiments/soak_webcam_rtsp_samples.csv), the log in
-[run_soak_webcam_rtsp_3600s.txt](docs/experiments/run_soak_webcam_rtsp_3600s.txt).
+[soak_webcam_rtsp_samples.csv](experiments/soak_webcam_rtsp_samples.csv), the log in
+[run_soak_webcam_rtsp_3600s.txt](experiments/run_soak_webcam_rtsp_3600s.txt).
 
 ### Starting with live inputs
 
@@ -650,8 +648,8 @@ to hour, and the runs were not side by side. The first version dropped the oldes
 full; streams deliver in bursts, and that version lost 248 of 3,520 sets in two minutes. It now
 leaves the source unread instead. During the last 20 minutes of the second run a scheduler trace
 was being recorded on the machine; both late wake-ups fell into those minutes.
-[soak_webcam_rtsp_jitter_samples.csv](docs/experiments/soak_webcam_rtsp_jitter_samples.csv),
-[run_soak_webcam_rtsp_jitter_3600s.txt](docs/experiments/run_soak_webcam_rtsp_jitter_3600s.txt).
+[soak_webcam_rtsp_jitter_samples.csv](experiments/soak_webcam_rtsp_jitter_samples.csv),
+[run_soak_webcam_rtsp_jitter_3600s.txt](experiments/run_soak_webcam_rtsp_jitter_3600s.txt).
 
 ---
 
