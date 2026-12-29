@@ -1055,7 +1055,7 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
  level
 ```
 
-- 장치 태그: `app config bus loop capture sync encode store sensor status mqtt server test`. `status` 는 상태 전송 스레드의 줄이고 HTTP 와 MQTT 어느 쪽으로 보내든 같다. 어느 쪽인지는 본문의 `sender=` 가 말한다
+- 장치 태그: `app config capture sync encode store sensor status mqtt server test`. `status` 는 상태 전송 스레드의 줄이고 HTTP 와 MQTT 어느 쪽으로 보내든 같다. 어느 쪽인지는 본문의 `sender=` 가 말한다
 - 분류 태그: `LIFE CFG NET TX RX CMD STAT HW PROT SYS TEST`
 - 콘솔과 파일에 함께 쓴다. 파일은 실행한 곳의 `logs/collector.log`, `logs/status_server.log` 이고 줄마다 날짜가 붙는다.
 - 파일은 크기로 돌려 쓴다. 5 MiB 가 차면 다음 파일로 넘기고 3 개까지 둔다 (사용자 결정 2026-11-30). 로그가 디스크를 15 MiB 넘게 쓰지 않는다. 처음에 정했던 시간별 파일 방식을 이것으로 바꿨다.
