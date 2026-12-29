@@ -55,10 +55,6 @@ const char* toTagName(log_tag tag) {
             return "app";
         case log_tag::config:
             return "config";
-        case log_tag::bus:
-            return "bus";
-        case log_tag::loop:
-            return "loop";
         case log_tag::capture:
             return "capture";
         case log_tag::sync:
