@@ -168,7 +168,7 @@ Dependencies point downward only. A lower layer does not know a higher one.
 +-------------------------------------------------------------------------------------+
 |  app               collector: main, ControlDispatcher, CollectorController          |
 |  server            status_server: main, StatusServer, StatusStore                   |
-|                    the two assembly roots. The only places that name concrete types |
+|                    the two assembly roots: where the parts are put together         |
 +-------------------------------------------------------------------------------------+
 |  component         StatusBuilder. Pure logic: no thread, no lock                    |
 |  sensor            SensorCollector. Reads the sensor every period on its own thread |
