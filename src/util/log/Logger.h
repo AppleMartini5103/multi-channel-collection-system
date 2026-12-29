@@ -16,8 +16,6 @@ enum class log_level {
 enum class log_tag {
     app,
     config,
-    bus,
-    loop,
     capture,
     sync,
     encode,

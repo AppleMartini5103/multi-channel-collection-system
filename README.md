@@ -687,7 +687,7 @@ output/
  level
 ```
 
-- Device tags: `app config bus loop capture sync encode store sensor status mqtt server test`.
+- Device tags: `app config capture sync encode store sensor status mqtt server test`.
 - Category tags: `LIFE CFG NET TX RX CMD STAT HW PROT SYS TEST`.
 - Written to the console and to a file: `logs/collector.log`, `logs/status_server.log`, next to
   where the program is started. The file is rotated at 5 MiB and three files are kept, so the log
