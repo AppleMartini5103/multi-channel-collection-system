@@ -11,3 +11,9 @@ output
 !3rdparty/paho.mqtt.c/*.tar.gz
 # and with SQLite, which keeps the status history
 !3rdparty/sqlite/*.zip
+# the collector image builds x264, FFmpeg, OpenCV, libcurl and ccap from their archives
+!3rdparty/x264/*.tar.gz
+!3rdparty/ffmpeg/*.tar.xz
+!3rdparty/opencv/*.tar.gz
+!3rdparty/curl/*.tar.xz
+!3rdparty/ccap/*.tar.gz

@@ -4,6 +4,12 @@
 #   docker compose --env-file docker/versions.env down
 #
 # Build the images first: build_docker_window.bat (Windows) or build_docker_linux.sh (Linux).
+#
+# The collector runs natively by default. Its container is behind a profile and reads video files:
+#
+#   build_docker_window.bat collector        (or ./build_docker_linux.sh collector)
+#   docker compose --env-file docker/versions.env --profile collector up -d
+#   docker compose --env-file docker/versions.env --profile collector down
 services:
   broker:
     image: eclipse-mosquitto:${MOSQUITTO_VERSION}
@@ -29,5 +35,23 @@ services:
       - broker
     restart: unless-stopped
 
+  collector:
+    image: collection-system-collector:${VERSION}
+    profiles: ["collector"]
+    command: ["--config", "/config/collector.docker.example.json"]
+    environment:
+      TZ: Asia/Seoul
+    volumes:
+      - ./config:/config:ro
+      # the input files named by the configuration, made by tools/make_test_video.sh
+      - ./output/testvideo:/video:ro
+      # the session folders: video, index and sensor files
+      - collector-data:/data
+    depends_on:
+      - server
+      - broker
+    restart: "no"
+
 volumes:
   server-data:
+  collector-data:
