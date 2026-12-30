@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <cstdint>
 
 #include <chrono>
 #include <filesystem>
@@ -79,6 +80,38 @@ public:
         return newest;
     }
 
+    std::optional<std::vector<history_record>> get_between(const history_range& range, size_t limit) override {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        if (_failing) {
+            return std::nullopt;
+        }
+        std::vector<history_record> newest;
+        for (auto record = _records.rbegin(); record != _records.rend() && newest.size() < limit; ++record) {
+            const bool early = !range.from.empty() && record->receivedAt < range.from;
+            const bool late = !range.to.empty() && record->receivedAt > range.to;
+            if (!early && !late) {
+                newest.push_back(*record);
+            }
+        }
+        return newest;
+    }
+
+    std::optional<uint64_t> remove_before(const std::string& before) override {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        if (_failing) {
+            return std::nullopt;
+        }
+        std::vector<history_record> kept;
+        for (const history_record& record : _records) {
+            if (!before.empty() && record.receivedAt >= before) {
+                kept.push_back(record);
+            }
+        }
+        const uint64_t removed = _records.size() - kept.size();
+        _records = kept;
+        return removed;
+    }
+
     void set_failing(bool failing) {
         const std::lock_guard<std::mutex> lock(_mutex);
         _failing = failing;
@@ -145,6 +178,122 @@ TEST_CASE("SqliteStatusHistory hands the newest records out first", "[history]")
     REQUIRE(newest->at(0).collectorId == "collector01");
     // a limit over what is there gives what is there
     REQUIRE(history->get_latest(50)->size() == 5);
+}
+
+TEST_CASE("SqliteStatusHistory hands out the records inside a time range, both ends included", "[history]") {
+    const HistoryTempFile file("collector_history_range.db");
+    const std::unique_ptr<SqliteStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 100);
+    REQUIRE(history != nullptr);
+    for (int number = 1; number <= 5; ++number) {
+        REQUIRE(history->add(makeRecord(number)));
+    }
+
+    history_range range;
+    range.from = "2026-12-06 03:00:02.000";
+    range.to = "2026-12-06 03:00:04.000";
+    std::optional<std::vector<history_record>> found = history->get_between(range, 50);
+    REQUIRE(found.has_value());
+    REQUIRE(found->size() == 3);
+    REQUIRE(found->at(0).body == "{\"n\":4}");
+    REQUIRE(found->at(2).body == "{\"n\":2}");
+
+    // the limit takes the newest of the range
+    found = history->get_between(range, 1);
+    REQUIRE(found->size() == 1);
+    REQUIRE(found->at(0).body == "{\"n\":4}");
+
+    // one millisecond inside each end leaves the ends out
+    range.from = "2026-12-06 03:00:02.001";
+    range.to = "2026-12-06 03:00:03.999";
+    found = history->get_between(range, 50);
+    REQUIRE(found->size() == 1);
+    REQUIRE(found->at(0).body == "{\"n\":3}");
+
+    // an open end
+    history_range fromOnly;
+    fromOnly.from = "2026-12-06 03:00:04.000";
+    REQUIRE(history->get_between(fromOnly, 50)->size() == 2);
+    history_range toOnly;
+    toOnly.to = "2026-12-06 03:00:02.000";
+    REQUIRE(history->get_between(toOnly, 50)->size() == 2);
+    REQUIRE(history->get_between(history_range(), 50)->size() == 5);
+
+    // a range that holds nothing is an empty list, not an error
+    history_range later;
+    later.from = "2027-01-01 00:00:00.000";
+    found = history->get_between(later, 50);
+    REQUIRE(found.has_value());
+    REQUIRE(found->empty());
+    // a reversed range as well: the server refuses it before it comes here
+    history_range reversed;
+    reversed.from = "2026-12-06 03:00:04.000";
+    reversed.to = "2026-12-06 03:00:02.000";
+    REQUIRE(history->get_between(reversed, 50)->empty());
+}
+
+TEST_CASE("SqliteStatusHistory deletes the records before a time and says how many", "[history]") {
+    const HistoryTempFile file("collector_history_remove.db");
+    const std::unique_ptr<SqliteStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 100);
+    REQUIRE(history != nullptr);
+    for (int number = 1; number <= 5; ++number) {
+        REQUIRE(history->add(makeRecord(number)));
+    }
+
+    // the record at exactly that time stays
+    std::optional<uint64_t> removed = history->remove_before("2026-12-06 03:00:03.000");
+    REQUIRE(removed.has_value());
+    REQUIRE(*removed == 2);
+    std::optional<std::vector<history_record>> left = history->get_latest(50);
+    REQUIRE(left->size() == 3);
+    REQUIRE(left->at(2).body == "{\"n\":3}");
+
+    // nothing before the oldest record
+    removed = history->remove_before("2026-12-06 03:00:03.000");
+    REQUIRE(removed.has_value());
+    REQUIRE(*removed == 0);
+    // a request is not the bound of the table: nothing counts as trimmed
+    REQUIRE(history->get_trimmed_total() == 0);
+}
+
+TEST_CASE("SqliteStatusHistory deletes everything without a time and goes on recording", "[history]") {
+    const HistoryTempFile file("collector_history_remove_all.db");
+    const std::unique_ptr<SqliteStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 3);
+    REQUIRE(history != nullptr);
+    for (int number = 1; number <= 3; ++number) {
+        REQUIRE(history->add(makeRecord(number)));
+    }
+    const std::optional<uint64_t> removed = history->remove_before("");
+    REQUIRE(removed.has_value());
+    REQUIRE(*removed == 3);
+    REQUIRE(history->get_latest(50)->empty());
+    REQUIRE(*history->remove_before("") == 0);
+
+    // the bound still holds for what comes after
+    for (int number = 4; number <= 8; ++number) {
+        REQUIRE(history->add(makeRecord(number)));
+    }
+    const std::optional<std::vector<history_record>> left = history->get_latest(50);
+    REQUIRE(left->size() == 3);
+    REQUIRE(left->at(0).body == "{\"n\":8}");
+    REQUIRE(left->at(2).body == "{\"n\":6}");
+    REQUIRE(history->get_trimmed_total() == 2);
+}
+
+TEST_CASE("SqliteStatusHistory keeps a deletion over a restart", "[history]") {
+    const HistoryTempFile file("collector_history_remove_restart.db");
+    {
+        const std::unique_ptr<SqliteStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 100);
+        REQUIRE(history != nullptr);
+        for (int number = 1; number <= 4; ++number) {
+            REQUIRE(history->add(makeRecord(number)));
+        }
+        REQUIRE(*history->remove_before("2026-12-06 03:00:04.000") == 3);
+    }
+    const std::unique_ptr<SqliteStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 100);
+    REQUIRE(history != nullptr);
+    const std::optional<std::vector<history_record>> left = history->get_latest(50);
+    REQUIRE(left->size() == 1);
+    REQUIRE(left->at(0).body == "{\"n\":4}");
 }
 
 TEST_CASE("SqliteStatusHistory is empty before the first record", "[history]") {
