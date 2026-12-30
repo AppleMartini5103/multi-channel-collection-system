@@ -701,8 +701,9 @@ without the video libraries (`BUILD_COLLECTOR=OFF`).
 build\collector_tests.exe
 ```
 
-448 test cases, 54,417 assertions (Windows x64, `Release`, 2026-12-28). The same 448 run on Ubuntu
-24.04 with GCC 13.3: 54,722 assertions. Four need a real broker and are skipped unless it is named
+456 test cases, 54,673 assertions (Windows x64, `Release`, 2026-12-31). On Ubuntu 24.04 with GCC
+13.3 the 448 cases of 2026-12-28 gave 54,722 assertions; the 8 cases added on 2026-12-31 for the
+status history were not run there. Four need a real broker and are skipped unless it is named
 in the environment.
 
 | Kind | Covers |

@@ -1191,7 +1191,7 @@ This image verified that the server builds with `-Wall -Wextra -Wpedantic -Werro
 
 ## 11. Test Strategy
 
-The unit tests cover what can run without a device. At present 444 of 448 tests and 54,417 assertions pass (Windows x64, `Release`, 2026-12-28). Under GCC 13.3 on Ubuntu 24.04 the same 444 of 448 tests and 54,722 assertions pass (2026-12-28). The 4 tests that need a real broker are skipped when the environment variables are absent. The 2 plaintext ones use `MQTT_TEST_BROKER`, the 2 TLS ones use `MQTT_TEST_TLS_BROKER` and `MQTT_TEST_CA_FILE`.
+The unit tests cover what can run without a device. At present 452 of 456 tests and 54,673 assertions pass (Windows x64, `Release`, 2026-12-31). Under GCC 13.3 on Ubuntu 24.04, 444 of the 448 tests of 2026-12-28 and 54,722 assertions passed; the 8 tests added on 2026-12-31 for the status history were not run there. The 4 tests that need a real broker are skipped when the environment variables are absent. The 2 plaintext ones use `MQTT_TEST_BROKER`, the 2 TLS ones use `MQTT_TEST_TLS_BROKER` and `MQTT_TEST_CA_FILE`.
 
 | Target | What is verified |
 | --- | --- |
