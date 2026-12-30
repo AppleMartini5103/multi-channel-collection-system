@@ -4,8 +4,8 @@ System Design Document: a C++17 collection system for multi-channel video and se
 for a GMSL camera rig and run here in simulation mode, without the hardware.
 
 > How to build it, run it and read its output is in [docs/usage.md](docs/usage.md).
-> The full record of every decision, with its specification table, is in [docs/design.md](docs/design.md) (Korean).
-> Every measurement a value in this document comes from is in [docs/experiments/README.md](docs/experiments/README.md) (Korean).
+> The full record of every decision, with its specification table, is in [docs/design.md](docs/design.md).
+> Every measurement a value in this document comes from is in [docs/experiments/README.md](docs/experiments/README.md).
 
 ## Table of Contents
 

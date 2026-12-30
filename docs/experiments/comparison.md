@@ -1,112 +1,112 @@
-# 시험 대장: 고른 값과 장비별 결과
+# Test ledger: chosen values and results per machine
 
-지금까지 잰 것을 한 줄씩 모은 표다. 목적은 둘이다.
+This is a table that collects what was measured so far, one row each. It has two purposes.
 
-- 선택지가 둘 이상인 곳에서 무엇을 재고 무엇을 골랐는지 한 곳에서 본다.
-- Windows 에서 잰 것을 Linux 에서 다시 재서 나란히 놓는다. 빈칸은 아직 재지 않은 것이다.
+- To see in one place what was measured and what was chosen where there are two or more options.
+- To measure again on Linux what was measured on Windows and put the two side by side. An empty cell is something not measured yet.
 
-자세한 표와 해석은 [README.md](README.md) 의 해당 절에 있다. 여기의 절 번호는 그 파일의 것이다. 새 시험을 하면 README.md 에 절을 쓰고 이 대장에 줄을 더한다.
+The detailed tables and interpretation are in the matching sections of [README.md](README.md). The section numbers here are those of that file. When a new test is done, a section is written in README.md and a row is added to this ledger.
 
-## 1. 장비
+## 1. Machines
 
-| 이름 | 장비 | 비고 |
+| Name | Machine | Notes |
 | --- | --- | --- |
-| Windows | Windows 11, Ryzen 7 7800X3D (8 코어), MSVC, `Release` | 대부분의 측정 |
-| Linux | Ubuntu 24.04.4, GCC 13.3, i7-1165G7 (4 코어 8 스레드), 메모리 15 GB | 2026-12-01 의 코드 (시험 191 개) 까지만 빌드하고 돌렸다 |
-| Linux PC | Ubuntu 24.04.4, GCC 13.3, i7-8700 (6 코어 12 스레드), 메모리 15 GB | 2026-12-25 ~ 26. 아래 표의 Linux 칸은 위의 장비의 값이고, 이 장비의 값은 실험 기록 25 절에 따로 있다 |
+| Windows | Windows 11, Ryzen 7 7800X3D (8 cores), MSVC, `Release` | Most of the measurements |
+| Linux | Ubuntu 24.04.4, GCC 13.3, i7-1165G7 (4 cores 8 threads), 15 GB of memory | Built and run only up to the code of 2026-12-01 (191 tests) |
+| Linux PC | Ubuntu 24.04.4, GCC 13.3, i7-8700 (6 cores 12 threads), 15 GB of memory | 2026-12-25 ~ 26. The Linux cells of the tables below are the values of the machine above, and the values of this machine are kept separately in section 25 of the experiment record |
 
-두 장비는 CPU 가 다르다. 같은 설정의 결과가 다르면 운영체제의 차이인지 코어 수의 차이인지 이 두 대로는 가를 수 없다. Linux 장비는 과제 조건의 인코딩을 따라가지 못했다 (8 절).
+The two machines have different CPUs. If the results of the same configuration differ, these two machines cannot tell whether it is the difference of the operating system or the difference of the number of cores. The Linux machine could not keep up with the encoding of the assignment's condition (section 8).
 
-## 2. 선택지가 둘 이상인 곳
+## 2. Places with two or more options
 
-"더 나은 쪽" 은 잰 값으로만 판단했다.
+"The better side" was judged only by measured values.
 
-| 항목 | 설정 키 | 잰 것 (Windows) | 기본값 | 기본값이 더 나은 쪽인가 | 절 |
+| Item | Configuration key | What was measured (Windows) | Default | Is the default the better side | Section |
 | --- | --- | --- | --- | --- | --- |
-| HTTP 클라이언트 | `status.http_client` | 전송 한 번, 100 회 반복: `httplib` 10.86 ms, `curl` 0.348 ms. 가장 긴 한 번: 601 ms, 25.6 ms. 1 시간씩: 둘 다 탈락 0, 전송 360 실패 0 | `curl` (2026-12-24 에 `httplib` 에서 바꿈, 사용자 결정) | 그렇다. `curl` 이 Windows 에서 한 번에 10 ms 빠르고 긴 전송이 없다. Linux 에서는 두 구현이 같다 (24.1 절). 20 초에 한 번, 전용 스레드라 1 시간의 수집 결과에는 차이가 없다 | 17, 21.3, 22, 24.1, 24.4 |
-| 웹캠 라이브러리 | `capture.channels[].backend` | 100 회 반복, 노출 -6. 초당 그림: `opencv` 27.26, `ccap` 29.98. 가장 긴 간격: 537 ms, 49 ms. 같은 그림을 되풀이한 회차: 8, 0. 수집기 30 초의 탈락: 둘 다 100 회에서 0 | `opencv` (2026-12-24 에 그대로 두기로 함, 사용자 결정) | 아니다. 카메라만 읽을 때는 두 시스템 모두 `ccap` 이 고르다 (Linux: 27.92 장 대 30.00 장, 가장 긴 간격 396 ms 대 37 ms). 수집기 30 초의 탈락은 Windows 에서 같고, Linux 에서는 `opencv` 가 100 회 중 한 회차에 410 묶음, `ccap` 이 0 이다. 그래도 `opencv` 를 둔 이유: 과제 3.1 이 OpenCV `VideoCapture` 를 지정하고, `ccap` 은 카메라 두 대를 꽂은 Linux 장비 하나와 Windows 장비 하나에서만 확인했다 | 18, 21.1, 21.2, 24.5, 24.6 |
-| 인코더 호출 | `encoder.backend` | 100 회 반복. 그림 하나: 1.76 ms, 1.75 ms. 수집기 30 초: `x264` 탈락 0, `ffmpeg` 한 회차에서 8 묶음. 120 초: 둘 다 3,596 묶음, 264 MB | `x264` | 같다. `ffmpeg` 의 한 회차는 원인을 가르지 못했다 | 19, 21.4, 21.5 |
-| preset | `encoder.preset` | `ultrafast` 1.48 코어 13.6 Mbit/s, `veryfast` 2.39 코어 4.4~4.6 Mbit/s, `medium` 3.96 코어 5.1 Mbit/s. `slow` 부터 탈락 | `veryfast` | 그렇다. 파일이 가장 작고 탈락이 없다. 합성 영상 기준 | 3.1, 16.1 |
-| zerolatency | `encoder.zerolatency` | `veryfast` 에서 끔: 2.39 코어, 1,924 MB, 4.4 Mbit/s. 켬: 2.13 코어, 574 MB, 7.1 Mbit/s | 끔 | 기준에 따라 다르다. 켜면 메모리가 1/3 이고 파일이 1.6 배다 | 16.1 |
-| 인코더 스레드 | `encoder.threads` | 0 (자동): 1,924 MB. 2: 1,157 MB, 탈락 1. 1: 프레임 39 % 버림 | 0 | 이 PC 에서는 2 나 4 가 메모리를 덜 쓴다. 다른 코어 수에서 재지 않아 0 으로 두었다 | 16.2 |
-| 디코더 스레드 | `capture.decoder_threads` | 1~16: CPU 와 탈락 같음. 메모리 1,692~2,128 MB. 4K 채널이 있으면 1 로는 모자란다 (26 절) | 1 | 과제 조건에서는 그렇다. 4K 입력에서는 2 이상이 낫다 | 16.3, 26 |
-| 단계 사이의 큐 | `queue.backend` | 4K 입력, `ultrafast`: 두 큐의 탈락과 CPU 가 같음. Linux PC 의 32 개 조건에서도 같음 | `mutex` | 같다. 과제가 요구하는 큐가 `mutex` 다 | 27 |
-| 대기 한도 | `capture.release_wait_ms` | 300 초 탈락: 2 ms 3 건, 8 ms 0 건 | 8 | 그렇다 | 2.3 |
-| 신호를 기다리는 방식 | 없음 (코드) | 양보: 2 ms 넘는 차이가 120 초에 한 번꼴. 코어를 쥠: 600 초에 없음 | 코어를 쥠 | 그렇다 | 2.2, 2.3 |
-| 미리 읽기 | `capture.read_ahead_frames` | 0: 60 초 탈락 1, 긴 읽기 30 ms. 4: 탈락 0, +48 MB | 4 | 그렇다 | 6, 10.1 |
-| 지터 버퍼 | `capture.jitter_buffer_frames` | 1 시간: 웹캠의 늦은 프레임 31 번에서 2 번, 스트림의 늦은 깨우기 15 건에서 0 건 | 3 | 그렇다. 다른 장수는 재지 않았다 | 13 |
-| 캡처 스레드 우선순위 | 없음 (코드) | 30 분: `HIGHEST` 늦은 깨우기 12 건, `TIME_CRITICAL` 한 번의 사건 | `TIME_CRITICAL` | 그렇다 | 11.2 |
-| 상태 서버 스레드, 대기 자리, keep-alive | 없음 (코드) | 스레드 4, 자리 10, 2 초에서 실패 없음 | 4, 10, 2 초 | 그렇다 | 1 |
+| HTTP client | `status.http_client` | One send, repeated 100 times: `httplib` 10.86 ms, `curl` 0.348 ms. Longest single send: 601 ms, 25.6 ms. 1 hour each: both rejected 0, 360 sends with 0 failures | `curl` (changed from `httplib` on 2026-12-24, user decision) | Yes. `curl` is 10 ms faster per send on Windows and has no long sends. On Linux the two implementations are the same (section 24.1). It is one send every 20 seconds on a dedicated thread, so there is no difference in the collection result of 1 hour | 17, 21.3, 22, 24.1, 24.4 |
+| Webcam library | `capture.channels[].backend` | Repeated 100 times, exposure -6. Pictures per second: `opencv` 27.26, `ccap` 29.98. Longest gap: 537 ms, 49 ms. Runs that repeated the same picture: 8, 0. Rejected in 30 seconds of the collector: both 0 in 100 runs | `opencv` (left as it is on 2026-12-24, user decision) | No. When only the camera is read, `ccap` is even on both systems (Linux: 27.92 pictures against 30.00 pictures, longest gap 396 ms against 37 ms). The rejected sets in 30 seconds of the collector are the same on Windows, and on Linux `opencv` has 410 sets in one run out of 100 and `ccap` has 0. The reason `opencv` was still kept: section 3.1 of the assignment specifies OpenCV `VideoCapture`, and `ccap` was verified only on one Linux machine with two cameras plugged in and one Windows machine | 18, 21.1, 21.2, 24.5, 24.6 |
+| Encoder call | `encoder.backend` | Repeated 100 times. One picture: 1.76 ms, 1.75 ms. 30 seconds of the collector: `x264` rejected 0, `ffmpeg` 8 sets in one run. 120 seconds: both 3,596 sets, 264 MB | `x264` | The same. The cause of the one run of `ffmpeg` could not be told | 19, 21.4, 21.5 |
+| preset | `encoder.preset` | `ultrafast` 1.48 cores 13.6 Mbit/s, `veryfast` 2.39 cores 4.4~4.6 Mbit/s, `medium` 3.96 cores 5.1 Mbit/s. Rejected from `slow` on | `veryfast` | Yes. The file is the smallest and nothing is rejected. Based on the synthetic video | 3.1, 16.1 |
+| zerolatency | `encoder.zerolatency` | Off at `veryfast`: 2.39 cores, 1,924 MB, 4.4 Mbit/s. On: 2.13 cores, 574 MB, 7.1 Mbit/s | Off | It depends on the criterion. When it is on, the memory is 1/3 and the file is 1.6 times as large | 16.1 |
+| Encoder threads | `encoder.threads` | 0 (automatic): 1,924 MB. 2: 1,157 MB, rejected 1. 1: 39 % of the frames dropped | 0 | On this PC, 2 or 4 uses less memory. It was left at 0 because it was not measured with other numbers of cores | 16.2 |
+| Decoder threads | `capture.decoder_threads` | 1~16: CPU and rejected sets the same. Memory 1,692~2,128 MB. If there is a 4K channel, 1 is not enough (section 26) | 1 | Yes under the assignment's condition. With 4K input, 2 or more is better | 16.3, 26 |
+| Queue between stages | `queue.backend` | 4K input, `ultrafast`: the rejected sets and CPU of the two queues are the same. The same also in the 32 conditions of the Linux PC | `mutex` | The same. The queue that the assignment requires is `mutex` | 27 |
+| Wait limit | `capture.release_wait_ms` | Rejected in 300 seconds: 3 at 2 ms, 0 at 8 ms | 8 | Yes | 2.3 |
+| How the trigger is waited for | None (code) | Yielding: an offset over 2 ms about once in 120 seconds. Holding the core: none in 600 seconds | Holding the core | Yes | 2.2, 2.3 |
+| Read-ahead | `capture.read_ahead_frames` | 0: rejected 1 in 60 seconds, long read 30 ms. 4: rejected 0, +48 MB | 4 | Yes | 6, 10.1 |
+| Jitter buffer | `capture.jitter_buffer_frames` | 1 hour: late frames of the webcam from 31 to 2, late wake-ups of the stream from 15 to 0 | 3 | Yes. Other numbers of frames were not measured | 13 |
+| Capture thread priority | None (code) | 30 minutes: `HIGHEST` 12 late wake-ups, `TIME_CRITICAL` one event | `TIME_CRITICAL` | Yes | 11.2 |
+| Status server threads, waiting slots, keep-alive | None (code) | No failures with 4 threads, 10 slots, 2 seconds | 4, 10, 2 seconds | Yes | 1 |
 
-기본값이 잰 값으로 가장 좋은 쪽이 아닌 곳은 HTTP 클라이언트와 웹캠 라이브러리 둘이다. 둘의 기본값은 Linux 에서 같은 시험을 한 뒤 정한다. zerolatency 와 인코더 스레드는 메모리와 파일 크기, 장비에 따라 답이 다르다.
+The places where the default is not the best side by measured values are two: the HTTP client and the webcam library. The defaults of the two are decided after the same tests are done on Linux. For zerolatency and the encoder threads, the answer differs with the memory, the file size and the machine.
 
-## 3. 시험별 결과
+## 3. Results per test
 
-조건을 따로 적지 않은 줄은 과제 조건이다: 파일 4 채널, 1920x1080, 30 fps, `veryfast`.
+A row that does not state its condition separately is under the assignment's condition: 4 file channels, 1920x1080, 30 fps, `veryfast`.
 
-| 절 | 시험 | 다시 돌리는 방법 | Windows | Linux |
+| Section | Test | How to run it again | Windows | Linux |
 | --- | --- | --- | --- | --- |
-| 1 | 상태 서버의 스레드, 대기 자리 | `collector_tests "[experiment]"` | 스레드 4, 자리 10, keep-alive 2 초에서 12 / 12 | |
-| 2.3 | 대기 한도 2 ms, 8 ms, 300 초씩 | 수집기 `--duration 300` | 탈락 3, 0. 최악 차이 0.224, 0.627 ms. 2.44 코어, 1,873 MB | |
-| 2.4 | 1 시간, 서버와 브로커 없이 | 수집기 `--duration 3600` | 107,995 묶음, 탈락 2, 최악 0.434 ms, 2.39 코어, 1,879 MB, 큐 버림 0 | |
-| 3.1, 16.1 | preset 과 zerolatency, 120 초씩 | `tools/benchmark.ps1 -Stage presets` | 끄면 `medium` 까지, 켜면 `fast` 까지 탈락과 버림 없음 | |
-| 4 | README 를 그대로 따라 하기 | README 의 명령 | 통과. 서드파티 빌드 615 초 | 2026-12-01: 빌드, 단위 시험, 이미지, 통합 시험 17 개 통과 |
-| 5 | 웹캠 하나와 파일 셋 | 수집기, 웹캠 설정 | 30 fps: 833 중 탈락 145 (카메라가 25 fps). 25 fps: 1,448 중 탈락 1 | 2026-12-01: 카메라 둘을 함께 열어 저장. 묶음 수는 재지 않음 |
-| 6 | 놓친 눈금의 유형, 54 분 | 수집기, `tick missed` 로그 | 한 채널 탈락은 모두 늦은 깨우기 | 2026-12-01: 우선순위 없이 28 건 중 26 건이 늦은 깨우기 |
-| 7.1 | smoke | `tools/run_integration_test.sh`, 컨테이너, 수집기 60 초 | 17 / 17, 797 묶음 모두 통과, 최악 0.088 ms | 2026-12-01: 17 / 17, 최악 0.019 ms. 컨테이너와 명령은 하지 않음 |
-| 7.2 | 1 시간 soak, 서버와 브로커 포함 | 수집기 3,600 초, 1 분마다 표본 | 107,995 중 탈락 5, 최악 0.443 ms, 메모리 2,076 MB 에서 멈춤, 전송 실패 0 | 24.4 절의 두 실행 (2026-12-13 ~ 14) |
-| 7.3 | RTSP 네 채널, 120 초 | 수집기, RTSP 설정 | 3,525 모두 통과, 최악 0.099 ms | |
-| 8 | 과제 조건 120 초 | 수집기 `--duration 120` | 3,596 묶음, 탈락 0, 2.36 코어 (19.2 절의 `x264`) | 2026-12-01: 우선순위 없음 탈락 601, 최악 13.0 ms. 실시간 우선순위 탈락 0, 최악 0.004 ms, 프레임 1,160 버림 |
-| 9 | 웹캠 하나와 RTSP 셋, 시작 직후 | 수집기 140 초 | 4,209 중 탈락 6, 최악 0.164 ms | |
-| 10.1 | 미리 읽기 0~16 장, 60 초씩 | 수집기, `read_ahead_frames` | 한 장에 11.9 MB, CPU 는 같음 | |
-| 10.2 | 웹캠을 여는 시간 | 수집기, 웹캠 설정 | 42 초에서 0.6 초 (Media Foundation 의 하드웨어 변환을 끔) | 해당 없음 (Windows 의 설정) |
-| 11.2 | 우선순위만 다른 수집기 둘, 30 분 | 수집기 둘 | `HIGHEST` 12 건, `TIME_CRITICAL` 한 번의 사건 | 해당 없음. Linux 의 대응은 8 절의 실시간 우선순위 |
-| 12 | 웹캠과 1080p RTSP 셋, 1 시간 | 수집기 3,600 초 | 107,921 중 탈락 1,575. 96 % 가 스트림이 멈춘 것 | |
-| 13 | 같은 입력, 지터 버퍼 3 장, 1 시간 | 수집기 3,600 초 | 웹캠의 늦은 프레임 31 번에서 2 번 | |
-| 14 | 상태 이력 (SQLite) | 상태 서버 `--db`, 요청 반복 | 저장 1.86 ms, 1,000 건 조회 14 ms, 상한에서 59 MB | |
-| 15 | 늦은 깨우기의 스케줄러 기록 | `tools/trace_late_wakeup.ps1` (관리자) | 준비된 스레드가 8.8 ms 대기 | 해당 없음 (Windows 의 도구) |
-| 16.2 | 인코더 스레드 0, 1, 2, 4, 8 | `tools/benchmark.ps1 -Stage encoder_threads` | 1 은 39 % 버림. 2 부터 같고 메모리만 다름 | |
-| 16.3 | 디코더 스레드 1~16 | `tools/benchmark.ps1 -Stage decoder_threads` | CPU 와 탈락 같음 | |
-| 16.4 | 10 분 영상으로 20 분 | `tools/benchmark.ps1 -Stage long_video` | 35,995 묶음, 탈락 0, 최악 0.246 ms | |
-| 17 | HTTP 클라이언트 둘, 500 번씩 | `collector_tests "[experiment][curl]"` | `httplib` 10.3 ms, `curl` 0.31 ms | |
-| 21.3 | 같은 시험 100 회 | `tools/repeat_comparison.sh http 100` | `httplib` 10.86 ms (가장 긴 한 번 601 ms), `curl` 0.348 ms (25.6 ms). 실패 0 | 24.1 절: `httplib` 0.101 ms (0.92 ms), `curl` 0.113 ms (6.5 ms). 실패 0 |
-| 18 | 웹캠 라이브러리 둘 | `collector_tests "[experiment][ccap]"`, 수집기 60 초 | `opencv` 26 장, 탈락 0. `ccap` 15 장, 탈락 823. 카메라가 긴 노출이던 때 (18.4 절) | |
-| 21.1 | 카메라만 읽기 100 회, 노출 -6 | `tools/repeat_comparison.sh camera 100` | `opencv` 27.26 장, 가장 긴 간격 537 ms, 되풀이 8 회차. `ccap` 29.98 장, 49 ms, 되풀이 0 | 24.5 절, C920 노출 15.6 ms: `opencv` 27.92 장, 396 ms, 되풀이 0. `ccap` 30.00 장, 37 ms, 되풀이 0. 노트북 카메라 (자동 노출, 1280x720): 둘 다 10 장 |
-| 21.2 | 수집기에서 웹캠 30 초, 100 회 | `tools/repeat_comparison.sh collector_camera 100 30` | 둘 다 탈락 0. 최악 차이 `opencv` 1.692 ms, `ccap` 0.283 ms | 24.6 절, C920: `ccap` 탈락 0, `opencv` 한 회차에서 410 묶음, 나머지 0. 최악 차이 0.061 ms, 0.052 ms. 노트북 카메라: 둘 다 875 가운데 294 만 통과 (카메라가 10 장만 냄) |
-| 19 | 인코더 호출 둘 | `collector_tests "[experiment][encoder]"`, 수집기 120 초 | 그림 하나 1.8 ms 로 같음. 수집기 결과 같음 | |
-| 21.4 | 인코더만 100 회 | `tools/repeat_comparison.sh encoder 100` | 1.76 ms, 1.75 ms. 바이트 수 같음 | 24.2 절: 5.08 ms, 5.12 ms. 바이트 수 같음 (CPU 가 다른 장비) |
-| 21.5 | 수집기에서 인코더 30 초, 100 회 | `tools/repeat_comparison.sh collector_encoder 100 30` | `x264` 탈락 0. `ffmpeg` 한 회차에서 8 묶음, 나머지 0 | 24.3 절: 둘 다 탈락 0, 버림 0. 최악 차이 0.016 ms, 0.049 ms |
-| 21.6 | 종료할 때의 패킷 큐, 수집기 400 회 | 위 두 줄의 실행 | 버림 0. 최대 26 이 399 회, 44 가 1 회 | 수집기 600 회: 버림 0. 최대 26 이 600 회 |
-| 22 | HTTP 클라이언트마다 1 시간, 서버와 브로커 포함 | `tools\soak.ps1 -HttpClient curl`, `-HttpClient httplib` | `curl`: 107,995 묶음, 탈락 0, 최악 0.155 ms. `httplib`: 107,997, 0, 0.267 ms. 둘 다 2.29 코어, 메모리 1,680 MB 에서 멈춤, 전송 실패 0 | 24.4 절, `tools/soak.sh`: 둘 다 107,994 묶음, 탈락 0. 최악 0.008 ms, 0.033 ms. 4.7 코어, 메모리 1,880 MB 에서 멈춤, 전송 실패 0 |
-| 23 | 되풀이된 그림을 세는 비용, 1920x1080 | `collector_tests "[experiment][repeat]"` | 첫 바이트가 다르면 0.00003 ms, 그림 전체를 견주면 0.087 ms, 가장 긴 한 번 0.51 ms | |
-| 26 | 4K 입력. 네 채널 가운데 4K 채널 1~4 개, 60 초씩 | `tools/step_channels.sh output/video4k 3840x2160 60 [decoder_threads] [preset]` | 예제 파일의 설정: 4K 한 채널에서 탈락 7 / 1,791. `ultrafast`, 디코더 스레드 2: 4K 세 채널까지 탈락과 버림 0 (5.56 코어, 2,439 MB). 4K 네 채널은 통과한 설정 없음 (가장 좋은 것이 탈락 4) | Linux PC (26.2 절): 예제 파일의 설정으로 4K 한 채널에서 탈락 671 / 1,788. `ultrafast`, 디코더 스레드 4: 4K 한 채널만 탈락과 버림 0 (8.30 코어, 1,975 MB). 첫 번째 장비에서는 재지 않음 |
-| 27 | 같은 4K 입력을 락 없는 큐로 | `tools/step_channels.sh output/video4k 3840x2160 60 4 ultrafast "" lock_free` | `ultrafast` 의 두 조건: 4K 세 채널까지 두 큐가 같음. 디코더 스레드 4 의 네 채널은 탈락 2~4 로 같음. 스레드 2 의 네 채널은 `mutex` 57, 82 와 `lock_free` 2 (한 번, 되풀이하지 않음) | Linux PC (27.1 절): 32 개 조건 모두. 탈락 합계 24,196 대 24,901, 통과한 조건과 통과하지 못한 조건이 같음 |
-| 28 | 이벤트 루프 구조 (`UvLoop`, `MessageBus`, `StateSlot`) 를 만들었다가 뺀 경과 | 측정 없음. 설계의 기록 | 시험 8 개가 통과했으나 실행 파일이 쓰지 않아 2026-12-27 에 libuv 와 함께 뺌 | 같은 소스 |
-| 29 | 그림마다 새 버퍼를 잡는 비용. 스레드 넷이 1/30 초마다 한 장, 조건마다 1,200 장을 두 번 | `./build/collector_tests "[allocation]"` | 평균: 1920x1080 은 새 버퍼 0.78~0.86 ms, 풀 0.29~0.31 ms. 3840x2160 은 2.98~3.05 ms, 1.19~1.30 ms. 새 버퍼는 그림마다 페이지 폴트 761 번과 3,043 번 | Linux PC (29.2 절): 1920x1080 은 새 버퍼 1.76~2.12 ms, 풀 1.30~1.31 ms. 3840x2160 은 8.83~12.20 ms, 4.21~4.22 ms. 새 버퍼의 페이지 폴트는 0~496 번. 첫 번째 장비에서는 재지 않음 |
-| 30 | 한 묶음의 채널들을 함께 인코딩. 고치기 전후의 실행 파일에 `encoder.threads` 0, 1, 2. 조건마다 60 초 한 번 | `STEP_COLLECTOR=... STEP_ENCODER_THREADS=... bash tools/step_channels.sh ...` | 1920x1080 넷, 1 일 때: 차례로는 2,639 장 버림, 함께는 버림 없음. 함께와 1 은 4K 넷까지 버림 없고 메모리 1,498 MB (0 일 때 3,180 MB). 0 과 2 는 두 방식 모두 버림 없음 | Linux PC (30.2 절): 1920x1080 넷, 1 일 때 차례로는 4,144 장 버림, 함께는 버림 없고 845 MB (0 일 때 2,338 MB). 4K 둘부터는 어느 조합도 따라가지 못하고, 함께가 저장한 묶음이 같거나 많다 (4K 넷, 0: 306 대 516). 첫 번째 장비에서는 재지 않음 |
-| 31 | 눈금을 기다리는 방법 `spin` 과 `sleep`. 1920x1080 넷, 240 초, 값마다 두 번 | `STEP_TICK_WAIT=sleep STEP_ONLY_CHANNELS=4 bash tools/step_channels.sh output/testvideo 1920x1080 240` | 두 값 모두 탈락 없음. `spin`: 채널 간 최악 99~216 us, 눈금보다 늦은 최악 218~281 us, 2.42 코어. `sleep`: 200~316 us, 2,115~2,494 us, 2.26~2.27 코어 | Linux PC (31.2 절): 두 값 모두 탈락 없음. `spin`: 8~12 us, 14~20 us, 7.11~7.13 코어. `sleep`: 127~131 us, 247~254 us, 6.84~6.85 코어. 첫 번째 장비에서는 재지 않음 |
-| 32 | 구조를 고친 뒤의 1 시간 실행과 4K. 과제 조건, `curl`, 컨테이너를 띄운 상태 | `tools\soak.ps1 -HttpClient curl -Seconds 3600 -Label curl_restructured`, `bash tools/step_channels.sh output/video4k 3840x2160 60 4 ultrafast` | 1 시간: 107,997 묶음, 탈락 0, 놓친 눈금 0, 버림 0, 최악 차이 0.771 ms, 2.31 코어, 1,707 MB. 4K: 예제 설정으로 셋까지 (탈락 0, 0, 1, 241), `ultrafast` 와 디코더 4 는 넷까지 탈락 없음 | Linux PC (32 절): 1 시간 107,995 묶음, 탈락 0, 놓친 눈금 0, 버림 0, 최악 차이 0.072 ms, 7.02 코어, 2,353 MB. 4K 는 `ultrafast` 와 디코더 4 로 하나까지. 도는 중의 채널 수 변경은 Linux PC 에서 파일, 웹캠, RTSP 로, Windows 에서 웹캠과 RTSP 로 했다 (32.3 절). 가득 찬 디스크는 이 줄에서는 Linux PC 에서만 했다 (Windows 는 33 번 줄). 첫 번째 장비에서는 재지 않음 |
-| 33 | 센서 파일의 실패 처리와 디스크 사용률 한도. 메모리 디스크, 파일 4 채널, 구간 10 초 | `fallocate` 로 디스크를 채운 뒤 `./build/collector --config ... --duration 75` (가득 찬 디스크), `--duration 115` 와 `stop`, `start` (한도 90) | 1 GB NTFS 가상 디스크 (33.3 절). 가득 찬 디스크: 네 채널이 19 초 뒤에 저장을 멈추고 자리를 비운 1 초 뒤에 다시 저장, 묶음 2,245 개, 탈락 0, 놓친 눈금 0, 센서 752 행을 읽어 647 행을 쓰고 104 행을 실패로 셈, 파일의 행도 647. 한도 90: 사용률 91 에서 네 채널과 센서가 저장을 멈춤, 빈 자리 89 MB 에서 변하지 않음, 수집은 2,114 묶음까지 계속, `stop` 과 `start` 뒤에 다시 저장 | 가득 찬 디스크: 센서 753 행을 읽어 611 행을 쓰고 141 행을 실패로 셈, 파일의 행도 611, 길이 0 인 파일 없음. 한도 90: 사용률 90 에서 네 채널과 센서가 저장을 멈춤, 빈 자리 789 MB 에서 변하지 않음, 수집은 2,100 묶음까지 계속, `stop` 과 `start` 뒤에 다시 저장 (33 절) |
-| | 단위 시험 | `collector_tests` | 448 개 중 444 통과, 4 개는 브로커가 없어 건너뜀 (2026-12-28) | 2026-12-28: Linux PC 에서 448 개 중 444 통과, 4 개는 건너뜀 |
+| 1 | Threads and waiting slots of the status server | `collector_tests "[experiment]"` | 12 / 12 with 4 threads, 10 slots, keep-alive 2 seconds | |
+| 2.3 | Wait limit 2 ms, 8 ms, 300 seconds each | Collector `--duration 300` | Rejected 3, 0. Worst offset 0.224, 0.627 ms. 2.44 cores, 1,873 MB | |
+| 2.4 | 1 hour, without the server and the broker | Collector `--duration 3600` | 107,995 sets, rejected 2, worst 0.434 ms, 2.39 cores, 1,879 MB, dropped from queues 0 | |
+| 3.1, 16.1 | preset and zerolatency, 120 seconds each | `tools/benchmark.ps1 -Stage presets` | Nothing rejected or dropped up to `medium` when off and up to `fast` when on | |
+| 4 | Following the README as it is | The commands of the README | Passed. Third-party build 615 seconds | 2026-12-01: build, unit tests, image, 17 integration tests passed |
+| 5 | One webcam and three files | Collector, webcam configuration | 30 fps: 145 rejected out of 833 (the camera is at 25 fps). 25 fps: 1 rejected out of 1,448 | 2026-12-01: two cameras opened together and stored. The number of sets was not measured |
+| 6 | Types of missed ticks, 54 minutes | Collector, `tick missed` log | Every one-channel rejection was a late wake-up | 2026-12-01: without priority, 26 of 28 were late wake-ups |
+| 7.1 | smoke | `tools/run_integration_test.sh`, containers, collector 60 seconds | 17 / 17, all 797 sets passed, worst 0.088 ms | 2026-12-01: 17 / 17, worst 0.019 ms. The containers and the commands were not done |
+| 7.2 | 1 hour soak, with the server and the broker | Collector 3,600 seconds, a sample every 1 minute | 5 rejected out of 107,995, worst 0.443 ms, memory stopped at 2,076 MB, send failures 0 | The two runs of section 24.4 (2026-12-13 ~ 14) |
+| 7.3 | Four RTSP channels, 120 seconds | Collector, RTSP configuration | All 3,525 passed, worst 0.099 ms | |
+| 8 | The assignment's condition, 120 seconds | Collector `--duration 120` | 3,596 sets, rejected 0, 2.36 cores (`x264` of section 19.2) | 2026-12-01: without priority rejected 601, worst 13.0 ms. With real-time priority rejected 0, worst 0.004 ms, 1,160 frames dropped |
+| 9 | One webcam and three RTSP, right after start | Collector 140 seconds | 6 rejected out of 4,209, worst 0.164 ms | |
+| 10.1 | Read-ahead 0~16 frames, 60 seconds each | Collector, `read_ahead_frames` | 11.9 MB per frame, the CPU is the same | |
+| 10.2 | Time to open the webcam | Collector, webcam configuration | From 42 seconds to 0.6 seconds (the hardware transform of Media Foundation turned off) | Not applicable (a Windows setting) |
+| 11.2 | Two collectors that differ only in priority, 30 minutes | Two collectors | `HIGHEST` 12, `TIME_CRITICAL` one event | Not applicable. The Linux counterpart is the real-time priority of section 8 |
+| 12 | Webcam and three 1080p RTSP, 1 hour | Collector 3,600 seconds | 1,575 rejected out of 107,921. 96 % were the stream stopping | |
+| 13 | The same input, jitter buffer of 3 frames, 1 hour | Collector 3,600 seconds | Late frames of the webcam from 31 to 2 | |
+| 14 | Status history (SQLite) | Status server `--db`, repeated requests | Store 1.86 ms, query of 1,000 records 14 ms, 59 MB at the limit | |
+| 15 | Scheduler record of a late wake-up | `tools/trace_late_wakeup.ps1` (administrator) | A ready thread waited 8.8 ms | Not applicable (a Windows tool) |
+| 16.2 | Encoder threads 0, 1, 2, 4, 8 | `tools/benchmark.ps1 -Stage encoder_threads` | 1 dropped 39 %. The same from 2 on and only the memory differs | |
+| 16.3 | Decoder threads 1~16 | `tools/benchmark.ps1 -Stage decoder_threads` | CPU and rejected sets the same | |
+| 16.4 | 20 minutes with a 10 minute video | `tools/benchmark.ps1 -Stage long_video` | 35,995 sets, rejected 0, worst 0.246 ms | |
+| 17 | Two HTTP clients, 500 times each | `collector_tests "[experiment][curl]"` | `httplib` 10.3 ms, `curl` 0.31 ms | |
+| 21.3 | The same test 100 times | `tools/repeat_comparison.sh http 100` | `httplib` 10.86 ms (longest single send 601 ms), `curl` 0.348 ms (25.6 ms). Failures 0 | Section 24.1: `httplib` 0.101 ms (0.92 ms), `curl` 0.113 ms (6.5 ms). Failures 0 |
+| 18 | Two webcam libraries | `collector_tests "[experiment][ccap]"`, collector 60 seconds | `opencv` 26 pictures, rejected 0. `ccap` 15 pictures, rejected 823. When the camera was at a long exposure (section 18.4) | |
+| 21.1 | Reading only the camera 100 times, exposure -6 | `tools/repeat_comparison.sh camera 100` | `opencv` 27.26 pictures, longest gap 537 ms, repeats in 8 runs. `ccap` 29.98 pictures, 49 ms, repeats 0 | Section 24.5, C920 exposure 15.6 ms: `opencv` 27.92 pictures, 396 ms, repeats 0. `ccap` 30.00 pictures, 37 ms, repeats 0. Laptop camera (automatic exposure, 1280x720): both 10 pictures |
+| 21.2 | Webcam in the collector for 30 seconds, 100 times | `tools/repeat_comparison.sh collector_camera 100 30` | Both rejected 0. Worst offset `opencv` 1.692 ms, `ccap` 0.283 ms | Section 24.6, C920: `ccap` rejected 0, `opencv` 410 sets in one run and 0 in the rest. Worst offset 0.061 ms, 0.052 ms. Laptop camera: both passed only 294 out of 875 (the camera gives only 10 pictures) |
+| 19 | Two encoder calls | `collector_tests "[experiment][encoder]"`, collector 120 seconds | The same at 1.8 ms per picture. The collector results are the same | |
+| 21.4 | Only the encoder 100 times | `tools/repeat_comparison.sh encoder 100` | 1.76 ms, 1.75 ms. The number of bytes is the same | Section 24.2: 5.08 ms, 5.12 ms. The number of bytes is the same (a machine with a different CPU) |
+| 21.5 | Encoder in the collector for 30 seconds, 100 times | `tools/repeat_comparison.sh collector_encoder 100 30` | `x264` rejected 0. `ffmpeg` 8 sets in one run and 0 in the rest | Section 24.3: both rejected 0, dropped 0. Worst offset 0.016 ms, 0.049 ms |
+| 21.6 | The packet queue at shutdown, collector 400 times | The runs of the two rows above | Dropped 0. Maximum 26 in 399 runs, 44 in 1 run | Collector 600 times: dropped 0. Maximum 26 in 600 runs |
+| 22 | 1 hour for each HTTP client, with the server and the broker | `tools\soak.ps1 -HttpClient curl`, `-HttpClient httplib` | `curl`: 107,995 sets, rejected 0, worst 0.155 ms. `httplib`: 107,997, 0, 0.267 ms. Both 2.29 cores, memory stopped at 1,680 MB, send failures 0 | Section 24.4, `tools/soak.sh`: both 107,994 sets, rejected 0. Worst 0.008 ms, 0.033 ms. 4.7 cores, memory stopped at 1,880 MB, send failures 0 |
+| 23 | Cost of counting repeated pictures, 1920x1080 | `collector_tests "[experiment][repeat]"` | 0.00003 ms if the first byte differs, 0.087 ms if the whole picture is compared, longest single one 0.51 ms | |
+| 26 | 4K input. 1~4 4K channels among the four channels, 60 seconds each | `tools/step_channels.sh output/video4k 3840x2160 60 [decoder_threads] [preset]` | Configuration of the example file: rejected 7 / 1,791 with one 4K channel. `ultrafast`, 2 decoder threads: rejected and dropped 0 up to three 4K channels (5.56 cores, 2,439 MB). With four 4K channels no configuration passed (the best one has 4 rejected) | Linux PC (section 26.2): rejected 671 / 1,788 with one 4K channel with the configuration of the example file. `ultrafast`, 4 decoder threads: rejected and dropped 0 only with one 4K channel (8.30 cores, 1,975 MB). Not measured on the first machine |
+| 27 | The same 4K input with the lock-free queue | `tools/step_channels.sh output/video4k 3840x2160 60 4 ultrafast "" lock_free` | The two conditions of `ultrafast`: the two queues are the same up to three 4K channels. The four channels with 4 decoder threads are the same at 2~4 rejected. The four channels with 2 threads are `mutex` 57, 82 and `lock_free` 2 (once, not repeated) | Linux PC (section 27.1): all 32 conditions. Total rejected 24,196 against 24,901, the conditions that passed and the conditions that did not pass are the same |
+| 28 | The course of building and then removing the event loop structure (`UvLoop`, `MessageBus`, `StateSlot`) | No measurement. A record of the design | 8 tests passed, but the executable did not use it, so it was removed together with libuv on 2026-12-27 | The same source |
+| 29 | Cost of allocating a new buffer for every picture. Four threads, one picture every 1/30 second, 1,200 pictures twice per condition | `./build/collector_tests "[allocation]"` | Average: for 1920x1080, new buffer 0.78~0.86 ms, pool 0.29~0.31 ms. For 3840x2160, 2.98~3.05 ms, 1.19~1.30 ms. The new buffer has 761 and 3,043 page faults per picture | Linux PC (section 29.2): for 1920x1080, new buffer 1.76~2.12 ms, pool 1.30~1.31 ms. For 3840x2160, 8.83~12.20 ms, 4.21~4.22 ms. The page faults of the new buffer are 0~496. Not measured on the first machine |
+| 30 | Encoding the channels of one set together. `encoder.threads` 0, 1, 2 on the executables before and after the fix. 60 seconds once per condition | `STEP_COLLECTOR=... STEP_ENCODER_THREADS=... bash tools/step_channels.sh ...` | Four 1920x1080, at 1: in turn 2,639 frames dropped, together none dropped. Together with 1 drops nothing up to four 4K and uses 1,498 MB of memory (3,180 MB at 0). At 0 and 2 neither way drops anything | Linux PC (section 30.2): four 1920x1080, at 1 in turn 4,144 frames dropped, together none dropped and 845 MB (2,338 MB at 0). From two 4K on no combination keeps up, and the sets stored by together are the same or more (four 4K, 0: 306 against 516). Not measured on the first machine |
+| 31 | The ways to wait for a tick, `spin` and `sleep`. Four 1920x1080, 240 seconds, twice per value | `STEP_TICK_WAIT=sleep STEP_ONLY_CHANNELS=4 bash tools/step_channels.sh output/testvideo 1920x1080 240` | Nothing rejected with either value. `spin`: worst between channels 99~216 us, worst lateness behind the tick 218~281 us, 2.42 cores. `sleep`: 200~316 us, 2,115~2,494 us, 2.26~2.27 cores | Linux PC (section 31.2): nothing rejected with either value. `spin`: 8~12 us, 14~20 us, 7.11~7.13 cores. `sleep`: 127~131 us, 247~254 us, 6.84~6.85 cores. Not measured on the first machine |
+| 32 | The 1 hour run and 4K after the restructuring. The assignment's condition, `curl`, with the containers running | `tools\soak.ps1 -HttpClient curl -Seconds 3600 -Label curl_restructured`, `bash tools/step_channels.sh output/video4k 3840x2160 60 4 ultrafast` | 1 hour: 107,997 sets, rejected 0, missed ticks 0, dropped 0, worst offset 0.771 ms, 2.31 cores, 1,707 MB. 4K: up to three with the example configuration (rejected 0, 0, 1, 241), nothing rejected up to four with `ultrafast` and 4 decoder threads | Linux PC (section 32): 1 hour 107,995 sets, rejected 0, missed ticks 0, dropped 0, worst offset 0.072 ms, 7.02 cores, 2,353 MB. 4K up to one with `ultrafast` and 4 decoder threads. Changing the number of channels while running was done on the Linux PC with files, webcam and RTSP, and on Windows with webcam and RTSP (section 32.3). The full disk was done only on the Linux PC in this row (Windows is row 33). Not measured on the first machine |
+| 33 | Failure handling of the sensor file and the disk usage limit. Memory disk, 4 file channels, interval of 10 seconds | After filling the disk with `fallocate`, `./build/collector --config ... --duration 75` (full disk), `--duration 115` with `stop`, `start` (limit 90) | 1 GB NTFS virtual disk (section 33.3). Full disk: the four channels stopped storing after 19 seconds and stored again 1 second after space was freed, 2,245 sets, rejected 0, missed ticks 0, 752 sensor rows read, 647 rows written and 104 rows counted as failures, the file also has 647 rows. Limit 90: the four channels and the sensor stopped storing at usage 91, the free space did not change from 89 MB, collection continued up to 2,114 sets, storing again after `stop` and `start` | Full disk: 753 sensor rows read, 611 rows written and 141 rows counted as failures, the file also has 611 rows, no file of length 0. Limit 90: the four channels and the sensor stopped storing at usage 90, the free space did not change from 789 MB, collection continued up to 2,100 sets, storing again after `stop` and `start` (section 33) |
+| | Unit tests | `collector_tests` | 444 of 448 passed, 4 were skipped because there is no broker (2026-12-28) | 2026-12-28: 444 of 448 passed on the Linux PC, 4 were skipped |
 
-## 4. Linux 에서 돌릴 차례
+## 4. The order to run on Linux
 
-위 표의 빈칸을 채우는 순서다. 앞 단계가 통과해야 다음으로 간다.
+This is the order for filling the empty cells of the table above. The earlier step must pass before going on to the next.
 
-| 순서 | 할 일 | 채울 줄 |
+| Order | What to do | Row to fill |
 | --- | --- | --- |
-| 1 | `3rdparty/build_3rdparty.sh` 를 다시 돌린다. FFmpeg 이 libx264 를 포함해야 하고 `pkg-config` 가 필요하다. SQLite, curl, ccap 이 새로 들어온다 | 4 |
-| 2 | `build_project_linux.sh`, 단위 시험 278 개 | 단위 시험 |
-| 3 | `tools/run_integration_test.sh`, 컨테이너, 수집기 60 초, 명령 | 7.1 |
-| 4 | 과제 조건 120 초. 실시간 우선순위가 있을 때와 없을 때 | 8 |
-| 5 | `tools/repeat_comparison.sh` 의 다섯 단계를 100 회씩. 함 (2026-12-13 ~ 23, 24 절) | 21 |
-| 6 | preset, 인코더 스레드, 디코더 스레드. `tools/benchmark.ps1` 은 PowerShell 스크립트라 Linux 에서는 그대로 돌지 않는다 | 3.1, 16 |
-| 7 | HTTP 클라이언트마다 1 시간. Linux 용은 `tools/soak.sh`. 함 (2026-12-13 ~ 14, 24.4 절) | 7.2, 22 |
+| 1 | Run `3rdparty/build_3rdparty.sh` again. FFmpeg must include libx264 and `pkg-config` is needed. SQLite, curl and ccap come in newly | 4 |
+| 2 | `build_project_linux.sh`, 278 unit tests | Unit tests |
+| 3 | `tools/run_integration_test.sh`, containers, collector 60 seconds, commands | 7.1 |
+| 4 | The assignment's condition, 120 seconds. With and without real-time priority | 8 |
+| 5 | The five stages of `tools/repeat_comparison.sh`, 100 times each. Done (2026-12-13 ~ 23, section 24) | 21 |
+| 6 | preset, encoder threads, decoder threads. `tools/benchmark.ps1` is a PowerShell script, so it does not run as it is on Linux | 3.1, 16 |
+| 7 | 1 hour for each HTTP client. The one for Linux is `tools/soak.sh`. Done (2026-12-13 ~ 14, section 24.4) | 7.2, 22 |
 
-## 5. 견줄 때의 주의
+## 5. Cautions when comparing
 
-- Linux 장비는 4 코어 8 스레드다. 2026-12-01 에는 `veryfast` 에서 프레임 큐가 넘쳤고 (8 절), 2026-12-13 의 1 시간 실행에서는 버림 없이 4.7 코어를 썼다 (24.4 절). 그림 하나의 인코딩이 Windows 장비의 2.9 배 걸린다 (24.2 절). 시간과 CPU 는 장비의 차이가 섞여 있다.
-- 카메라는 같은 C920 을 두 장비에 꽂아 쟀다. 노출은 Windows 가 -6, Linux 가 15.6 ms 로 같은 값이다. Linux 의 노트북 카메라는 Windows 에 짝이 없다.
-- 공개 RTSP 스트림은 실행마다 사정이 다르다. 탈락 합계로 견줄 수 없고 원인별로 나눠야 한다 (13.2 절).
-- 두 번째 Linux 장비 (6 코어 12 스레드) 에서 빌드, 단위 시험, 통합 시험, 1 시간 실행 두 번, 100 회 반복 다섯 단계를 되풀이했다 (25 절). 1 시간 실행은 둘 다 탈락과 버림이 없고 5.8 코어를 썼다. 웹캠은 C920 한 대이고 수집기 200 번 모두 탈락이 없다. 카메라 단계 1 회차의 ccap 만 초당 5 장이었다. 카메라가 압축하지 않은 형식에 놓여 있으면 ccap 이 그대로 열기 때문이다 (25.9 절). 스레드 수 (118) 와 인코더가 낸 바이트 수 (189,933) 가 첫 번째 장비와 다른 것은 프로세서 수 때문이다: 프로세서를 8 개로 줄이면 86 과 185,000 으로 같아진다. 인코더의 스레드 수를 같게 두면 Windows 와 Linux 의 바이트 수가 같다 (25.8 절).
-- 메모리는 Windows 에서 working set 의 최대값이다. Linux 에서는 26 절만 `/usr/bin/time` 의 최대 상주 크기로 쟀고, 다른 절은 `tools/soak.sh` 의 표본이다.
+- The Linux machine has 4 cores 8 threads. On 2026-12-01 the frame queue overflowed at `veryfast` (section 8), and in the 1 hour run of 2026-12-13 it used 4.7 cores with nothing dropped (section 24.4). Encoding one picture takes 2.9 times as long as on the Windows machine (section 24.2). The times and the CPU have the difference of the machines mixed in.
+- The camera was measured by plugging the same C920 into the two machines. The exposure is the same value, -6 on Windows and 15.6 ms on Linux. The laptop camera of Linux has no counterpart on Windows.
+- A public RTSP stream has different circumstances on every run. It cannot be compared by the total of rejected sets and must be divided by cause (section 13.2).
+- On the second Linux machine (6 cores 12 threads), the build, the unit tests, the integration tests, two 1 hour runs and the five stages of 100 repetitions were repeated (section 25). Both 1 hour runs had nothing rejected or dropped and used 5.8 cores. The webcam is one C920 and nothing was rejected in all 200 runs of the collector. Only the ccap of run 1 of the camera stage was at 5 pictures per second. This is because ccap opens the camera as it is when the camera is left in an uncompressed format (section 25.9). The number of threads (118) and the number of bytes the encoder produced (189,933) differ from the first machine because of the number of processors: when the processors are reduced to 8, they become the same at 86 and 185,000. When the number of encoder threads is kept the same, the numbers of bytes of Windows and Linux are the same (section 25.8).
+- The memory is the maximum of the working set on Windows. On Linux only section 26 was measured with the maximum resident size of `/usr/bin/time`, and the other sections are the samples of `tools/soak.sh`.
