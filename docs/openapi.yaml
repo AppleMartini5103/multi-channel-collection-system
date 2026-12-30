@@ -69,9 +69,28 @@ paths:
       summary: Read the statuses the server received, newest first
       description: >
         Only a server started with --db keeps a history. It keeps the newest 100,000 statuses;
-        older ones are deleted.
+        older ones are deleted. from and to select by the time the server received a status
+        (received_at); both ends are included and each may be left out.
       operationId: getStatusHistory
       parameters:
+        - name: from
+          in: query
+          required: false
+          description: >
+            The earliest received_at wanted, in the notation of received_at (local time of the
+            server). The space is sent as %20
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}$'
+            example: '2026-12-06 03:00:00.000'
+        - name: to
+          in: query
+          required: false
+          description: The latest received_at wanted, in the same notation
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}$'
+            example: '2026-12-06 04:00:00.000'
         - name: limit
           in: query
           required: false
@@ -83,19 +102,34 @@ paths:
             default: 20
       responses:
         '200':
-          description: The newest statuses, newest first. An empty list when none has arrived yet
+          description: >
+            The newest statuses inside the asked time range, newest first. An empty list when
+            there is none
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/StatusHistory'
         '400':
-          description: The limit is not a whole number from 1 to 1000
+          description: >
+            The limit is not a whole number from 1 to 1000, from or to is not a time in the
+            notation YYYY-MM-DD HH:MM:SS.mmm, or from is later than to
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-              example:
-                error: limit must be between 1 and 1000
+              examples:
+                limit:
+                  value:
+                    error: limit must be between 1 and 1000
+                from:
+                  value:
+                    error: from must be YYYY-MM-DD HH:MM:SS.mmm
+                to:
+                  value:
+                    error: to must be YYYY-MM-DD HH:MM:SS.mmm
+                order:
+                  value:
+                    error: from must not be later than to
         '500':
           description: The history could not be read
           content:
@@ -104,6 +138,63 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 error: history read failed
+        '503':
+          description: The server was started without --db and keeps no history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: history is not enabled
+    delete:
+      summary: Delete statuses from the history
+      description: >
+        Deletes the statuses received before the given time, or every status when no time is
+        given. The latest status that GET /status hands out is not touched. The server has no
+        accounts: whoever reaches it can call this.
+      operationId: deleteStatusHistory
+      parameters:
+        - name: before
+          in: query
+          required: false
+          description: >
+            Statuses with a received_at earlier than this are deleted; a status received exactly
+            at this time stays. In the notation of received_at. Without it everything is deleted
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}$'
+            example: '2026-12-06 03:00:00.000'
+      responses:
+        '200':
+          description: The number of statuses deleted. 0 when nothing matched
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - deleted
+                properties:
+                  deleted:
+                    type: integer
+                    minimum: 0
+              example:
+                deleted: 42
+        '400':
+          description: before is not a time in the notation YYYY-MM-DD HH:MM:SS.mmm
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: before must be YYYY-MM-DD HH:MM:SS.mmm
+        '500':
+          description: The history could not be changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: history delete failed
         '503':
           description: The server was started without --db and keeps no history
           content:

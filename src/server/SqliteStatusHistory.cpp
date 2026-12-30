@@ -17,12 +17,16 @@ constexpr const char* CREATE_TABLE = "CREATE TABLE IF NOT EXISTS status_history 
                                      "body TEXT NOT NULL)";
 constexpr const char* INSERT_ROW = "INSERT INTO status_history (received_at, collector_id, body) VALUES (?1, ?2, ?3)";
 // everything older than the newest ?1 rows. the ids rise by one and only the oldest rows are ever
-// deleted, so the newest ?1 rows are the ids above MAX(id) - ?1. counting the rows off with OFFSET
+// deleted (by this statement or by remove_before, which goes by time), so the newest ?1 rows are
+// at most the ids above MAX(id) - ?1. counting the rows off with OFFSET
 // instead walked the whole table on every insert: 5 ms an insert at 20,000 rows (docs/experiments 14)
 constexpr const char* TRIM_ROWS = "DELETE FROM status_history WHERE id <= "
                                   "(SELECT MAX(id) FROM status_history) - ?1";
+// received_at has a fixed width, so comparing the text compares the time. an empty bound is open
 constexpr const char* SELECT_LATEST = "SELECT received_at, collector_id, body FROM status_history "
-                                      "ORDER BY id DESC LIMIT ?1";
+                                      "WHERE (?1 = '' OR received_at >= ?1) AND (?2 = '' OR received_at <= ?2) "
+                                      "ORDER BY id DESC LIMIT ?3";
+constexpr const char* REMOVE_BEFORE = "DELETE FROM status_history WHERE ?1 = '' OR received_at < ?1";
 // how long a statement waits for a file that another process holds locked. implementation value
 constexpr int BUSY_TIMEOUT_MS = 2000;
 
@@ -75,6 +79,7 @@ SqliteStatusHistory::SqliteStatusHistory(sqlite3* database, size_t maxRows)
     , _insert(nullptr)
     , _trim(nullptr)
     , _select(nullptr)
+    , _remove(nullptr)
     , _maxRows(std::max<size_t>(maxRows, 1))
     , _trimmedTotal(0) {
 }
@@ -83,6 +88,7 @@ SqliteStatusHistory::~SqliteStatusHistory() {
     sqlite3_finalize(_insert);
     sqlite3_finalize(_trim);
     sqlite3_finalize(_select);
+    sqlite3_finalize(_remove);
     sqlite3_close(_database);
 }
 
@@ -93,7 +99,8 @@ bool SqliteStatusHistory::prepare() {
     }
     return sqlite3_prepare_v2(_database, INSERT_ROW, -1, &_insert, nullptr) == SQLITE_OK &&
            sqlite3_prepare_v2(_database, TRIM_ROWS, -1, &_trim, nullptr) == SQLITE_OK &&
-           sqlite3_prepare_v2(_database, SELECT_LATEST, -1, &_select, nullptr) == SQLITE_OK;
+           sqlite3_prepare_v2(_database, SELECT_LATEST, -1, &_select, nullptr) == SQLITE_OK &&
+           sqlite3_prepare_v2(_database, REMOVE_BEFORE, -1, &_remove, nullptr) == SQLITE_OK;
 }
 
 bool SqliteStatusHistory::add(const history_record& record) {
@@ -127,9 +134,18 @@ bool SqliteStatusHistory::add(const history_record& record) {
 }
 
 std::optional<std::vector<history_record>> SqliteStatusHistory::get_latest(size_t limit) {
+    return get_between(history_range(), limit);
+}
+
+std::optional<std::vector<history_record>> SqliteStatusHistory::get_between(const history_range& range, size_t limit) {
     const std::lock_guard<std::mutex> lock(_mutex);
     sqlite3_reset(_select);
-    sqlite3_bind_int64(_select, 1, clampToInt64(limit));
+    sqlite3_clear_bindings(_select);
+    if (!bindText(_select, 1, range.from) || !bindText(_select, 2, range.to) ||
+        sqlite3_bind_int64(_select, 3, clampToInt64(limit)) != SQLITE_OK) {
+        LOG_ERROR(server, sys, "history read failed reason={}", sqlite3_errmsg(_database));
+        return std::nullopt;
+    }
     std::vector<history_record> records;
     int result = sqlite3_step(_select);
     while (result == SQLITE_ROW) {
@@ -146,6 +162,20 @@ std::optional<std::vector<history_record>> SqliteStatusHistory::get_latest(size_
         return std::nullopt;
     }
     return records;
+}
+
+std::optional<uint64_t> SqliteStatusHistory::remove_before(const std::string& before) {
+    const std::lock_guard<std::mutex> lock(_mutex);
+    sqlite3_reset(_remove);
+    sqlite3_clear_bindings(_remove);
+    if (!bindText(_remove, 1, before) || sqlite3_step(_remove) != SQLITE_DONE) {
+        LOG_ERROR(server, sys, "history delete failed reason={}", sqlite3_errmsg(_database));
+        sqlite3_reset(_remove);
+        return std::nullopt;
+    }
+    const int removed = sqlite3_changes(_database);
+    sqlite3_reset(_remove);
+    return removed > 0 ? static_cast<uint64_t>(removed) : 0;
 }
 
 uint64_t SqliteStatusHistory::get_trimmed_total() const {

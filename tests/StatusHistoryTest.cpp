@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <cstdint>
 
 #include <chrono>
 #include <filesystem>
@@ -79,6 +80,38 @@ public:
         return newest;
     }
 
+    std::optional<std::vector<history_record>> get_between(const history_range& range, size_t limit) override {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        if (_failing) {
+            return std::nullopt;
+        }
+        std::vector<history_record> newest;
+        for (auto record = _records.rbegin(); record != _records.rend() && newest.size() < limit; ++record) {
+            const bool early = !range.from.empty() && record->receivedAt < range.from;
+            const bool late = !range.to.empty() && record->receivedAt > range.to;
+            if (!early && !late) {
+                newest.push_back(*record);
+            }
+        }
+        return newest;
+    }
+
+    std::optional<uint64_t> remove_before(const std::string& before) override {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        if (_failing) {
+            return std::nullopt;
+        }
+        std::vector<history_record> kept;
+        for (const history_record& record : _records) {
+            if (!before.empty() && record.receivedAt >= before) {
+                kept.push_back(record);
+            }
+        }
+        const uint64_t removed = _records.size() - kept.size();
+        _records = kept;
+        return removed;
+    }
+
     void set_failing(bool failing) {
         const std::lock_guard<std::mutex> lock(_mutex);
         _failing = failing;
@@ -145,6 +178,122 @@ TEST_CASE("SqliteStatusHistory hands the newest records out first", "[history]")
     REQUIRE(newest->at(0).collectorId == "collector01");
     // a limit over what is there gives what is there
     REQUIRE(history->get_latest(50)->size() == 5);
+}
+
+TEST_CASE("SqliteStatusHistory hands out the records inside a time range, both ends included", "[history]") {
+    const HistoryTempFile file("collector_history_range.db");
+    const std::unique_ptr<SqliteStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 100);
+    REQUIRE(history != nullptr);
+    for (int number = 1; number <= 5; ++number) {
+        REQUIRE(history->add(makeRecord(number)));
+    }
+
+    history_range range;
+    range.from = "2026-12-06 03:00:02.000";
+    range.to = "2026-12-06 03:00:04.000";
+    std::optional<std::vector<history_record>> found = history->get_between(range, 50);
+    REQUIRE(found.has_value());
+    REQUIRE(found->size() == 3);
+    REQUIRE(found->at(0).body == "{\"n\":4}");
+    REQUIRE(found->at(2).body == "{\"n\":2}");
+
+    // the limit takes the newest of the range
+    found = history->get_between(range, 1);
+    REQUIRE(found->size() == 1);
+    REQUIRE(found->at(0).body == "{\"n\":4}");
+
+    // one millisecond inside each end leaves the ends out
+    range.from = "2026-12-06 03:00:02.001";
+    range.to = "2026-12-06 03:00:03.999";
+    found = history->get_between(range, 50);
+    REQUIRE(found->size() == 1);
+    REQUIRE(found->at(0).body == "{\"n\":3}");
+
+    // an open end
+    history_range fromOnly;
+    fromOnly.from = "2026-12-06 03:00:04.000";
+    REQUIRE(history->get_between(fromOnly, 50)->size() == 2);
+    history_range toOnly;
+    toOnly.to = "2026-12-06 03:00:02.000";
+    REQUIRE(history->get_between(toOnly, 50)->size() == 2);
+    REQUIRE(history->get_between(history_range(), 50)->size() == 5);
+
+    // a range that holds nothing is an empty list, not an error
+    history_range later;
+    later.from = "2027-01-01 00:00:00.000";
+    found = history->get_between(later, 50);
+    REQUIRE(found.has_value());
+    REQUIRE(found->empty());
+    // a reversed range as well: the server refuses it before it comes here
+    history_range reversed;
+    reversed.from = "2026-12-06 03:00:04.000";
+    reversed.to = "2026-12-06 03:00:02.000";
+    REQUIRE(history->get_between(reversed, 50)->empty());
+}
+
+TEST_CASE("SqliteStatusHistory deletes the records before a time and says how many", "[history]") {
+    const HistoryTempFile file("collector_history_remove.db");
+    const std::unique_ptr<SqliteStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 100);
+    REQUIRE(history != nullptr);
+    for (int number = 1; number <= 5; ++number) {
+        REQUIRE(history->add(makeRecord(number)));
+    }
+
+    // the record at exactly that time stays
+    std::optional<uint64_t> removed = history->remove_before("2026-12-06 03:00:03.000");
+    REQUIRE(removed.has_value());
+    REQUIRE(*removed == 2);
+    std::optional<std::vector<history_record>> left = history->get_latest(50);
+    REQUIRE(left->size() == 3);
+    REQUIRE(left->at(2).body == "{\"n\":3}");
+
+    // nothing before the oldest record
+    removed = history->remove_before("2026-12-06 03:00:03.000");
+    REQUIRE(removed.has_value());
+    REQUIRE(*removed == 0);
+    // a request is not the bound of the table: nothing counts as trimmed
+    REQUIRE(history->get_trimmed_total() == 0);
+}
+
+TEST_CASE("SqliteStatusHistory deletes everything without a time and goes on recording", "[history]") {
+    const HistoryTempFile file("collector_history_remove_all.db");
+    const std::unique_ptr<SqliteStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 3);
+    REQUIRE(history != nullptr);
+    for (int number = 1; number <= 3; ++number) {
+        REQUIRE(history->add(makeRecord(number)));
+    }
+    const std::optional<uint64_t> removed = history->remove_before("");
+    REQUIRE(removed.has_value());
+    REQUIRE(*removed == 3);
+    REQUIRE(history->get_latest(50)->empty());
+    REQUIRE(*history->remove_before("") == 0);
+
+    // the bound still holds for what comes after
+    for (int number = 4; number <= 8; ++number) {
+        REQUIRE(history->add(makeRecord(number)));
+    }
+    const std::optional<std::vector<history_record>> left = history->get_latest(50);
+    REQUIRE(left->size() == 3);
+    REQUIRE(left->at(0).body == "{\"n\":8}");
+    REQUIRE(left->at(2).body == "{\"n\":6}");
+    REQUIRE(history->get_trimmed_total() == 2);
+}
+
+TEST_CASE("SqliteStatusHistory keeps a deletion over a restart", "[history]") {
+    const HistoryTempFile file("collector_history_remove_restart.db");
+    {
+        const std::unique_ptr<SqliteStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 100);
+        REQUIRE(history != nullptr);
+        for (int number = 1; number <= 4; ++number) {
+            REQUIRE(history->add(makeRecord(number)));
+        }
+        REQUIRE(*history->remove_before("2026-12-06 03:00:04.000") == 3);
+    }
+    const std::unique_ptr<SqliteStatusHistory> history = SqliteStatusHistory::open(file.get_path(), 100);
+    REQUIRE(history != nullptr);
+    const std::optional<std::vector<history_record>> left = history->get_latest(50);
+    REQUIRE(left->size() == 1);
+    REQUIRE(left->at(0).body == "{\"n\":4}");
 }
 
 TEST_CASE("SqliteStatusHistory is empty before the first record", "[history]") {
@@ -302,6 +451,161 @@ TEST_CASE("StatusServer says so when the history fails", "[history]") {
     REQUIRE(result);
     REQUIRE(result->status == 500);
     REQUIRE(nlohmann::json::parse(result->body).at("error") == "history read failed");
+}
+
+TEST_CASE("StatusServer hands out the history of a time range", "[history]") {
+    const std::shared_ptr<FakeHistory> history = std::make_shared<FakeHistory>();
+    for (int number = 1; number <= 5; ++number) {
+        REQUIRE(history->add(makeRecord(number)));
+    }
+    StatusServer server(makeHistoryServerConfig(), nullptr, history);
+    REQUIRE(server.start());
+    httplib::Client client = makeHistoryClient(server.get_port());
+
+    // both ends are included. the space of the time is sent as %20
+    httplib::Result result = client.Get("/status/history?from=2026-12-06%2003:00:02.000&to=2026-12-06%2003:00:04.000");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+    nlohmann::json document = nlohmann::json::parse(result->body);
+    REQUIRE(document.at("count") == 3);
+    REQUIRE(document.at("statuses").at(0).at("n") == 4);
+    REQUIRE(document.at("statuses").at(2).at("n") == 2);
+
+    // one end only, and the limit takes the newest of the range
+    result = client.Get("/status/history?from=2026-12-06%2003:00:04.000");
+    REQUIRE(result);
+    REQUIRE(nlohmann::json::parse(result->body).at("count") == 2);
+    result = client.Get("/status/history?to=2026-12-06%2003:00:03.000&limit=2");
+    REQUIRE(result);
+    document = nlohmann::json::parse(result->body);
+    REQUIRE(document.at("count") == 2);
+    REQUIRE(document.at("statuses").at(0).at("n") == 3);
+
+    // a range that holds nothing: an empty list, not an error
+    result = client.Get("/status/history?from=2027-01-01%2000:00:00.000");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+    REQUIRE(nlohmann::json::parse(result->body).at("count") == 0);
+    // the same instant at both ends is a range of one instant
+    result = client.Get("/status/history?from=2026-12-06%2003:00:05.000&to=2026-12-06%2003:00:05.000");
+    REQUIRE(result);
+    REQUIRE(nlohmann::json::parse(result->body).at("count") == 1);
+}
+
+TEST_CASE("StatusServer refuses a time of a history request that is not a time", "[history]") {
+    const std::shared_ptr<FakeHistory> history = std::make_shared<FakeHistory>();
+    REQUIRE(history->add(makeRecord(1)));
+    StatusServer server(makeHistoryServerConfig(), nullptr, history);
+    REQUIRE(server.start());
+    httplib::Client client = makeHistoryClient(server.get_port());
+
+    const std::vector<std::string> wrong = {
+        "",                                // empty
+        "2026-12-06",                      // the date alone
+        "2026-12-06%2003:00:00",           // no milliseconds
+        "2026-12-06T03:00:00.000",         // another separator
+        "2026-12-06%2003:00:00.0000",      // one digit too many
+        "2026-13-06%2003:00:00.000",       // month 13
+        "2026-00-06%2003:00:00.000",       // month 0
+        "2026-12-32%2003:00:00.000",       // day 32
+        "2026-12-00%2003:00:00.000",       // day 0
+        "2026-12-06%2024:00:00.000",       // hour 24
+        "2026-12-06%2003:60:00.000",       // minute 60
+        "2026-12-06%2003:00:60.000",       // second 60
+        "2026-12-06%2003:00:0a.000",       // a letter
+        "%27%20OR%201=1%20--%20aaaaaaaa",  // 23 characters that are no time
+        "1765000000",                      // seconds since 1970
+    };
+    for (const std::string& text : wrong) {
+        httplib::Result result = client.Get("/status/history?from=" + text);
+        REQUIRE(result);
+        REQUIRE(result->status == 400);
+        REQUIRE(nlohmann::json::parse(result->body).at("error") == "from must be YYYY-MM-DD HH:MM:SS.mmm");
+        result = client.Get("/status/history?to=" + text);
+        REQUIRE(result);
+        REQUIRE(result->status == 400);
+        REQUIRE(nlohmann::json::parse(result->body).at("error") == "to must be YYYY-MM-DD HH:MM:SS.mmm");
+        result = client.Delete("/status/history?before=" + text);
+        REQUIRE(result);
+        REQUIRE(result->status == 400);
+        REQUIRE(nlohmann::json::parse(result->body).at("error") == "before must be YYYY-MM-DD HH:MM:SS.mmm");
+    }
+    // nothing was deleted by a refused request
+    REQUIRE(history->get_count() == 1);
+
+    const httplib::Result reversed =
+        client.Get("/status/history?from=2026-12-06%2003:00:04.000&to=2026-12-06%2003:00:02.000");
+    REQUIRE(reversed);
+    REQUIRE(reversed->status == 400);
+    REQUIRE(nlohmann::json::parse(reversed->body).at("error") == "from must not be later than to");
+}
+
+TEST_CASE("StatusServer deletes the history before a time, or all of it", "[history]") {
+    const std::shared_ptr<FakeHistory> history = std::make_shared<FakeHistory>();
+    for (int number = 1; number <= 5; ++number) {
+        REQUIRE(history->add(makeRecord(number)));
+    }
+    StatusServer server(makeHistoryServerConfig(), nullptr, history);
+    REQUIRE(server.start());
+    httplib::Client client = makeHistoryClient(server.get_port());
+    // a status arrived as well: the latest one must survive the deletion of the history
+    REQUIRE(client.Post("/status", makeStatusBody("2026-12-06 03:00:09.000"), "application/json")->status == 200);
+    REQUIRE(history->get_count() == 6);
+
+    // the record at exactly that time stays
+    httplib::Result result = client.Delete("/status/history?before=2026-12-06%2003:00:03.000");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+    REQUIRE(nlohmann::json::parse(result->body).at("deleted") == 2);
+    REQUIRE(history->get_count() == 4);
+
+    // nothing matches: 200 with 0, not an error
+    result = client.Delete("/status/history?before=2026-12-06%2003:00:03.000");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+    REQUIRE(nlohmann::json::parse(result->body).at("deleted") == 0);
+
+    // without a time: everything
+    result = client.Delete("/status/history");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+    REQUIRE(nlohmann::json::parse(result->body).at("deleted") == 4);
+    REQUIRE(history->get_count() == 0);
+    result = client.Get("/status/history");
+    REQUIRE(result);
+    REQUIRE(nlohmann::json::parse(result->body).at("count") == 0);
+
+    // the latest status is not part of the history
+    result = client.Get("/status");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+}
+
+TEST_CASE("StatusServer says so when the history cannot be deleted", "[history]") {
+    {
+        StatusServer server(makeHistoryServerConfig(), nullptr);
+        REQUIRE(server.start());
+        httplib::Client client = makeHistoryClient(server.get_port());
+        const httplib::Result result = client.Delete("/status/history");
+        REQUIRE(result);
+        REQUIRE(result->status == 503);
+        REQUIRE(nlohmann::json::parse(result->body).at("error") == "history is not enabled");
+    }
+    const std::shared_ptr<FakeHistory> history = std::make_shared<FakeHistory>();
+    REQUIRE(history->add(makeRecord(1)));
+    StatusServer server(makeHistoryServerConfig(), nullptr, history);
+    REQUIRE(server.start());
+    httplib::Client client = makeHistoryClient(server.get_port());
+    history->set_failing(true);
+    httplib::Result result = client.Delete("/status/history");
+    REQUIRE(result);
+    REQUIRE(result->status == 500);
+    REQUIRE(nlohmann::json::parse(result->body).at("error") == "history delete failed");
+    result = client.Get("/status/history?from=2026-12-06%2003:00:00.000");
+    REQUIRE(result);
+    REQUIRE(result->status == 500);
+    history->set_failing(false);
+    REQUIRE(history->get_count() == 1);
 }
 
 TEST_CASE("StatusServer keeps its history in a database file", "[history]") {

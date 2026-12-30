@@ -19,7 +19,8 @@ struct sqlite3_stmt;
  *
  * one table, one row for each status. the file survives a restart of the server. the table is
  * bounded (P5): once it holds more than maxRows rows, the oldest are deleted with the insert that
- * went over, and the number deleted is counted.
+ * went over, and the number deleted is counted. remove_before() deletes on request; those rows
+ * are not counted as trimmed.
  *
  * thread-safe: one connection, guarded by a mutex. the calls block on file I/O and belong to the
  * request threads of the server, never to a loop thread
@@ -40,6 +41,8 @@ public:
 
     bool add(const history_record& record) override;
     std::optional<std::vector<history_record>> get_latest(size_t limit) override;
+    std::optional<std::vector<history_record>> get_between(const history_range& range, size_t limit) override;
+    std::optional<uint64_t> remove_before(const std::string& before) override;
 
     /**
      * @return rows deleted since open() to keep the table within maxRows
@@ -55,6 +58,7 @@ private:
     sqlite3_stmt* _insert;  // guarded by _mutex
     sqlite3_stmt* _trim;    // guarded by _mutex
     sqlite3_stmt* _select;  // guarded by _mutex
+    sqlite3_stmt* _remove;  // guarded by _mutex
     size_t _maxRows;
     uint64_t _trimmedTotal;  // guarded by _mutex
 };

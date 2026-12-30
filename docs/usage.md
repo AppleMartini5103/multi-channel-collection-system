@@ -244,6 +244,20 @@ curl "http://127.0.0.1:8080/status/history?limit=3"
 at one status every 20 s, and stays at 59 MB from then on. A native server keeps the history only
 when it is started with `--db <file>`; without it `GET /status/history` answers 503.
 
+`from` and `to` select by the time the server received a status, in the notation of `received_at`
+and with both ends included. `DELETE` removes the statuses received before a time, or all of them
+without `before`. The server has no accounts, so whoever reaches it can delete the history:
+
+```bash
+curl "http://127.0.0.1:8080/status/history?from=2026-12-31%2000:00:00.000&to=2026-12-31%2001:00:00.000"
+curl -X DELETE "http://127.0.0.1:8080/status/history?before=2026-12-31%2000:00:00.000"
+curl -X DELETE "http://127.0.0.1:8080/status/history"
+```
+
+```json
+{"deleted":180}
+```
+
 ```bash
 curl -X POST -d '{"command":"stop"}' http://127.0.0.1:8080/control
 curl -X POST -d '{"command":"set_channels","count":3}' http://127.0.0.1:8080/control
@@ -541,7 +555,7 @@ The tables are in [experiments/README.md](experiments/README.md), and
 build\collector_tests.exe
 ```
 
-448 test cases, 54,417 assertions (Windows x64, `Release`, 2026-12-28). The same 448 run on Ubuntu 24.04 with GCC 13.3: 54,722 assertions (2026-12-28). Four need a real broker and are skipped
+456 test cases, 54,673 assertions (Windows x64, `Release`, 2026-12-31). On Ubuntu 24.04 with GCC 13.3 the 448 cases of 2026-12-28 gave 54,722 assertions; the 8 cases added on 2026-12-31 were not run there. Four need a real broker and are skipped
 unless it is named: `MQTT_TEST_BROKER=tcp://127.0.0.1:1883` for two, and
 `MQTT_TEST_TLS_BROKER=ssl://127.0.0.1:8883` with `MQTT_TEST_CA_FILE=certs/ca.crt` for the two over TLS.
 

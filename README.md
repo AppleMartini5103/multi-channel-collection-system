@@ -530,7 +530,8 @@ The specification is [docs/openapi.yaml](docs/openapi.yaml).
 |---|---|
 | `POST /status` | 200 `{"result":"ok"}`. 400 `{"error":"..."}` for a body that fails a check. 500 when the history cannot be written |
 | `GET /status` | 200 and the last status received, with `received_at` added. 404 when none was received |
-| `GET /status/history?limit=N` | 200 `{"count":n,"statuses":[...]}`, newest first. `limit` is 1 to 1000, 20 without it. 503 from a server started without `--db` |
+| `GET /status/history?limit=N&from=T&to=T` | 200 `{"count":n,"statuses":[...]}`, newest first. `limit` is 1 to 1000, 20 without it. `from` and `to` select by `received_at` (`YYYY-MM-DD HH:MM:SS.mmm`), both ends included. 503 from a server started without `--db` |
+| `DELETE /status/history?before=T` | 200 `{"deleted":n}`. Deletes the statuses received before `T`, or all of them without `before`. 503 without `--db` |
 | `POST /control` | 200 `{"result":"published"}` once the broker acknowledged it. 400 for a body it cannot read. 503 when the broker cannot be reached |
 
 The server runs 4 worker threads, keeps 10 connections waiting and closes one more at once, and
@@ -700,8 +701,9 @@ without the video libraries (`BUILD_COLLECTOR=OFF`).
 build\collector_tests.exe
 ```
 
-448 test cases, 54,417 assertions (Windows x64, `Release`, 2026-12-28). The same 448 run on Ubuntu
-24.04 with GCC 13.3: 54,722 assertions. Four need a real broker and are skipped unless it is named
+456 test cases, 54,673 assertions (Windows x64, `Release`, 2026-12-31). On Ubuntu 24.04 with GCC
+13.3 the 448 cases of 2026-12-28 gave 54,722 assertions; the 8 cases added on 2026-12-31 for the
+status history were not run there. Four need a real broker and are skipped unless it is named
 in the environment.
 
 | Kind | Covers |
@@ -791,7 +793,6 @@ replaced them, are in section 3.8.
 | A GMSL capture device | not implemented; there is no hardware. It would be one more `IVideoSource` |
 | A wait-free queue | not built. The lock-free queue already changed nothing measurable |
 | A Dockerfile for the collector | none. The container the assignment asks for is the server |
-| Deleting the status history, or querying it by time | not implemented. The newest 100,000 statuses are kept |
 | Shared libraries per layer, pimpl | not done (section 3.2) |
 | Several webcams at once on Windows | not verified: one USB camera was at hand |
 | Runs longer than one hour | not verified: the longest sync measurement is 3,600 s |
