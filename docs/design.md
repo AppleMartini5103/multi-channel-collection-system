@@ -1179,7 +1179,7 @@ build_project_window.bat rebuild    REM wipe build\ first
 | SQLite | 3.54.1 | Status history of the status server. The two source files of the amalgamation are extracted into the build folder and included statically | in use |
 | Eclipse Paho MQTT C | 1.3.16 | MQTT client. The archive is extracted into the build folder and built with the project | in use |
 
-The status server is built without the video libraries. The CMake option `BUILD_COLLECTOR=OFF` leaves out the collector and the tests and keeps only `status_server`. There are two Docker images. One is the base that holds the build environment, and the other is the server built on top of it. The version of the images is written in one place only, `docker/versions.env`. The Dockerfile of the server has no default for `VERSION`, so a build that omits the argument stops instead of picking up an old base. The server includes SQLite statically (the amalgamation 3.54.1 in `3rdparty/sqlite`, two source files). `/data` in the image is a folder the server user can write to, and `compose.yaml` attaches a volume so the history remains even when the container is recreated. The broker and the server are brought up and down together with `compose.yaml`. Docker is used entirely through commands.
+The status server is built without the video libraries. The CMake option `BUILD_COLLECTOR=OFF` leaves out the collector and the tests and keeps only `status_server`. There are three Docker images. One is the base that holds the build environment, one is the server built on top of it, and one is the collector (`docker/collector.Dockerfile`, added 2026-12-31), which builds x264, FFmpeg and OpenCV inside the image and is started through the compose profile `collector` with `config/collector.docker.example.json`. The collector image reads files, network streams and the sensor inputs; a webcam is not passed into the container. The version of the images is written in one place only, `docker/versions.env`. The Dockerfile of the server has no default for `VERSION`, so a build that omits the argument stops instead of picking up an old base. The server includes SQLite statically (the amalgamation 3.54.1 in `3rdparty/sqlite`, two source files). `/data` in the image is a folder the server user can write to, and `compose.yaml` attaches a volume so the history remains even when the container is recreated. The broker and the server are brought up and down together with `compose.yaml`. Docker is used entirely through commands.
 
 ```bat
 build_docker_window.bat                                      REM base image, then the server image
@@ -1271,7 +1271,7 @@ collection-system/
 ├── build_3rdparty_window.bat     # x264, FFmpeg, OpenCV
 ├── build_project_window.bat      # configure, build, test
 ├── build_docker_window.bat       # base and server images
-├── compose.yaml                  # broker and status server
+├── compose.yaml                  # broker and status server; the collector behind a profile
 └── CMakeLists.txt
 ```
 
@@ -1311,7 +1311,7 @@ Not applicable. This is a newly built system.
 | MQTT status publishing and control (`MqttClient`, `MqttStatusSender`, `MqttControlPublisher`, `CollectorController`) | Implemented |
 | Status server (`status_server`), OpenAPI specification (`docs/openapi.yaml`), Dockerfile (base, server) | Implemented. Without `--mqtt-broker`, `POST /control` returns 503 |
 | Status history (`--db`, `GET /status/history`) | Implemented. Verified on Windows and in a container. Deletion (`DELETE /status/history`) and the query by time (`from`, `to`) were added on 2026-12-31 and verified with unit tests on Windows |
-| compose (broker and server), Docker build script | Implemented. There is no Dockerfile for the collector. The target of the assignment's 3.6 is the server |
+| compose (broker and server), Docker build script | Implemented. The target of the assignment's 3.6 is the server. The collector has an image as well (`build_docker_window.bat collector`, compose profile `collector`): verified on 2026-12-31 in Docker Desktop on Windows with four 1920x1080 files for 60 s, 1,795 sets, none rejected, `stop` and `start` through `POST /control`, exit code 0. Not verified on a Linux host |
 | Changing the number of channels without restarting the process | Implemented. The pipeline does not stop either: only the fourth channel is added or removed (section 4.22) |
 | Log file | Implemented. 3 files rotated by size (section 8) |
 | Integration test script, README (the system design document), usage guide (`docs/usage.md`), class and sequence diagrams | Implemented |

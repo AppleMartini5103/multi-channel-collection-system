@@ -83,7 +83,7 @@ build.
 ```bat
 build_3rdparty_window.bat         REM x264, FFmpeg, OpenCV, OpenSSL. once, about ten minutes
 build_project_window.bat          REM configure, build, run the unit tests
-build_docker_window.bat           REM base image, then the status server image
+build_docker_window.bat           REM base image, then the status server image. "collector" adds its image
 ```
 
 Outputs:
@@ -113,7 +113,7 @@ the same code page (`chcp 65001`).
 sudo apt-get install -y build-essential cmake ninja-build nasm pkg-config libssl-dev
 3rdparty/build_3rdparty.sh     # x264, FFmpeg, OpenCV into 3rdparty/_install/linux-x64
 ./build_project_linux.sh        # configure, build, run the tests
-./build_docker_linux.sh         # the images of the status server
+./build_docker_linux.sh         # the images of the status server. "collector" adds its image
 ```
 
 Built with GCC 13.3 and `-Wall -Wextra -Wpedantic -Werror`; the unit tests and
@@ -170,6 +170,26 @@ docker compose --env-file docker/versions.env up -d
 build\collector.exe --config config\collector.example.json --duration 200
 docker compose --env-file docker/versions.env down
 ```
+
+The collector also has an image, behind a compose profile so that the default commands above stay
+as they are. The image builds x264, FFmpeg and OpenCV inside the container (about 100 s of the
+build on the machine it was made on) and reads video files, network streams and the sensor inputs;
+a webcam is not passed into the container. `config/collector.docker.example.json` is the example
+configuration with the paths and addresses of the containers: the input files under `/video`
+(mounted from `output/testvideo`), the output under `/data` (the volume `collector-data`), the
+server at `http://server:8080` and the broker at `tcp://broker:1883`. The container may not raise
+its thread priorities and says so in a warning.
+
+```bat
+build_docker_window.bat collector
+docker compose --env-file docker/versions.env --profile collector up -d
+docker compose --env-file docker/versions.env --profile collector logs collector
+docker compose --env-file docker/versions.env --profile collector down
+```
+
+Verified on 2026-12-31 with Docker Desktop on Windows: four 1920x1080 files at 30 fps for 60 s gave
+1,795 sets, none rejected, worst offset 0.222 ms; `stop` and `start` through `POST /control`
+worked, and the container ended with exit code 0.
 
 Without `--duration` the collector runs until Ctrl+C. To collect without a server and a broker, set
 `status.server_url` and `mqtt.broker_url` to empty strings.

@@ -1,0 +1,64 @@
+{
+  "collector_id": "collector01",
+  "capture": {
+    "fps": 30,
+    "decoder_threads": 1,
+    "release_wait_ms": 8,
+    "tick_wait": "spin",
+    "read_ahead_frames": 4,
+    "jitter_buffer_frames": 3,
+    "channels": [
+      { "type": "file", "path": "/video/ch0_1920x1080_30fps_60s.mp4", "loop": true },
+      { "type": "file", "path": "/video/ch1_1920x1080_30fps_60s.mp4", "loop": true },
+      { "type": "file", "path": "/video/ch2_1920x1080_30fps_60s.mp4", "loop": true },
+      { "type": "file", "path": "/video/ch3_1920x1080_30fps_60s.mp4", "loop": true }
+    ]
+  },
+  "encoder": {
+    "backend": "x264",
+    "preset": "veryfast",
+    "zerolatency": false,
+    "threads": 0
+  },
+  "storage": {
+    "output_dir": "/data",
+    "segment_seconds": 180,
+    "cut_mode": "force_keyframe",
+    "disk_usage_stop_percent": 90
+  },
+  "queue": {
+    "backend": "mutex",
+    "frame_sets": 8,
+    "packets": 64
+  },
+  "sync": {
+    "rejected_set": "drop"
+  },
+  "shutdown": {
+    "drain_limit_ms": 30000
+  },
+  "status": {
+    "server_url": "http://server:8080",
+    "http_client": "curl",
+    "period_s": 20,
+    "connect_timeout_ms": 3000,
+    "read_timeout_ms": 3000,
+    "retry_delay_s": 10
+  },
+  "mqtt": {
+    "broker_url": "tcp://broker:1883",
+    "client_id": "collector01",
+    "status_topic": "video/status",
+    "control_topic": "video/control"
+  },
+  "sensor": {
+    "type": "simulated",
+    "path": "",
+    "loop": true,
+    "period_ms": 100,
+    "seed": 1,
+    "temperature": { "min": -40, "max": 85 },
+    "humidity": { "min": 0, "max": 100 },
+    "acceleration": { "min": -19.6, "max": 19.6 }
+  }
+}

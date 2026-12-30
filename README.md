@@ -102,7 +102,7 @@ It did not start there. Section 3.8 lists the stages it was built in and what ea
 | Pipeline | capture threads -> encode thread -> store thread over bounded queues; `std::future` carries the end and the exception of each thread | 3.4 |
 | Status | one status per 20 s, sent by HTTP POST and published to `video/status` | 3.5, 6.1 |
 | Control | `video/control`: `start`, `stop`, `set_channels` | 6.2 |
-| Status server | `POST /status`, `GET /status`, `POST /control`, an OpenAPI specification and Dockerfiles; with `--db`, a history in SQLite | 6.3 |
+| Status server | `POST /status`, `GET /status`, `POST /control`, an OpenAPI specification and Dockerfiles; with `--db`, a history in SQLite. The collector has an image as well (`docker/collector.Dockerfile`) | 6.3 |
 
 ---
 
@@ -637,7 +637,7 @@ Windows 11 x64, from an ordinary prompt (cmd or PowerShell):
 ```bat
 build_3rdparty_window.bat         REM x264, FFmpeg, OpenCV, OpenSSL. once, about ten minutes
 build_project_window.bat          REM configure, build, run the unit tests
-build_docker_window.bat           REM base image, then the status server image
+build_docker_window.bat           REM base image, then the status server image. "collector" adds its image
 ```
 
 Ubuntu 24.04 x64:
@@ -764,7 +764,7 @@ collection-system/
 ├── build_3rdparty_window.bat     x264, FFmpeg, OpenCV, OpenSSL
 ├── build_project_window.bat      configure, build, test
 ├── build_docker_window.bat       base and server images
-├── compose.yaml                  broker and status server
+├── compose.yaml                  broker and status server; the collector behind a profile
 └── CMakeLists.txt
 ```
 
@@ -792,7 +792,6 @@ replaced them, are in section 3.8.
 |---|---|
 | A GMSL capture device | not implemented; there is no hardware. It would be one more `IVideoSource` |
 | A wait-free queue | not built. The lock-free queue already changed nothing measurable |
-| A Dockerfile for the collector | none. The container the assignment asks for is the server |
 | Shared libraries per layer, pimpl | not done (section 3.2) |
 | Several webcams at once on Windows | not verified: one USB camera was at hand |
 | Runs longer than one hour | not verified: the longest sync measurement is 3,600 s |
