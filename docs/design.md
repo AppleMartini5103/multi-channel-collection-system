@@ -1022,7 +1022,8 @@ The responses of the server are as follows (user decision 2026-11-29).
 | --- | --- |
 | `POST /status` | 200 `{"result":"ok"}`. A format error is 400 `{"error":"..."}`. If it cannot be written to the history, 500 `{"error":"history write failed"}` |
 | `GET /status` | 200 and the last received status with `received_at` added. 404 if none was ever received |
-| `GET /status/history?limit=N` | 200 `{"count":n,"statuses":[...]}`. Newest first, and each item has the same format as `GET /status`. An empty list if none was ever received. `limit` is 1~1000, 20 if absent, and 400 if out of range. A server started without `--db` answers 503. 500 if it cannot be read |
+| `GET /status/history?limit=N&from=T&to=T` | 200 `{"count":n,"statuses":[...]}`. Newest first, and each item has the same format as `GET /status`. An empty list if nothing matches. `limit` is 1~1000, 20 if absent, and 400 if out of range. `from` and `to` select by `received_at`, both ends included, each optional, in the notation of `received_at` (`YYYY-MM-DD HH:MM:SS.mmm`, user decision 2026-12-31); 400 if either is not such a time or `from` is later than `to`. A server started without `--db` answers 503. 500 if it cannot be read |
+| `DELETE /status/history?before=T` | 200 `{"deleted":n}`. Deletes the statuses with a `received_at` earlier than `before`; without `before` it deletes all (user decision 2026-12-31). The latest status of `GET /status` is not touched. 400 if `before` is not a time in that notation, 503 without `--db`, 500 if the history cannot be changed. The deletion is logged as a warning with the row count. The server has no accounts, so whoever reaches it can call this |
 | `POST /control` | 200 `{"result":"published"}`. A format error is 400. 503 if it cannot be published to the broker |
 
 The status history is user decision 2026-12-06. Every received status is kept, `GET /status` is left as it is, and queries are served on a new path. The history is turned on by the server run argument `--db <file>`, and without it only the last status is kept in memory as until now. The default 20 and the maximum 1000 of `limit` and the row limit of 100,000 are values chosen by the implementation.
@@ -1309,7 +1310,7 @@ Not applicable. This is a newly built system.
 | HTTP status sending through libcurl (`CurlStatusSender`, `status.http_client`) | Implemented. Tests, a 45 second run and a 1 hour run on Windows (section 22). 100 repetitions and a 1 hour run on Linux (sections 24.1, 24.4) |
 | MQTT status publishing and control (`MqttClient`, `MqttStatusSender`, `MqttControlPublisher`, `CollectorController`) | Implemented |
 | Status server (`status_server`), OpenAPI specification (`docs/openapi.yaml`), Dockerfile (base, server) | Implemented. Without `--mqtt-broker`, `POST /control` returns 503 |
-| Status history (`--db`, `GET /status/history`) | Implemented. Verified on Windows and in a container. There is no deletion of the history and no query that selects by period |
+| Status history (`--db`, `GET /status/history`) | Implemented. Verified on Windows and in a container. Deletion (`DELETE /status/history`) and the query by time (`from`, `to`) were added on 2026-12-31 and verified with unit tests on Windows |
 | compose (broker and server), Docker build script | Implemented. There is no Dockerfile for the collector. The target of the assignment's 3.6 is the server |
 | Changing the number of channels without restarting the process | Implemented. The pipeline does not stop either: only the fourth channel is added or removed (section 4.22) |
 | Log file | Implemented. 3 files rotated by size (section 8) |
