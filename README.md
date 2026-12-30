@@ -790,11 +790,8 @@ replaced them, are in section 3.8.
 |---|---|
 | A GMSL capture device | not implemented; there is no hardware. It would be one more `IVideoSource` |
 | A wait-free queue | not built. The lock-free queue already changed nothing measurable |
-| Client certificates and accounts | not used. TLS verifies the server side only |
-| `https` network streams | refused. FFmpeg is built without TLS |
 | A Dockerfile for the collector | none. The container the assignment asks for is the server |
 | Deleting the status history, or querying it by time | not implemented. The newest 100,000 statuses are kept |
-| The buffer pool on the camera path | not applied. That path includes a colour conversion and was not measured |
 | Shared libraries per layer, pimpl | not done (section 3.2) |
 | Several webcams at once on Windows | not verified: one USB camera was at hand |
 | Runs longer than one hour | not verified: the longest sync measurement is 3,600 s |

@@ -1,68 +1,67 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 876" width="980" height="876" role="img" aria-label="Layer diagram">
-<rect width="980" height="876" fill="#ffffff"/>
-<text x="84" y="36" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#111827">Layers</text>
-<text x="156" y="36" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#4b5563">A layer includes only the layers below it</text>
-<rect x="84" y="64" width="872" height="88" rx="8" fill="#eef4ff" stroke="#7ea2e8" stroke-width="1.2"/>
-<text x="102" y="94" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1d4ed8" text-anchor="start">app</text>
-<text x="102" y="116" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1d4ed8" text-anchor="start">server</text>
-<text x="254" y="94" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">collector: main, ControlDispatcher, CollectorController</text>
-<text x="254" y="116" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">status_server: main, StatusServer, StatusStore</text>
-<text x="254" y="138" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">The two assembly roots: where the parts are put together</text>
-<rect x="84" y="160" width="872" height="66" rx="8" fill="#edf9f0" stroke="#6fbf8a" stroke-width="1.2"/>
-<text x="102" y="190" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#15803d" text-anchor="start">component</text>
-<text x="102" y="212" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#15803d" text-anchor="start">sensor</text>
-<text x="254" y="190" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">StatusBuilder</text>
-<text x="394" y="190" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">pure logic: no thread, no lock</text>
-<text x="254" y="212" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">SensorCollector</text>
-<text x="394" y="212" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">reads the sensor every period on its own thread</text>
-<rect x="84" y="234" width="872" height="88" rx="8" fill="#edf9f0" stroke="#6fbf8a" stroke-width="1.2"/>
-<text x="102" y="264" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#15803d" text-anchor="start">pipeline</text>
-<text x="254" y="264" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">CaptureStage, EncodeStage, StoreStage and the queues between them</text>
-<text x="254" y="286" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">FrameClock, TickTrigger (the common tick)   FrameSetAssembler, SyncVerifier (the sync verdict)</text>
-<text x="254" y="308" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">Knows the layers below only through their interfaces</text>
-<rect x="84" y="330" width="285" height="164" rx="8" fill="#fff6e9" stroke="#e0a458" stroke-width="1.2"/>
-<text x="102" y="360" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#b45309" text-anchor="start">source</text>
-<text x="102" y="384" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">IVideoSource</text>
-<text x="102" y="403" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">ISensorSource</text>
-<line x1="102" y1="428" x2="351" y2="428" stroke="#e8c48f" stroke-width="1"/>
-<text x="102" y="448" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">file, webcam, network stream,</text>
-<text x="102" y="465" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">read-ahead, jitter buffer,</text>
-<text x="102" y="482" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">CSV, simulated</text>
-<rect x="377" y="330" width="285" height="164" rx="8" fill="#fff6e9" stroke="#e0a458" stroke-width="1.2"/>
-<text x="395" y="360" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#b45309" text-anchor="start">encoder</text>
-<text x="395" y="384" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">IEncoder</text>
-<line x1="395" y1="428" x2="644" y2="428" stroke="#e8c48f" stroke-width="1"/>
-<text x="395" y="448" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">X264Encoder</text>
-<text x="395" y="465" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">FfmpegEncoder</text>
-<rect x="670" y="330" width="285" height="164" rx="8" fill="#fff6e9" stroke="#e0a458" stroke-width="1.2"/>
-<text x="688" y="360" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#b45309" text-anchor="start">storage</text>
-<text x="688" y="384" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">ISegmentFile</text>
-<line x1="688" y1="428" x2="937" y2="428" stroke="#e8c48f" stroke-width="1"/>
-<text x="688" y="448" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">NativeSegmentFile</text>
-<text x="688" y="465" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">SegmentWriter, IndexFile,</text>
-<text x="688" y="482" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">SensorFileWriter, DiskGuard</text>
-<rect x="84" y="502" width="872" height="66" rx="8" fill="#f6f0ff" stroke="#a98be0" stroke-width="1.2"/>
-<text x="102" y="532" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#6d28d9" text-anchor="start">network</text>
-<text x="254" y="532" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">IStatusSender, StatusReporter, MqttClient</text>
-<text x="254" y="554" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">Status senders: HTTP by cpp-httplib, HTTP by libcurl, MQTT</text>
-<rect x="84" y="576" width="872" height="44" rx="8" fill="#f6f0ff" stroke="#a98be0" stroke-width="1.2"/>
-<text x="102" y="606" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#6d28d9" text-anchor="start">protocol</text>
-<text x="254" y="606" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">Status JSON and control JSON: serialising and checking. Shared by the collector and the server</text>
-<rect x="84" y="628" width="872" height="44" rx="8" fill="#f6f0ff" stroke="#a98be0" stroke-width="1.2"/>
-<text x="102" y="658" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#6d28d9" text-anchor="start">config</text>
-<text x="254" y="658" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">AppConfig</text>
-<text x="344" y="658" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">the parser and the typed configuration</text>
-<rect x="84" y="680" width="872" height="66" rx="8" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
-<text x="102" y="710" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#374151" text-anchor="start">model</text>
-<text x="102" y="732" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#374151" text-anchor="start">core, util</text>
-<text x="254" y="710" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">Value types: frame, frame set, decoded picture, sensor sample, status, limits</text>
-<text x="254" y="732" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">Bounded queue, logger, time text, tick waiting, buffer pool</text>
-<rect x="84" y="764" width="872" height="88" rx="8" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2" stroke-dasharray="6 4"/>
-<text x="102" y="794" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#374151" text-anchor="start">third party</text>
-<text x="254" y="794" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">FFmpeg, OpenCV, ccap   |   x264, libavcodec   |   OS file API</text>
-<text x="254" y="816" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">cpp-httplib, libcurl, Paho MQTT C, OpenSSL   |   SQLite   |   nlohmann/json   |   spdlog</text>
-<text x="254" y="838" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">Included from .cpp files only; no third-party type crosses an interface</text>
-<polyline points="44,70 44,846" fill="none" stroke="#6b7280" stroke-width="1.6"/>
-<polygon points="44.0,846.0 39.9,836.9 48.1,836.9" fill="#6b7280"/>
-<text transform="translate(30 438) rotate(-90)" text-anchor="middle" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#6b7280">depends on</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 858" width="1000" height="858" role="img" aria-label="Layer diagram">
+<rect width="1000" height="858" fill="#ffffff"/>
+<rect x="64" y="24" width="912" height="88" rx="6" fill="#eef4ff" stroke="#7ea2e8" stroke-width="1.2"/>
+<text x="84" y="54" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1d4ed8" text-anchor="start">app</text>
+<text x="84" y="76" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1d4ed8" text-anchor="start">server</text>
+<text x="232" y="54" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">collector: main, ControlDispatcher, CollectorController</text>
+<text x="232" y="76" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">status_server: main, StatusServer, StatusStore</text>
+<text x="232" y="98" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">The two assembly roots: where the parts are put together</text>
+<rect x="64" y="120" width="912" height="66" rx="6" fill="#edf9f0" stroke="#6fbf8a" stroke-width="1.2"/>
+<text x="84" y="150" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#15803d" text-anchor="start">component</text>
+<text x="84" y="172" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#15803d" text-anchor="start">sensor</text>
+<text x="232" y="150" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">StatusBuilder</text>
+<text x="384" y="150" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">pure logic: no thread, no lock</text>
+<text x="232" y="172" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">SensorCollector</text>
+<text x="384" y="172" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">reads the sensor every period on its own thread</text>
+<rect x="64" y="194" width="912" height="88" rx="6" fill="#edf9f0" stroke="#6fbf8a" stroke-width="1.2"/>
+<text x="84" y="224" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#15803d" text-anchor="start">pipeline</text>
+<text x="232" y="224" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">CaptureStage, EncodeStage, StoreStage and the queues between them</text>
+<text x="232" y="246" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">FrameClock, TickTrigger (the common tick)   FrameSetAssembler, SyncVerifier (the sync verdict)</text>
+<text x="232" y="268" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">Knows the layers below only through their interfaces</text>
+<rect x="64" y="290" width="298" height="168" rx="6" fill="#fff6e9" stroke="#e0a458" stroke-width="1.2"/>
+<text x="84" y="320" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#b45309" text-anchor="start">source</text>
+<text x="84" y="344" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">IVideoSource</text>
+<text x="84" y="363" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">ISensorSource</text>
+<line x1="84" y1="390" x2="342" y2="390" stroke="#e8c48f" stroke-width="1"/>
+<text x="84" y="411" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">file, webcam, network stream,</text>
+<text x="84" y="428" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">read-ahead, jitter buffer,</text>
+<text x="84" y="445" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">CSV, simulated</text>
+<rect x="370" y="290" width="298" height="168" rx="6" fill="#fff6e9" stroke="#e0a458" stroke-width="1.2"/>
+<text x="390" y="320" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#b45309" text-anchor="start">encoder</text>
+<text x="390" y="344" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">IEncoder</text>
+<line x1="390" y1="390" x2="648" y2="390" stroke="#e8c48f" stroke-width="1"/>
+<text x="390" y="411" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">X264Encoder</text>
+<text x="390" y="428" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">FfmpegEncoder</text>
+<rect x="676" y="290" width="298" height="168" rx="6" fill="#fff6e9" stroke="#e0a458" stroke-width="1.2"/>
+<text x="696" y="320" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#b45309" text-anchor="start">storage</text>
+<text x="696" y="344" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">ISegmentFile</text>
+<line x1="696" y1="390" x2="954" y2="390" stroke="#e8c48f" stroke-width="1"/>
+<text x="696" y="411" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">NativeSegmentFile</text>
+<text x="696" y="428" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">SegmentWriter, IndexFile,</text>
+<text x="696" y="445" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">SensorFileWriter, DiskGuard</text>
+<rect x="64" y="466" width="912" height="66" rx="6" fill="#f6f0ff" stroke="#a98be0" stroke-width="1.2"/>
+<text x="84" y="496" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#6d28d9" text-anchor="start">network</text>
+<text x="232" y="496" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">IStatusSender, StatusReporter, MqttClient</text>
+<text x="232" y="518" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">Status senders: HTTP by cpp-httplib, HTTP by libcurl, MQTT</text>
+<rect x="64" y="540" width="912" height="44" rx="6" fill="#f6f0ff" stroke="#a98be0" stroke-width="1.2"/>
+<text x="84" y="570" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#6d28d9" text-anchor="start">protocol</text>
+<text x="232" y="570" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">Status JSON and control JSON: serialising and checking. Shared by the collector and the server</text>
+<rect x="64" y="592" width="912" height="44" rx="6" fill="#f6f0ff" stroke="#a98be0" stroke-width="1.2"/>
+<text x="84" y="622" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#6d28d9" text-anchor="start">config</text>
+<text x="232" y="622" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12.5" fill="#1f2937" text-anchor="start">AppConfig</text>
+<text x="384" y="622" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">the parser and the typed configuration</text>
+<rect x="64" y="644" width="912" height="66" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
+<text x="84" y="674" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#374151" text-anchor="start">model</text>
+<text x="84" y="696" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#374151" text-anchor="start">core, util</text>
+<text x="232" y="674" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">Value types: frame, frame set, decoded picture, sensor sample, status, limits</text>
+<text x="232" y="696" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">Bounded queue, logger, time text, tick waiting, buffer pool</text>
+<rect x="64" y="726" width="912" height="88" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="84" y="756" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#374151" text-anchor="start">third party</text>
+<text x="232" y="756" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">FFmpeg, OpenCV, ccap   |   x264, libavcodec   |   OS file API</text>
+<text x="232" y="778" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">cpp-httplib, libcurl, Paho MQTT C, OpenSSL   |   SQLite   |   nlohmann/json   |   spdlog</text>
+<text x="232" y="800" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#4b5563" text-anchor="start">Included from .cpp files only; no third-party type crosses an interface</text>
+<polyline points="36,24 36,814" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-linejoin="round"/>
+<polygon points="36.0,814.0 32.3,805.8 39.7,805.8" fill="#6b7280"/>
+<text transform="translate(24 419) rotate(-90)" text-anchor="middle" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#6b7280">depends on</text>
+<text x="500.0" y="842" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#4b5563" text-anchor="middle">Figure 2. Layers: a layer includes only the layers below it</text>
 </svg>
