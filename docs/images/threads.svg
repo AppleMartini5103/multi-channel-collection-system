@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 690" width="980" height="690" role="img" aria-label="Threading model diagram">
+<rect width="980" height="690" fill="#ffffff"/>
+<text x="30" y="36" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#111827">Threads</text>
+<text x="110" y="36" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#4b5563">A blocking call lives only in the thread whose work it is</text>
+<rect x="30" y="56" width="920" height="524" rx="8" fill="#fbfcfe" stroke="#9ca3af" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="46" y="78" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#374151" text-anchor="start">collector process</text>
+<rect x="60" y="96" width="170" height="50" rx="8" fill="#edf9f0" stroke="#6fbf8a" stroke-width="1.2"/>
+<text x="145.0" y="118.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#15803d" text-anchor="middle">tick trigger</text>
+<text x="145.0" y="135.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">one thread</text>
+<polyline points="145,146 145,176" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<polygon points="145.0,176.0 140.9,166.9 149.1,166.9" fill="#6b7280"/>
+<text x="156" y="166" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="start">releases all capture threads together at each tick</text>
+<rect x="60" y="176" width="170" height="38" rx="8" fill="#edf9f0" stroke="#6fbf8a" stroke-width="1.2"/>
+<text x="145.0" y="200.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#15803d" text-anchor="middle">capture ch0</text>
+<polyline points="230,195 270,264" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<polygon points="270.0,264.0 261.9,258.1 268.9,254.1" fill="#6b7280"/>
+<rect x="60" y="222" width="170" height="38" rx="8" fill="#edf9f0" stroke="#6fbf8a" stroke-width="1.2"/>
+<text x="145.0" y="246.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#15803d" text-anchor="middle">capture ch1</text>
+<polyline points="230,241 270,264" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<polygon points="270.0,264.0 260.1,263.0 264.1,255.9" fill="#6b7280"/>
+<rect x="60" y="268" width="170" height="38" rx="8" fill="#edf9f0" stroke="#6fbf8a" stroke-width="1.2"/>
+<text x="145.0" y="292.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#15803d" text-anchor="middle">capture ch2</text>
+<polyline points="230,287 270,264" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<polygon points="270.0,264.0 264.1,272.1 260.1,265.0" fill="#6b7280"/>
+<rect x="60" y="314" width="170" height="38" rx="8" fill="#edf9f0" stroke="#6fbf8a" stroke-width="1.2"/>
+<text x="145.0" y="338.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#15803d" text-anchor="middle">capture ch3</text>
+<polyline points="230,333 270,264" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<polygon points="270.0,264.0 268.9,273.9 261.9,269.9" fill="#6b7280"/>
+<rect x="270" y="224" width="120" height="80" rx="8" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
+<text x="330.0" y="261.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#374151" text-anchor="middle">frame queue</text>
+<text x="330.0" y="278.0" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12" fill="#1f2937" text-anchor="middle">StageQueue</text>
+<polyline points="390,264 430,264" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<polygon points="430.0,264.0 420.9,268.1 420.9,259.9" fill="#6b7280"/>
+<rect x="430" y="204" width="190" height="120" rx="8" fill="#fff6e9" stroke="#e0a458" stroke-width="1.2"/>
+<text x="525.0" y="237.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#b45309" text-anchor="middle">encode stage</text>
+<text x="525.0" y="254.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">one thread</text>
+<text x="525.0" y="271.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">groups, verifies, encodes</text>
+<text x="525.0" y="288.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">+ encoder threads,</text>
+<text x="525.0" y="305.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">one per channel</text>
+<polyline points="620,264 660,264" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<polygon points="660.0,264.0 650.9,268.1 650.9,259.9" fill="#6b7280"/>
+<rect x="660" y="224" width="120" height="80" rx="8" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
+<text x="720.0" y="261.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#374151" text-anchor="middle">packet queue</text>
+<text x="720.0" y="278.0" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12" fill="#1f2937" text-anchor="middle">StageQueue</text>
+<polyline points="780,264 820,264" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<polygon points="820.0,264.0 810.9,268.1 810.9,259.9" fill="#6b7280"/>
+<rect x="820" y="224" width="115" height="80" rx="8" fill="#fff6e9" stroke="#e0a458" stroke-width="1.2"/>
+<text x="877.5" y="253.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#b45309" text-anchor="middle">store stage</text>
+<text x="877.5" y="270.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">one thread</text>
+<text x="877.5" y="287.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">interval files</text>
+<rect x="60" y="410" width="230" height="120" rx="8" fill="#eef4ff" stroke="#7ea2e8" stroke-width="2"/>
+<text x="175.0" y="451.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">main thread</text>
+<text x="175.0" y="468.0" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="12" fill="#1f2937" text-anchor="middle">CollectorController</text>
+<text x="175.0" y="485.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">start / stop / set_channels</text>
+<text x="175.0" y="502.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">polls every 100 ms</text>
+<polyline points="145,410 145,352" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<polygon points="145.0,352.0 149.1,361.1 140.9,361.1" fill="#6b7280"/>
+<text x="156" y="386" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="start">starts and stops the pipeline</text>
+<rect x="340" y="440" width="130" height="60" rx="8" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
+<text x="405.0" y="467.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#374151" text-anchor="middle">command queue</text>
+<text x="405.0" y="484.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">ceiling 10</text>
+<polyline points="340,470 290,470" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<polygon points="290.0,470.0 299.1,465.9 299.1,474.1" fill="#6b7280"/>
+<rect x="520" y="420" width="195" height="56" rx="8" fill="#f6f0ff" stroke="#a98be0" stroke-width="1.2"/>
+<text x="617.5" y="445.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#6d28d9" text-anchor="middle">MQTT library thread</text>
+<text x="617.5" y="462.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">checks the command</text>
+<polyline points="520,460 470,468" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<polygon points="470.0,468.0 478.4,462.5 479.7,470.6" fill="#6b7280"/>
+<rect x="520" y="500" width="195" height="56" rx="8" fill="#f6f0ff" stroke="#a98be0" stroke-width="1.2"/>
+<text x="617.5" y="525.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#6d28d9" text-anchor="middle">MQTT supervisor</text>
+<text x="617.5" y="542.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">one thread, keeps the connection</text>
+<rect x="745" y="400" width="190" height="76" rx="8" fill="#f6f0ff" stroke="#a98be0" stroke-width="1.2"/>
+<text x="840.0" y="419.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#6d28d9" text-anchor="middle">status reporter</text>
+<text x="840.0" y="436.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">one thread</text>
+<text x="840.0" y="453.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">HTTP POST /status</text>
+<text x="840.0" y="470.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">MQTT video/status</text>
+<rect x="745" y="490" width="190" height="66" rx="8" fill="#edf9f0" stroke="#6fbf8a" stroke-width="1.2"/>
+<text x="840.0" y="512.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#15803d" text-anchor="middle">sensor collector</text>
+<text x="840.0" y="529.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">one thread</text>
+<text x="840.0" y="546.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="middle">sensor CSV files</text>
+<rect x="30" y="596" width="920" height="74" rx="8" fill="#fbfcfe" stroke="#9ca3af" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="46" y="618" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#374151" text-anchor="start">status_server process</text>
+<rect x="60" y="628" width="200" height="32" rx="8" fill="#f6f0ff" stroke="#a98be0" stroke-width="1.2"/>
+<text x="160.0" y="649.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#6d28d9" text-anchor="middle">4 worker threads</text>
+<rect x="280" y="628" width="130" height="32" rx="8" fill="#f6f0ff" stroke="#a98be0" stroke-width="1.2"/>
+<text x="345.0" y="649.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#6d28d9" text-anchor="middle">1 listener</text>
+<rect x="430" y="628" width="170" height="32" rx="8" fill="#f6f0ff" stroke="#a98be0" stroke-width="1.2"/>
+<text x="515.0" y="649.0" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#6d28d9" text-anchor="middle">1 MQTT supervisor</text>
+<text x="620" y="649" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563" text-anchor="start">shared: StatusStore behind a mutex, the history</text>
+</svg>
