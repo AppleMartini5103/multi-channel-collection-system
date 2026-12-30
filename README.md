@@ -110,22 +110,7 @@ It did not start there. Section 3.8 lists the stages it was built in and what ea
 
 ### 2.1 Context Diagram
 
-```text
-   +--------------+   REST    +-----------------------+
-   |  operator    |---------->|  status server        |
-   |  (HTTP)      |<----------|  GET /status(/history)|
-   +--------------+           |  POST /control        |
-                              +---+---------------+---+
-                 HTTP POST /status ^               | MQTT video/control
-                                   |               v
-                              +----+---------------+--+        +-----------+
-                              |  collector            |<------>|  MQTT     |
-                              |  (this document)      | status |  broker   |
-                              +--+------+------+---+--+        +-----------+
-                                 |      |      |   |
-                              file   webcam  RTSP  sensor
-                              MP4/AVI        HLS   CSV / random
-```
+![System context: the operator, the status server, the collector, the MQTT broker and the inputs](docs/images/context.svg)
 
 Three programs take part.
 
@@ -164,45 +149,7 @@ Three programs take part.
 
 Dependencies point downward only. A lower layer does not know a higher one.
 
-```text
-+-------------------------------------------------------------------------------------+
-|  app               collector: main, ControlDispatcher, CollectorController          |
-|  server            status_server: main, StatusServer, StatusStore                   |
-|                    the two assembly roots: where the parts are put together         |
-+-------------------------------------------------------------------------------------+
-|  component         StatusBuilder. Pure logic: no thread, no lock                    |
-|  sensor            SensorCollector. Reads the sensor every period on its own thread |
-+-------------------------------------------------------------------------------------+
-|  pipeline          CaptureStage -> EncodeStage -> StoreStage, the queues between    |
-|                    them, the common tick (FrameClock, TickTrigger), the sync        |
-|                    verdict (FrameSetAssembler, SyncVerifier)                        |
-|                    knows the layers below only through their interfaces             |
-+-------------------------+-------------------------+---------------------------------+
-|  source                 |  encoder                |  storage                        |
-|  IVideoSource           |  IEncoder               |  ISegmentFile                   |
-|  ISensorSource          |                         |  SegmentWriter, IndexFile,      |
-|                         |                         |  SensorFileWriter, DiskGuard    |
-|  file, webcam, network, |  X264Encoder,           |  NativeSegmentFile              |
-|  read-ahead, jitter     |  FfmpegEncoder          |                                 |
-|  buffer, CSV, simulated |                         |                                 |
-+-------------------------+-------------------------+---------------------------------+
-|  network           IStatusSender (HTTP by cpp-httplib, HTTP by libcurl, MQTT),      |
-|                    StatusReporter, MqttClient                                       |
-+-------------------------------------------------------------------------------------+
-|  protocol          status JSON and control JSON: serialising and checking.          |
-|                    Shared by the collector and the server                           |
-+-------------------------------------------------------------------------------------+
-|  config            AppConfig: the parser and the typed configuration                |
-+-------------------------------------------------------------------------------------+
-|  model             value types: frame, frame set, decoded picture, sensor sample,   |
-|                    status, limits                                                   |
-|  core, util        bounded queue, logger, time text, tick waiting, buffer pool      |
-+=====================================================================================+
-|  third party       FFmpeg, OpenCV, ccap | x264, libavcodec | OS file API            |
-|                    cpp-httplib, libcurl, Paho MQTT C, OpenSSL | SQLite              |
-|                    nlohmann/json | spdlog                                           |
-+-------------------------------------------------------------------------------------+
-```
+![Layers, from the assembly roots at the top to the third-party libraries at the bottom](docs/images/layers.svg)
 
 Three rules hold the stack together, and each is checked rather than promised.
 
@@ -269,23 +216,7 @@ Why the pipeline is split this way:
 
 ### 3.4 Threading Model
 
-```text
- collector process
-
- main thread                          capture ch0 --+
- +------------------------------+     capture ch1 --+--> frame queue --> group + verify + encode --> packet queue --> store
- | CollectorController          |     capture ch2 --+     (StageQueue)        (one thread)           (StageQueue)   (one thread)
- | start / stop / set_channels  |     capture ch3 --+                    encoder threads, one per channel
- | polls every 100 ms           |          ^
- +---------------+--------------+          | released together at each tick
-                 ^                    tick trigger (one thread)
-                 | command queue (10)
-        MQTT library thread           status reporter (one thread) --> HTTP POST /status, MQTT video/status
-        (checks the command)          sensor collector (one thread) --> sensor CSV files
-        MQTT supervisor (one thread, keeps the connection)
-
- status_server process:  4 worker threads, one listener, one MQTT supervisor
-```
+![Threads of the collector process and of the status server process](docs/images/threads.svg)
 
 - The stage threads are the "capture thread -> encode thread -> store thread" the assignment asks
   for. The queue between two stages is `StageQueue`, built from `std::mutex` and
@@ -310,33 +241,7 @@ decides", and that is the main thread.
 
 ### 3.5 Message Flow
 
-Frames:
-
-```text
- common tick n
-   -> every channel produces one frame and stamps it with steady_clock
-   -> frame set n
-   -> SyncVerifier: latest - earliest <= 2 ms ?
-        locked   -> encode each channel with libx264 -> interval file per channel + index file
-        rejected -> not encoded. counted in the status, the change of state is logged
-```
-
-Commands:
-
-```text
- POST /control (status_server) -> check -> MQTT video/control (QoS 1)
-   -> MqttClient of the collector -> check -> command queue -> main thread
-   -> ControlDispatcher: action -> reduceControl -> effects
-   -> CollectorController (IControlTarget): stop / start / set_channel_count
-```
-
-Status:
-
-```text
- every 20 s: StatusReporter -> CollectorController::makeStatusInput() -> StatusBuilder -> status JSON
-   -> HTTP POST /status (status_server stores it, GET /status hands it out)
-   -> MQTT video/status
-```
+![Message flow of frames, commands and the status](docs/images/flows.svg)
 
 ### 3.6 State Management
 
@@ -833,6 +738,7 @@ collection-system/
 │   ├── usage.md                  build, run, stored files, measurements
 │   ├── design.md                 full record of the design decisions
 │   ├── openapi.yaml              API of the status server
+│   ├── images/                   diagrams of this document
 │   └── experiments/              every measurement, with its log
 ├── src/
 │   ├── app/                      collector executable (assembly root), ControlDispatcher, CollectorController
