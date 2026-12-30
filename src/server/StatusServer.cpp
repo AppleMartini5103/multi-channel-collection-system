@@ -1,11 +1,13 @@
 #include "server/StatusServer.h"
 
 #include <cstddef>
+#include <cstdint>
 
 #include <chrono>
 #include <exception>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -25,6 +27,9 @@ constexpr const char* STATUS_PATH = "/status";
 constexpr const char* HISTORY_PATH = "/status/history";
 constexpr const char* CONTROL_PATH = "/control";
 constexpr const char* LIMIT_PARAMETER = "limit";
+constexpr const char* FROM_PARAMETER = "from";
+constexpr const char* TO_PARAMETER = "to";
+constexpr const char* BEFORE_PARAMETER = "before";
 constexpr const char* JSON_CONTENT_TYPE = "application/json";
 
 constexpr int HTTP_OK = 200;
@@ -43,6 +48,45 @@ constexpr size_t MAX_HISTORY_LIMIT = 1000;
 // digits of MAX_HISTORY_LIMIT: a longer text cannot be a valid limit and is not converted at all
 constexpr size_t MAX_LIMIT_DIGITS = 4;
 constexpr size_t DECIMAL_BASE = 10;
+
+// the notation of received_at, the only one a time of a history request may have (user decision
+// 2026-12-31). a digit stands for a digit, every other letter for itself
+constexpr std::string_view HISTORY_TIME_SHAPE = "0000-00-00 00:00:00.000";
+constexpr size_t MONTH_OFFSET = 5;
+constexpr size_t DAY_OFFSET = 8;
+constexpr size_t HOUR_OFFSET = 11;
+constexpr size_t MINUTE_OFFSET = 14;
+constexpr size_t SECOND_OFFSET = 17;
+constexpr int MAX_MONTH = 12;
+constexpr int MAX_DAY = 31;
+constexpr int MAX_HOUR = 23;
+constexpr int MAX_MINUTE = 59;
+constexpr int MAX_SECOND = 59;
+
+// two digits of a text already known to hold digits there
+int twoDigits(const std::string& text, size_t offset) {
+    return (text[offset] - '0') * static_cast<int>(DECIMAL_BASE) + (text[offset + 1] - '0');
+}
+
+// a time of a history request. the text comes from the network (P3): the length is checked first,
+// then every letter, then the ranges. the day is not checked against the month: such a time
+// simply matches no record
+bool isHistoryTime(const std::string& text) {
+    if (text.size() != HISTORY_TIME_SHAPE.size()) {
+        return false;
+    }
+    for (size_t index = 0; index < text.size(); ++index) {
+        const bool digitWanted = HISTORY_TIME_SHAPE[index] == '0';
+        const bool digit = text[index] >= '0' && text[index] <= '9';
+        if (digitWanted ? !digit : text[index] != HISTORY_TIME_SHAPE[index]) {
+            return false;
+        }
+    }
+    const int month = twoDigits(text, MONTH_OFFSET);
+    const int day = twoDigits(text, DAY_OFFSET);
+    return month >= 1 && month <= MAX_MONTH && day >= 1 && day <= MAX_DAY && twoDigits(text, HOUR_OFFSET) <= MAX_HOUR &&
+           twoDigits(text, MINUTE_OFFSET) <= MAX_MINUTE && twoDigits(text, SECOND_OFFSET) <= MAX_SECOND;
+}
 
 // the limit of a history request: digits only, 1 to MAX_HISTORY_LIMIT. the text comes from the
 // network (P3)
@@ -153,7 +197,30 @@ void StatusServer::impl::addRoutes() {
             }
             limit = *asked;
         }
-        const std::optional<std::vector<history_record>> records = history->get_latest(limit);
+        history_range range;
+        if (request.has_param(FROM_PARAMETER)) {
+            range.from = request.get_param_value(FROM_PARAMETER);
+            if (!isHistoryTime(range.from)) {
+                response.status = HTTP_BAD_REQUEST;
+                response.set_content(errorBody("from must be YYYY-MM-DD HH:MM:SS.mmm"), JSON_CONTENT_TYPE);
+                return;
+            }
+        }
+        if (request.has_param(TO_PARAMETER)) {
+            range.to = request.get_param_value(TO_PARAMETER);
+            if (!isHistoryTime(range.to)) {
+                response.status = HTTP_BAD_REQUEST;
+                response.set_content(errorBody("to must be YYYY-MM-DD HH:MM:SS.mmm"), JSON_CONTENT_TYPE);
+                return;
+            }
+        }
+        // the notation has a fixed width, so the order of the texts is the order of the times
+        if (!range.from.empty() && !range.to.empty() && range.from > range.to) {
+            response.status = HTTP_BAD_REQUEST;
+            response.set_content(errorBody("from must not be later than to"), JSON_CONTENT_TYPE);
+            return;
+        }
+        const std::optional<std::vector<history_record>> records = history->get_between(range, limit);
         nlohmann::ordered_json statuses = nlohmann::ordered_json::array();
         bool readable = records.has_value();
         if (readable) {
@@ -176,6 +243,38 @@ void StatusServer::impl::addRoutes() {
         nlohmann::ordered_json document;
         document["count"] = statuses.size();
         document["statuses"] = std::move(statuses);
+        response.status = HTTP_OK;
+        response.set_content(document.dump(), JSON_CONTENT_TYPE);
+    });
+
+    server.Delete(HISTORY_PATH, [this](const httplib::Request& request, httplib::Response& response) {
+        if (history == nullptr) {
+            response.status = HTTP_UNAVAILABLE;
+            response.set_content(errorBody("history is not enabled"), JSON_CONTENT_TYPE);
+            return;
+        }
+        std::string before;
+        if (request.has_param(BEFORE_PARAMETER)) {
+            before = request.get_param_value(BEFORE_PARAMETER);
+            // an empty text would mean "everything" to the history: it is refused like any other
+            // text that is not a time
+            if (!isHistoryTime(before)) {
+                response.status = HTTP_BAD_REQUEST;
+                response.set_content(errorBody("before must be YYYY-MM-DD HH:MM:SS.mmm"), JSON_CONTENT_TYPE);
+                return;
+            }
+        }
+        const std::optional<uint64_t> removed = history->remove_before(before);
+        if (!removed.has_value()) {
+            LOG_ERROR(server, sys, "history not deleted before={}", before.empty() ? "all" : before);
+            response.status = HTTP_INTERNAL_ERROR;
+            response.set_content(errorBody("history delete failed"), JSON_CONTENT_TYPE);
+            return;
+        }
+        // records are gone for good and the server knows no accounts: every deletion is logged
+        LOG_WARN(server, cmd, "history deleted rows={} before={}", *removed, before.empty() ? "all" : before);
+        nlohmann::ordered_json document;
+        document["deleted"] = *removed;
         response.status = HTTP_OK;
         response.set_content(document.dump(), JSON_CONTENT_TYPE);
     });

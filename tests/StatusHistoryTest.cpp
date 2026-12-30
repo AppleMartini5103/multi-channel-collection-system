@@ -453,6 +453,161 @@ TEST_CASE("StatusServer says so when the history fails", "[history]") {
     REQUIRE(nlohmann::json::parse(result->body).at("error") == "history read failed");
 }
 
+TEST_CASE("StatusServer hands out the history of a time range", "[history]") {
+    const std::shared_ptr<FakeHistory> history = std::make_shared<FakeHistory>();
+    for (int number = 1; number <= 5; ++number) {
+        REQUIRE(history->add(makeRecord(number)));
+    }
+    StatusServer server(makeHistoryServerConfig(), nullptr, history);
+    REQUIRE(server.start());
+    httplib::Client client = makeHistoryClient(server.get_port());
+
+    // both ends are included. the space of the time is sent as %20
+    httplib::Result result = client.Get("/status/history?from=2026-12-06%2003:00:02.000&to=2026-12-06%2003:00:04.000");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+    nlohmann::json document = nlohmann::json::parse(result->body);
+    REQUIRE(document.at("count") == 3);
+    REQUIRE(document.at("statuses").at(0).at("n") == 4);
+    REQUIRE(document.at("statuses").at(2).at("n") == 2);
+
+    // one end only, and the limit takes the newest of the range
+    result = client.Get("/status/history?from=2026-12-06%2003:00:04.000");
+    REQUIRE(result);
+    REQUIRE(nlohmann::json::parse(result->body).at("count") == 2);
+    result = client.Get("/status/history?to=2026-12-06%2003:00:03.000&limit=2");
+    REQUIRE(result);
+    document = nlohmann::json::parse(result->body);
+    REQUIRE(document.at("count") == 2);
+    REQUIRE(document.at("statuses").at(0).at("n") == 3);
+
+    // a range that holds nothing: an empty list, not an error
+    result = client.Get("/status/history?from=2027-01-01%2000:00:00.000");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+    REQUIRE(nlohmann::json::parse(result->body).at("count") == 0);
+    // the same instant at both ends is a range of one instant
+    result = client.Get("/status/history?from=2026-12-06%2003:00:05.000&to=2026-12-06%2003:00:05.000");
+    REQUIRE(result);
+    REQUIRE(nlohmann::json::parse(result->body).at("count") == 1);
+}
+
+TEST_CASE("StatusServer refuses a time of a history request that is not a time", "[history]") {
+    const std::shared_ptr<FakeHistory> history = std::make_shared<FakeHistory>();
+    REQUIRE(history->add(makeRecord(1)));
+    StatusServer server(makeHistoryServerConfig(), nullptr, history);
+    REQUIRE(server.start());
+    httplib::Client client = makeHistoryClient(server.get_port());
+
+    const std::vector<std::string> wrong = {
+        "",                                // empty
+        "2026-12-06",                      // the date alone
+        "2026-12-06%2003:00:00",           // no milliseconds
+        "2026-12-06T03:00:00.000",         // another separator
+        "2026-12-06%2003:00:00.0000",      // one digit too many
+        "2026-13-06%2003:00:00.000",       // month 13
+        "2026-00-06%2003:00:00.000",       // month 0
+        "2026-12-32%2003:00:00.000",       // day 32
+        "2026-12-00%2003:00:00.000",       // day 0
+        "2026-12-06%2024:00:00.000",       // hour 24
+        "2026-12-06%2003:60:00.000",       // minute 60
+        "2026-12-06%2003:00:60.000",       // second 60
+        "2026-12-06%2003:00:0a.000",       // a letter
+        "%27%20OR%201=1%20--%20aaaaaaaa",  // 23 characters that are no time
+        "1765000000",                      // seconds since 1970
+    };
+    for (const std::string& text : wrong) {
+        httplib::Result result = client.Get("/status/history?from=" + text);
+        REQUIRE(result);
+        REQUIRE(result->status == 400);
+        REQUIRE(nlohmann::json::parse(result->body).at("error") == "from must be YYYY-MM-DD HH:MM:SS.mmm");
+        result = client.Get("/status/history?to=" + text);
+        REQUIRE(result);
+        REQUIRE(result->status == 400);
+        REQUIRE(nlohmann::json::parse(result->body).at("error") == "to must be YYYY-MM-DD HH:MM:SS.mmm");
+        result = client.Delete("/status/history?before=" + text);
+        REQUIRE(result);
+        REQUIRE(result->status == 400);
+        REQUIRE(nlohmann::json::parse(result->body).at("error") == "before must be YYYY-MM-DD HH:MM:SS.mmm");
+    }
+    // nothing was deleted by a refused request
+    REQUIRE(history->get_count() == 1);
+
+    const httplib::Result reversed =
+        client.Get("/status/history?from=2026-12-06%2003:00:04.000&to=2026-12-06%2003:00:02.000");
+    REQUIRE(reversed);
+    REQUIRE(reversed->status == 400);
+    REQUIRE(nlohmann::json::parse(reversed->body).at("error") == "from must not be later than to");
+}
+
+TEST_CASE("StatusServer deletes the history before a time, or all of it", "[history]") {
+    const std::shared_ptr<FakeHistory> history = std::make_shared<FakeHistory>();
+    for (int number = 1; number <= 5; ++number) {
+        REQUIRE(history->add(makeRecord(number)));
+    }
+    StatusServer server(makeHistoryServerConfig(), nullptr, history);
+    REQUIRE(server.start());
+    httplib::Client client = makeHistoryClient(server.get_port());
+    // a status arrived as well: the latest one must survive the deletion of the history
+    REQUIRE(client.Post("/status", makeStatusBody("2026-12-06 03:00:09.000"), "application/json")->status == 200);
+    REQUIRE(history->get_count() == 6);
+
+    // the record at exactly that time stays
+    httplib::Result result = client.Delete("/status/history?before=2026-12-06%2003:00:03.000");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+    REQUIRE(nlohmann::json::parse(result->body).at("deleted") == 2);
+    REQUIRE(history->get_count() == 4);
+
+    // nothing matches: 200 with 0, not an error
+    result = client.Delete("/status/history?before=2026-12-06%2003:00:03.000");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+    REQUIRE(nlohmann::json::parse(result->body).at("deleted") == 0);
+
+    // without a time: everything
+    result = client.Delete("/status/history");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+    REQUIRE(nlohmann::json::parse(result->body).at("deleted") == 4);
+    REQUIRE(history->get_count() == 0);
+    result = client.Get("/status/history");
+    REQUIRE(result);
+    REQUIRE(nlohmann::json::parse(result->body).at("count") == 0);
+
+    // the latest status is not part of the history
+    result = client.Get("/status");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+}
+
+TEST_CASE("StatusServer says so when the history cannot be deleted", "[history]") {
+    {
+        StatusServer server(makeHistoryServerConfig(), nullptr);
+        REQUIRE(server.start());
+        httplib::Client client = makeHistoryClient(server.get_port());
+        const httplib::Result result = client.Delete("/status/history");
+        REQUIRE(result);
+        REQUIRE(result->status == 503);
+        REQUIRE(nlohmann::json::parse(result->body).at("error") == "history is not enabled");
+    }
+    const std::shared_ptr<FakeHistory> history = std::make_shared<FakeHistory>();
+    REQUIRE(history->add(makeRecord(1)));
+    StatusServer server(makeHistoryServerConfig(), nullptr, history);
+    REQUIRE(server.start());
+    httplib::Client client = makeHistoryClient(server.get_port());
+    history->set_failing(true);
+    httplib::Result result = client.Delete("/status/history");
+    REQUIRE(result);
+    REQUIRE(result->status == 500);
+    REQUIRE(nlohmann::json::parse(result->body).at("error") == "history delete failed");
+    result = client.Get("/status/history?from=2026-12-06%2003:00:00.000");
+    REQUIRE(result);
+    REQUIRE(result->status == 500);
+    history->set_failing(false);
+    REQUIRE(history->get_count() == 1);
+}
+
 TEST_CASE("StatusServer keeps its history in a database file", "[history]") {
     const HistoryTempFile file("collector_history_server.db");
     {

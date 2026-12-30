@@ -137,8 +137,7 @@ std::optional<std::vector<history_record>> SqliteStatusHistory::get_latest(size_
     return get_between(history_range(), limit);
 }
 
-std::optional<std::vector<history_record>> SqliteStatusHistory::get_between(const history_range& range,
-                                                                            size_t limit) {
+std::optional<std::vector<history_record>> SqliteStatusHistory::get_between(const history_range& range, size_t limit) {
     const std::lock_guard<std::mutex> lock(_mutex);
     sqlite3_reset(_select);
     sqlite3_clear_bindings(_select);
