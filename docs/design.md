@@ -1,52 +1,52 @@
-# 다채널 비디오·센서 데이터 수집 시스템 설계 문서
+# Design Document of the Multi-Channel Video and Sensor Data Collection System
 
-> 상태: 구현을 마친 시점의 문서 (2026-11-30). 확인하지 못한 것은 Appendix B, 구현 여부는 Appendix C 에 적는다.
-> 이 문서 끝의 "미결 항목" 에는 사용자 확인을 기다리는 결정을 적는다. 지금은 남은 것이 없다.
-> 구조를 한 번에 읽는 문서는 저장소 루트의 `README.md` (영문 시스템 설계 문서) 다. 이 문서는 결정마다의 명세 표와 잰 값을 모두 담은 기록이다. 빌드와 실행 방법은 `docs/usage.md` 에 있다.
+> Status: the document as of the end of the implementation (2026-11-30). What was not verified is written in Appendix B, and whether each item is implemented is written in Appendix C.
+> "Open Items" at the end of this document lists the decisions that wait for user confirmation. Nothing remains now.
+> The document that shows the structure in one read is `README.md` at the repository root (the system design document). This document is the record that holds the specification table and the measured values of every decision. How to build and run is in `docs/usage.md`.
 
 ## 1. Introduction
 
-### 1.1 목적
+### 1.1 Purpose
 
-GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스템을 하드웨어 없이 시뮬레이션 모드로 구현한다.
-영상 3~4 채널을 같은 순간에 캡처하고, 채널 간 타임스탬프 차이를 검증한 뒤 H.264 로 인코딩해 일정 간격마다 새 파일로 저장한다.
-센서 값을 주기적으로 기록하고, 상태를 서버에 보고하며, 서버를 거친 제어 명령을 받는다.
+A multi-channel video and sensor data collection system based on the GMSL interface is implemented in simulation mode without hardware.
+It captures 3 to 4 video channels at the same instant, verifies the timestamp offset between channels, encodes them with H.264 and stores them in a new file at every fixed interval.
+It records sensor values periodically, reports its status to a server, and receives control commands that pass through the server.
 
-### 1.2 범위
+### 1.2 Scope
 
-| 디렉터리 | 내용 |
+| Directory | Contents |
 | --- | --- |
-| `src/` | 수집 시스템 (이 문서의 주제) |
-| `src/server/` | 상태 집계와 제어 명령을 맡는 REST 서버 |
-| `tests/` | 단위 시험 |
-| `tools/` | 통합 시험 스크립트 `run_integration_test.sh`, 시험용 영상 생성 스크립트 `make_test_video.sh`, 입력 크기별 단계 측정 스크립트 `step_channels.sh`, 시험용 인증서 생성 스크립트 `make_test_certs.sh` |
-| `3rdparty/` | 버전을 고정해 커밋한 외부 라이브러리 |
-| `docs/` | 사용 안내 (`usage.md`), 설계 문서, OpenAPI 스펙, 실험 기록 |
+| `src/` | The collection system (the subject of this document) |
+| `src/server/` | The REST server that handles status aggregation and control commands |
+| `tests/` | Unit tests |
+| `tools/` | The integration test script `run_integration_test.sh`, the test video generation script `make_test_video.sh`, the stepwise measurement script by input size `step_channels.sh`, the test certificate generation script `make_test_certs.sh` |
+| `3rdparty/` | External libraries committed with pinned versions |
+| `docs/` | The usage guide (`usage.md`), the design document, the OpenAPI spec, the diagrams of the readme (`images/`), the experiment records |
 
-### 1.3 용어
+### 1.3 Terms
 
-| 용어 | 뜻 |
+| Term | Meaning |
 | --- | --- |
-| 채널 | 영상 입력 하나. 3 개 이상 4 개 이하 |
-| 캡처 눈금(tick) | 모든 채널이 프레임을 만드는 공통 시점. n 번째 눈금은 `기준 시각 + n / fps` |
-| 프레임 묶음(frame set) | 한 눈금에서 각 채널이 만든 프레임의 모음 |
-| 잠김(locked) | 프레임 묶음의 가장 늦은 타임스탬프와 가장 이른 타임스탬프의 차이가 2 ms 이하인 상태 |
-| 루프 스레드 | 수집기의 주 스레드. 명령 큐를 돌며 파이프라인을 세우고 내리는 결정을 하는 유일한 스레드 |
-| 단계 스레드 | 캡처, 인코딩, 저장을 맡는 전용 스레드 |
+| Channel | One video input. At least 3 and at most 4 |
+| Capture tick (tick) | The common instant at which every channel produces a frame. The n-th tick is `base time + n / fps` |
+| Frame set (frame set) | The collection of the frames that the channels produced at one tick |
+| Locked (locked) | The state in which the difference between the latest timestamp and the earliest timestamp of a frame set is 2 ms or less |
+| Loop thread | The main thread of the collector. The only thread that runs the command queue and makes the decisions to build and tear down the pipeline |
+| Stage thread | A dedicated thread that handles capture, encode or store |
 
-### 1.4 개발 환경
+### 1.4 Development Environment
 
-| 항목 | 값 |
+| Item | Value |
 | --- | --- |
-| 언어 | C++17 |
-| 빌드 | CMake 3.16 이상 + Ninja, `Release` |
-| 경고 정책 | MSVC `/W4 /WX /utf-8`, GCC 와 Clang `-Wall -Wextra -Wpedantic -Werror` |
-| 확인된 환경 | Windows 11 x64, Visual Studio 2022 Build Tools (MSVC 14.44) |
-| 확인된 환경 (Linux) | Ubuntu 24.04 x64, GCC 13.3. 수집기와 서버를 빌드했고 단위 시험과 통합 시험이 통과했다. 긴 실행의 결과는 B.4 에 있다 |
+| Language | C++17 |
+| Build | CMake 3.16 or later + Ninja, `Release` |
+| Warning policy | MSVC `/W4 /WX /utf-8`, GCC and Clang `-Wall -Wextra -Wpedantic -Werror` |
+| Verified environment | Windows 11 x64, Visual Studio 2022 Build Tools (MSVC 14.44) |
+| Verified environment (Linux) | Ubuntu 24.04 x64, GCC 13.3. The collector and the server were built, and the unit tests and the integration test passed. The results of the long runs are in B.4 |
 
 ## 2. System Context
 
-### 2.1 문맥도
+### 2.1 Context Diagram
 
 ```text
    +--------------+   REST    +----------------------+
@@ -65,86 +65,86 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
                               MP4/AVI        HLS   CSV / random
 ```
 
-### 2.2 외부 인터페이스
+### 2.2 External Interfaces
 
 | Peer | Direction | Address | Protocol | Rate |
 | --- | --- | --- | --- | --- |
-| 상태 서버 | 우리가 접속 | `status.server_url` | HTTP POST `/status`, JSON | 기본 20 초. 설정 범위는 20 초 이상 30 초 이하 (과제 3.4, 3.6) |
-| MQTT 브로커 | 우리가 접속 | `mqtt.broker_url` | MQTT 3.1.1, QoS 1. `video/status` 발행, `video/control` 구독 (과제 3.5). 토픽은 설정으로 바꿀 수 있다 | 상태는 HTTP 와 같은 주기에 같은 내용, 명령은 이벤트 |
-| 영상 파일 | 우리가 읽음 | 파일 경로 | MP4, AVI (과제 3.1) | 공통 fps |
-| 웹캠 | 우리가 읽음 | 장치 번호 | OpenCV VideoCapture (과제 3.1). 채널의 `backend` 가 `ccap` 이면 ccap | 공통 fps |
-| 네트워크 스트림 | 우리가 접속 | URL | RTSP, HLS (과제 3.1) | 공통 fps |
-| 센서 | 우리가 읽음 | 파일 경로 또는 없음 | CSV 또는 `std::mt19937` 난수 (과제 3.1) | `sensor.period_ms`. 기본 100 ms |
+| Status server | We connect | `status.server_url` | HTTP POST `/status`, JSON | Default 20 seconds. The configuration range is 20 seconds or more and 30 seconds or less (assignment 3.4, 3.6) |
+| MQTT broker | We connect | `mqtt.broker_url` | MQTT 3.1.1, QoS 1. Publishes `video/status`, subscribes to `video/control` (assignment 3.5). The topics can be changed in the configuration | The status has the same period and the same content as HTTP, commands are events |
+| Video file | We read | File path | MP4, AVI (assignment 3.1) | Common fps |
+| Webcam | We read | Device number | OpenCV VideoCapture (assignment 3.1). ccap if the `backend` of the channel is `ccap` | Common fps |
+| Network stream | We connect | URL | RTSP, HLS (assignment 3.1) | Common fps |
+| Sensor | We read | File path or none | CSV or `std::mt19937` random numbers (assignment 3.1) | `sensor.period_ms`. Default 100 ms |
 
 ## 3. Architecture
 
-### 3.1 설계 원칙
+### 3.1 Design Principles
 
-| Principle | Statement | 이 시스템에서의 뜻 |
+| Principle | Statement | Meaning in this system |
 | --- | --- | --- |
-| P1. 하나의 루프 | 컴포넌트 코드는 루프 스레드에서만 실행한다 | 파이프라인을 세우고 내리는 결정은 주 스레드 하나가 한다. 다른 스레드의 요청은 명령 큐로만 들어온다. 순수 로직 (`src/component`) 에는 스레드도 락도 없다 |
-| P2. 블로킹은 밖으로 | 블로킹 호출은 전용 스레드에서만 한다 | 영상 읽기, 인코딩, 파일 쓰기, HTTP, MQTT 는 각자의 스레드에서 한다. 서버가 끊겨도 수집은 계속된다 |
-| P3. 경계 검사 | 외부에서 온 길이와 인덱스는 믿지 않는다 | CSV 행, 제어 메시지, 설정 값은 길이와 범위를 검사한 뒤에 쓴다 |
-| P4. 조용히 실패하지 않기 | 실패에는 응답하고, 버림은 기록한다 | 버린 프레임 묶음은 건별로 남기고 누적 수를 상태에 싣는다 |
-| P5. 유한한 자원 | 모든 큐에는 상한이 있다 | 단계 사이의 큐는 상한에서 가장 오래된 것을 버린다 |
+| P1. One loop | Component code runs only on the loop thread | The decisions to build and tear down the pipeline are made by the one main thread. Requests from other threads come in only through the command queue. The pure logic (`src/component`) has no threads and no locks |
+| P2. Blocking goes outside | Blocking calls are made only on dedicated threads | Video reading, encoding, file writing, HTTP and MQTT each run on their own thread. Collection continues even when the server is disconnected |
+| P3. Boundary checks | Lengths and indexes that come from outside are not trusted | CSV rows, control messages and configuration values are used only after their length and range are checked |
+| P4. No silent failure | Failures are answered, and drops are recorded | Each dropped frame set is logged one by one, and the cumulative count is carried in the status |
+| P5. Finite resources | Every queue has a ceiling | The queues between the stages drop the oldest item at the ceiling |
 
-### 3.2 계층
+### 3.2 Layers
 
-위에서 아래로만 의존한다.
+Dependencies go only from top to bottom.
 
-| 계층 | 디렉터리 | 내용 |
+| Layer | Directory | Contents |
 | --- | --- | --- |
-| app | `src/app` | 수집기의 조립 루트 `main`, 제어 경로의 `ControlDispatcher` 와 `reduceControl`, 파이프라인을 세우고 내리는 `CollectorController` |
-| server | `src/server` | 상태 서버의 조립 루트 `main`, `StatusServer`, `StatusStore`, `IStatusHistory` 와 SQLite 구현, `IControlPublisher` 와 MQTT 구현 |
-| component | `src/component` | 스레드도 락도 없는 순수 로직. `StatusBuilder` |
-| sensor | `src/sensor` | 센서를 주기마다 읽는 스레드 `SensorCollector` |
-| pipeline | `src/pipeline` | 캡처, 인코딩, 저장 단계와 그 사이의 큐, 공통 눈금, 동기 판정 |
-| source | `src/source` | `IVideoSource`, `ISensorSource` 와 구현 |
-| encoder, storage | `src/encoder`, `src/storage` | `IEncoder` 와 두 구현 (x264 를 직접 부르는 것, libavcodec 을 거쳐 부르는 것), 간격별 파일 기록 |
-| network | `src/network` | HTTP 전송, MQTT 클라이언트, 상태 전송 스레드 |
-| protocol | `src/protocol` | 상태 JSON 과 제어 JSON 의 직렬화와 검사. 수집기와 서버가 함께 쓴다 |
-| config | `src/config` | 설정 파서와 타입 있는 설정 구조체 |
-| model | `src/model` | 값 타입. 프레임, 프레임 묶음, 해독된 그림, 센서 값과 그 범위, 분할 방식, 상태, 한계 상수 |
-| core, util | `src/core`, `src/util` | 상한 있는 큐, 로거, 시각 문자열, 눈금 대기, 주소 검사 (`ServerUrl`) |
+| app | `src/app` | The assembly root `main` of the collector, `ControlDispatcher` and `reduceControl` of the control path, `CollectorController` that builds and tears down the pipeline |
+| server | `src/server` | The assembly root `main` of the status server, `StatusServer`, `StatusStore`, `IStatusHistory` and its SQLite implementation, `IControlPublisher` and its MQTT implementation |
+| component | `src/component` | Pure logic with no threads and no locks. `StatusBuilder` |
+| sensor | `src/sensor` | `SensorCollector`, the thread that reads the sensor at every period |
+| pipeline | `src/pipeline` | The capture, encode and store stages and the queues between them, the common tick, the synchronization verdict |
+| source | `src/source` | `IVideoSource`, `ISensorSource` and their implementations |
+| encoder, storage | `src/encoder`, `src/storage` | `IEncoder` and its two implementations (one that calls x264 directly, one that calls it through libavcodec), file writing per interval |
+| network | `src/network` | HTTP transport, the MQTT client, the status sending thread |
+| protocol | `src/protocol` | Serialization and checking of the status JSON and the control JSON. The collector and the server share it |
+| config | `src/config` | The configuration parser and the typed configuration structures |
+| model | `src/model` | Value types. Frame, frame set, decoded picture, sensor value and its range, segmentation mode, status, limit constants |
+| core, util | `src/core`, `src/util` | The queue with a ceiling, the logger, time strings, tick waiting, address checking (`ServerUrl`) |
 
-조립은 두 곳에서만 한다. 수집기의 `src/app/main.cpp` 와 서버의 `src/server/main.cpp` 다. 다른 계층은 인터페이스로만 서로를 안다.
+Assembly is done in only two places: `src/app/main.cpp` of the collector and `src/server/main.cpp` of the server. The other layers know each other only through interfaces.
 
-의존의 방향은 `tools/check_layers.sh` 가 검사한다. `src` 의 모든 `#include` 를 읽어, 표의 아래 계층이 위 계층을 포함하면 실패한다. 같은 행의 계층끼리는 허용하고, 두 조립 루트 (`app`, `server`) 는 서로를 포함할 수 없다. 방향을 한쪽으로만 두는 이유는 둘이다. 의존 그래프에 순환이 없어야 계층 하나를 따로 빌드하고 시험할 수 있고 (비순환 의존 원칙), 자주 바뀌는 구현 계층이 덜 바뀌는 값 타입과 설정에 기대야 변경이 아래로 번지지 않는다 (안정된 쪽으로 의존). 2026-12-27 에 이 검사로 거꾸로 된 의존 넷을 찾아 고쳤다: 설정이 `source`, `storage`, `network` 의 헤더를 포함하던 셋과 `IEncoder` 가 `IVideoSource` 를 포함하던 하나다. 함께 쓰는 값 타입 (`value_range`, `segment_cut_mode`, `decoded_picture`) 은 `model` 로, 주소 검사는 `util` 로 옮겼다.
+The direction of the dependencies is checked by `tools/check_layers.sh`. It reads every `#include` in `src` and fails if a lower layer of the table includes an upper layer. Layers in the same row may include each other, and the two assembly roots (`app`, `server`) cannot include each other. There are two reasons to keep the direction one-way. The dependency graph must have no cycle so that one layer can be built and tested on its own (the acyclic dependencies principle), and the implementation layers that change often must lean on the value types and the configuration that change less so that a change does not spread downward (depend in the direction of stability). On 2026-12-27 this check found four reversed dependencies, and they were fixed: three where the configuration included the headers of `source`, `storage` and `network`, and one where `IEncoder` included `IVideoSource`. The shared value types (`value_range`, `segment_cut_mode`, `decoded_picture`) were moved to `model`, and the address checking was moved to `util`.
 
-### 3.3 구성 요소
+### 3.3 Components
 
-| 구성 요소 | 스레드 | 주기 | 하는 일 |
+| Component | Thread | Period | What it does |
 | --- | --- | --- | --- |
-| `ControlDispatcher` | 주 스레드 | 명령, 파이프라인의 끝, 프로그램의 끝이 있을 때 | 액션을 받아 `reduceControl` 로 다음 상태와 할 일을 구하고, 할 일을 `IControlTarget` 에 차례로 시킨다 |
-| `CollectorController` | 주 스레드 | 명령이 올 때 | start, stop 으로 파이프라인과 센서 수집을 세우고 내린다. 채널 수 변경은 도는 파이프라인에 채널 하나를 넣거나 빼는 것으로 한다 (4.22 절) |
-| `CapturePipeline` | 캡처 N 개, 신호 1 개, 인코딩 1 개, 저장 1 개 | 1 / fps | 공통 눈금에 프레임을 만들고, 묶어 검증하고, 인코딩해 간격별 파일로 쓴다 |
-| `SensorCollector` | 1 개 | 100 ms | 센서를 읽어 최신 값을 보관하고 간격별 CSV 로 쓴다 |
-| `StatusReporter` | 1 개 | 20 초 | 상태 하나를 만들어 HTTP 와 MQTT 로 보낸다. 실패하면 10 초 뒤 한 번 재시도한다 |
-| `MqttClient` | 감시 1 개와 라이브러리의 스레드 | 이벤트 | 브로커 연결을 유지하고, 받은 명령을 검사해 큐로 넘긴다 |
-| `StatusServer` (별도 프로그램) | 작업 4 개 | 요청이 올 때 | 상태를 받아 보관하고, 조회에 답하고, 명령을 브로커로 발행한다 |
+| `ControlDispatcher` | Main thread | When there is a command, the end of the pipeline or the end of the program | Takes an action, gets the next state and the work to do from `reduceControl`, and has `IControlTarget` do the work in order |
+| `CollectorController` | Main thread | When a command arrives | Builds and tears down the pipeline and the sensor collection with start and stop. A change of the channel count is done by adding one channel to or removing one channel from the running pipeline (section 4.22) |
+| `CapturePipeline` | N capture, 1 trigger, 1 encode, 1 store | 1 / fps | Produces frames at the common tick, groups and verifies them, encodes them and writes them to files per interval |
+| `SensorCollector` | 1 | 100 ms | Reads the sensor, keeps the latest value and writes it to a CSV per interval |
+| `StatusReporter` | 1 | 20 seconds | Builds one status and sends it over HTTP and MQTT. On failure it retries once after 10 seconds |
+| `MqttClient` | 1 supervisor and the threads of the library | Event | Keeps the broker connection, checks the received commands and passes them to the queue |
+| `StatusServer` (separate program) | 4 workers | When a request arrives | Receives and keeps the status, answers queries, and publishes commands to the broker |
 
-`CapturePipeline` 은 스레드를 세우고 끝을 모으는 일만 한다. 단계마다 하는 일은 단계 클래스에 있다 (2026-12-27 에 나눔. 고치기 전에는 한 클래스의 세 함수였다).
+`CapturePipeline` only starts the threads and collects their ends. What each stage does is in the stage classes (split on 2026-12-27. Before the fix they were three functions of one class).
 
-| 클래스 | 스레드 | 책임 | 아는 것 |
+| Class | Thread | Responsibility | What it knows |
 | --- | --- | --- | --- |
-| `CapturePipeline` | 부르는 쪽 | 설정 검사, 단계 스레드의 시작과 합류, 단계가 던진 예외를 결과로 모음. 도는 중에 마지막 채널의 캡처 스레드를 넣고 뺀다 (4.22 절) | 단계 클래스 셋과 `StageContext` |
-| `CaptureStage` | 채널마다 1 개 | 소스를 열고, 눈금마다 그림에 시각을 찍어 프레임 큐에 넣는다. 그림이 눈금까지 기다린 시간을 센다 (4.1 절). 채널이 빠지면 끝나고, 도는 중에 들어오는 채널은 첫 그림을 쥔 뒤 첫 눈금을 받는다 (4.22 절) | `IVideoSource`, `StageContext` |
-| `EncodeStage` | 1 개 | 프레임을 눈금별로 묶어 검증하고, 통과한 묶음을 인코딩해 패킷 큐에 넣는다 | `EncoderGroup`, `FrameSetAssembler`, `SyncVerifier`, `StageContext` |
-| `EncoderGroup` | 1 개, 스레드는 채널마다 1 개 | 한 묶음의 그림을 채널마다의 스레드에서 함께 인코딩하고 모두 끝나면 돌아온다 (4.19 절). 묶음과 묶음 사이에 채널의 인코더를 받거나 내준다 (4.22 절) | `IEncoder` |
-| `StoreStage` | 1 개 | 패킷을 구간 파일에 쓰고 색인을 남긴다. 설정이 `store` 이면 탈락한 묶음의 목록 (`unlocked.csv`) 을 쓴다. 쓰기가 실패한 채널의 키프레임을 요청한다 | `SegmentWriter`, `IndexFile`, `StageContext` |
-| `StageContext` | 없음 (여러 스레드가 부름) | 단계들이 함께 쓰는 것: 두 큐, 시작 관문과 공통 시계, 눈금마다의 채널 수, 정지 요청, 상태. 채널별 자리는 설정한 채널 수만큼 둔다 | `IStageQueue`, `TickTrigger`, `ChannelPlan`, `FrameClock` |
-| `ChannelPlan` | 없음 (여러 스레드가 부름) | 눈금 번호마다의 채널 수를 답한다. 바뀜을 8 개까지 기억한다 (4.22 절) | 없음 |
+| `CapturePipeline` | The caller | Configuration check, start and join of the stage threads, collecting the exceptions thrown by the stages into the result. While running, it adds and removes the capture thread of the last channel (section 4.22) | The three stage classes and `StageContext` |
+| `CaptureStage` | 1 per channel | Opens the source, and at every tick stamps the picture with the time and puts it in the frame queue. It counts the time the picture waited until the tick (section 4.1). It ends when its channel is removed, and a channel that comes in while running receives its first tick after it holds its first picture (section 4.22) | `IVideoSource`, `StageContext` |
+| `EncodeStage` | 1 | Groups the frames by tick and verifies them, encodes the sets that passed and puts them in the packet queue | `EncoderGroup`, `FrameSetAssembler`, `SyncVerifier`, `StageContext` |
+| `EncoderGroup` | 1, with 1 thread per channel | Encodes the pictures of one set together on the per-channel threads and returns when all are done (section 4.19). Between one set and the next it takes in or gives up the encoder of a channel (section 4.22) | `IEncoder` |
+| `StoreStage` | 1 | Writes the packets to the interval files and leaves an index. If the configuration is `store`, it writes the list of the rejected sets (`unlocked.csv`). It requests a keyframe of the channel whose write failed | `SegmentWriter`, `IndexFile`, `StageContext` |
+| `StageContext` | None (called by several threads) | What the stages share: the two queues, the start gate and the common clock, the channel count of each tick, the stop request, the status. The per-channel slots are as many as the configured channel count | `IStageQueue`, `TickTrigger`, `ChannelPlan`, `FrameClock` |
+| `ChannelPlan` | None (called by several threads) | Answers the channel count of each tick number. It remembers up to 8 changes (section 4.22) | None |
 
-나눈 근거:
+Grounds for the split:
 
-- 단계는 서로를 모른다. 앞 단계의 출력 큐와 뒤 단계의 입력 큐만 안다 (파이프와 필터). 한 단계의 내부를 바꿔도 다른 단계의 코드는 그대로다.
-- 여러 스레드가 함께 쓰는 변수는 `StageContext` 한 곳에 모았다. 어떤 변수를 어떤 잠금이 지키는지가 한 클래스 안에서 닫힌다. 고치기 전에는 세 함수가 같은 클래스의 멤버를 모두 볼 수 있어, 함수 하나를 읽어서는 그 변수를 누가 더 쓰는지 알 수 없었다.
-- 단계 하나를 스레드 없이 시험할 수 있다. 큐에 손으로 넣고 `run()` 을 부른 뒤 반대쪽 큐나 파일을 본다. 고치기 전에는 캡처부터 저장까지 다 돌려야 인코딩 단계 하나를 볼 수 있었다.
-- 바깥에서 보는 동작은 그대로다. `CapturePipeline` 의 공개 함수, 설정, 상태, 로그, 파일 형식을 바꾸지 않았다.
+- The stages do not know each other. They know only the output queue of the stage before and the input queue of the stage after (pipes and filters). Changing the inside of one stage leaves the code of the other stages as it is.
+- The variables that several threads share were gathered in one place, `StageContext`. Which lock guards which variable is closed inside one class. Before the fix the three functions could see every member of the same class, so reading one function did not tell who else used that variable.
+- One stage can be tested without threads. Items are put in the queue by hand, `run()` is called, and then the queue on the other side or the file is inspected. Before the fix everything from capture to store had to run to see the encode stage alone.
+- The behavior seen from outside is the same. The public functions of `CapturePipeline`, the configuration, the status, the logs and the file formats were not changed.
 
-처음 설계는 libuv 이벤트 루프 하나에 컴포넌트를 올리는 것이었고, 그 뼈대 (`UvLoop`, `MessageBus`, `StateSlot`) 를 먼저 만들었다. 채택하지 않았고 2026-12-27 에 코드와 libuv 를 뺐다 (사용자 결정 2026-12-27, 경과는 `docs/experiments` 28 절). 이벤트 루프는 기다림이 많고 계산이 짧은 일 (소켓, 타이머) 을 스레드 하나에 모으는 구조다. 이 시스템의 일은 반대다. 영상 해독, 인코딩, 파일 쓰기는 CPU 나 디스크를 오래 쥐는 블로킹 작업이라 루프에 올리면 루프 전체가 멈춘다. 그래서 과제 3.2 가 요구한 대로 단계마다 전용 스레드를 두고 상한 있는 큐로 이었다. 루프가 맡으려던 일 가운데 남는 것은 "결정은 한 곳에서" 뿐이고, 그것은 주 스레드가 한다. 파이프라인을 세우고 내리는 결정은 주 스레드 하나만 하고, 다른 스레드의 요청은 상한이 있는 큐로만 들어온다. 쓰지 않는 코드를 남겨 두면 읽는 사람이 구조를 잘못 짐작하고, 빌드와 정적 분석이 쓰지 않는 것까지 떠안는다.
+The first design put the components on one libuv event loop, and its skeleton (`UvLoop`, `MessageBus`, `StateSlot`) was built first. It was not adopted, and the code and libuv were removed on 2026-12-27 (user decision 2026-12-27, the history is in `docs/experiments` section 28). An event loop is a structure that gathers work with much waiting and short computation (sockets, timers) on one thread. The work of this system is the opposite. Video decoding, encoding and file writing are blocking work that holds the CPU or the disk for a long time, so putting them on the loop stops the whole loop. So, as assignment 3.2 requires, each stage has a dedicated thread and the stages are connected with queues that have a ceiling. Of the work the loop was meant to take, the only thing that remains is "decisions in one place", and the main thread does that. Only the one main thread makes the decisions to build and tear down the pipeline, and requests from other threads come in only through a queue with a ceiling. If unused code is left in place, the reader guesses the structure wrongly, and the build and the static analysis carry even what is not used.
 
-### 3.4 스레드 모델
+### 3.4 Thread Model
 
 ```text
  collector process
@@ -164,17 +164,17 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
  status_server process:  4 worker threads, one listener, one MQTT supervisor
 ```
 
-- 과제 3.2 의 "캡처 스레드 → 인코딩 스레드 → 저장 스레드" 가 단계 스레드다. 단계 사이의 큐는 `std::mutex` 와 `std::condition_variable` 로 만든 `StageQueue` 다. 설정으로 락 없는 구현을 대신 고를 수 있다 (4.15 절).
-- 단계 스레드의 종료와 예외는 `std::promise` / `std::future` 로 전달한다. `CapturePipeline::wait()` 가 모든 스레드를 합류시킨 뒤 첫 실패의 이유를 돌려준다.
-- 캡처 스레드는 채널마다 하나, 인코딩 스레드와 저장 스레드는 하나씩이다. 인코딩 스레드가 프레임을 눈금별로 묶고 검증한다. 통과한 묶음의 그림은 채널마다 하나씩 있는 인코더 스레드가 함께 인코딩하고, 인코딩 스레드는 모두 끝나기를 기다린다 (4.19 절).
-- 신호 스레드 하나가 눈금마다 모든 캡처 스레드를 함께 푼다 (4.11 절).
-- 블로킹 호출은 그 일을 맡은 스레드 안에만 있다 (P2). 영상 읽기는 캡처 스레드, 인코딩과 파일 쓰기는 각 단계 스레드, HTTP 와 MQTT 발행은 상태 전송 스레드, 센서 읽기와 센서 파일은 센서 스레드다.
-- 주 스레드로 들어오는 길은 명령 큐 하나뿐이다. MQTT 라이브러리의 스레드는 명령의 형식만 검사해 큐에 넣는다.
-- 상태 서버는 별도의 실행 파일 `status_server` 다. 연결 하나를 작업 스레드 하나가 맡고, 공유하는 것은 뮤텍스로 지키는 `StatusStore` 와, `--db` 로 시작했을 때의 상태 이력 (`SqliteStatusHistory`, 연결 하나를 뮤텍스로 지킴) 이다. 이력의 파일 I/O 는 요청을 맡은 작업 스레드에서 일어난다.
+- The "capture thread to encode thread to store thread" of assignment 3.2 are the stage threads. The queue between the stages is `StageQueue`, built with `std::mutex` and `std::condition_variable`. A lock-free implementation can be chosen instead by configuration (section 4.15).
+- The end and the exceptions of the stage threads are passed with `std::promise` / `std::future`. `CapturePipeline::wait()` joins all threads and then returns the reason of the first failure.
+- There is one capture thread per channel, and one encode thread and one store thread. The encode thread groups the frames by tick and verifies them. The pictures of a set that passed are encoded together by the encoder threads, one per channel, and the encode thread waits until all are done (section 4.19).
+- One trigger thread releases all capture threads together at every tick (section 4.11).
+- Blocking calls are only inside the thread that owns that work (P2). Video reading is on the capture threads, encoding and file writing are on their stage threads, HTTP and MQTT publishing are on the status sending thread, and sensor reading and the sensor files are on the sensor thread.
+- The only way into the main thread is the one command queue. The thread of the MQTT library only checks the format of the command and puts it in the queue.
+- The status server is a separate executable, `status_server`. One worker thread handles one connection, and what is shared is `StatusStore`, guarded by a mutex, and the status history when it is started with `--db` (`SqliteStatusHistory`, one connection guarded by a mutex). The file I/O of the history happens on the worker thread that handles the request.
 
-### 3.5 메시지 흐름
+### 3.5 Message Flow
 
-프레임 경로:
+Frame path:
 
 ```text
  common tick n
@@ -185,7 +185,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
         rejected -> not encoded. counted in the status, the change of state is logged
 ```
 
-명령 경로:
+Command path:
 
 ```text
  POST /control (status_server) -> check -> MQTT video/control (QoS 1)
@@ -194,7 +194,7 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
    -> CollectorController (IControlTarget): stop / start / set_channel_count
 ```
 
-상태 경로:
+Status path:
 
 ```text
  every 20 s: StatusReporter -> CollectorController::makeStatusInput() -> StatusBuilder -> status JSON
@@ -202,27 +202,27 @@ GMSL 인터페이스 기반 다채널 비디오·센서 데이터 수집 시스�
    -> MQTT video/status
 ```
 
-### 3.6 상태 관리
+### 3.6 State Management
 
-공유하는 상태는 가진 쪽이 뮤텍스로 지키고, 읽는 쪽은 복사본을 받는다. `CapturePipeline::get_status()`, `SensorCollector::get_latest()`, `StatusStore::get_latest()` 가 그렇다. 락을 쥔 채로 블로킹 호출이나 다른 구성 요소를 부르지 않는다.
-상태 보고에 쓰는 값은 주기마다 한 번, 상태 전송 스레드에서만 모은다 (4.9 절).
+Shared state is guarded with a mutex by the side that owns it, and the reading side receives a copy. `CapturePipeline::get_status()`, `SensorCollector::get_latest()` and `StatusStore::get_latest()` work this way. No blocking call and no other component is called while a lock is held.
+The values used for the status report are gathered once per period, only on the status sending thread (section 4.9).
 
-### 3.7 시간 계약
+### 3.7 Time Contract
 
-측정 최악값은 `Release` 빌드에서 쟀다. 위에서부터 구조가 바뀐 순서다.
+The observed worst values were measured with the `Release` build. From the top, the rows follow the order in which the structure changed.
 
 | Component | Period | Deadline | Handler budget | Observed worst | Conditions |
 | --- | --- | --- | --- | --- | --- |
-| 캡처 눈금 | 1 / fps (33.3 ms at 30 fps) | 묶음 내 차이 2 ms (과제 3.2) | 해당 없음 | 0.235 ms | 3 채널, 320x240, 30 fps, 2.5 초씩 5 회, 묶음 375 개 모두 통과. Windows 11, Ryzen 7 7800X3D, `Release`, 2026-11-29 |
-| 캡처 눈금 | 위와 같음 | 위와 같음 | 해당 없음 | 1.620 ms | 과제 조건: 4 채널, 1920x1080, 30 fps, preset `veryfast`, 60 초씩 2 회, 묶음 3,591 개 모두 통과. 같은 장비, 2026-11-29. 캡처 스레드의 우선순위를 올리기 전에는 30 초에 묶음 하나가 4.116 ms 로 탈락했다 |
-| 캡처 눈금 | 위와 같음 | 위와 같음 | 해당 없음 | 5.198 ms. 탈락 4 건 | 같은 과제 조건에 상태 서버, 브로커, Docker, 센서가 함께 돌 때. 215 초, 묶음 6,444 개 중 4 개 탈락. 채널마다 따로 깨어나던 구조에서 잰 값이다 (4.11 절). 2026-11-29 |
-| 캡처 눈금 | 위와 같음 | 위와 같음 | 해당 없음 | 0.872 ms | 공통 신호로 바꾼 뒤. 같은 과제 조건, Docker 와 서버와 브로커가 도는 상태에서 120 초, 묶음 3,597 개 모두 통과. Docker 를 끈 상태에서 120 초, 묶음 3,596 개 모두 통과, 최악 0.475 ms. 2026-11-29 |
-| 캡처 눈금 | 위와 같음 | 위와 같음 | 해당 없음 | 0.627 ms | 신호를 기다리며 양보하지 않게 한 뒤. 같은 과제 조건, 대기 한도 8 ms, 300 초, 묶음 8,993 개 모두 통과. 평균 2.44 코어, 최대 메모리 1,873 MB. 2026-11-29 |
-| 상태 보고 | 20 초 (과제 3.4, 3.6 의 범위 20 ~ 30 초) | 연결 3 초, 응답 3 초 | 상태 전송 스레드에서만 | 서버가 없을 때 연결 실패까지 2.0 초 | 서버 없이 수집기를 실행. 20 초에 실패, 10 초 뒤 재시도 성공, 그 뒤 정상 주기. 2026-11-29 |
+| Capture tick | 1 / fps (33.3 ms at 30 fps) | Offset within a set 2 ms (assignment 3.2) | Not applicable | 0.235 ms | 3 channels, 320x240, 30 fps, 5 runs of 2.5 seconds each, all 375 sets passed. Windows 11, Ryzen 7 7800X3D, `Release`, 2026-11-29 |
+| Capture tick | Same as above | Same as above | Not applicable | 1.620 ms | The assignment's condition: 4 channels, 1920x1080, 30 fps, preset `veryfast`, 2 runs of 60 seconds each, all 3,591 sets passed. The same machine, 2026-11-29. Before the priority of the capture threads was raised, one set in 30 seconds was rejected at 4.116 ms |
+| Capture tick | Same as above | Same as above | Not applicable | 5.198 ms. 4 rejected | The same assignment's condition with the status server, the broker, Docker and the sensor running together. 215 seconds, 4 of 6,444 sets rejected. This value was measured with the structure in which each channel woke up separately (section 4.11). 2026-11-29 |
+| Capture tick | Same as above | Same as above | Not applicable | 0.872 ms | After the change to the common trigger. The same assignment's condition, 120 seconds with Docker, the server and the broker running, all 3,597 sets passed. 120 seconds with Docker turned off, all 3,596 sets passed, worst 0.475 ms. 2026-11-29 |
+| Capture tick | Same as above | Same as above | Not applicable | 0.627 ms | After the wait for the trigger was changed not to yield. The same assignment's condition, wait limit 8 ms, 300 seconds, all 8,993 sets passed. Average 2.44 cores, maximum memory 1,873 MB. 2026-11-29 |
+| Status report | 20 seconds (the range 20 ~ 30 seconds of assignment 3.4, 3.6) | Connect 3 seconds, response 3 seconds | Only on the status sending thread | 2.0 seconds until the connection failure when there is no server | The collector was run without a server. Failure at 20 seconds, the retry succeeded 10 seconds later, the normal period after that. 2026-11-29 |
 
-### 3.8 클래스 다이어그램
+### 3.8 Class Diagram
 
-수집기의 주요 클래스와 인터페이스다. 구현을 바꿔 끼우는 곳이 인터페이스 다섯 개다.
+These are the main classes and interfaces of the collector. The places where an implementation is swapped are five interfaces.
 
 ```mermaid
 classDiagram
@@ -349,7 +349,7 @@ classDiagram
     StatusBuilder ..> CollectorController : reads
 ```
 
-상태 서버의 클래스다.
+These are the classes of the status server.
 
 ```mermaid
 classDiagram
@@ -381,9 +381,9 @@ classDiagram
     StatusServer ..> ControlCommand : parseControlCommand, toControlJson
 ```
 
-### 3.9 시퀀스 다이어그램
+### 3.9 Sequence Diagrams
 
-한 눈금의 프레임이 파일이 되기까지다.
+This is how the frames of one tick become files.
 
 ```mermaid
 sequenceDiagram
@@ -412,7 +412,7 @@ sequenceDiagram
     end
 ```
 
-상태 보고와 실패 뒤의 재시도다.
+This is the status report and the retry after a failure.
 
 ```mermaid
 sequenceDiagram
@@ -437,7 +437,7 @@ sequenceDiagram
     end
 ```
 
-명령이 수집기에 닿기까지다.
+This is how a command reaches the collector.
 
 ```mermaid
 sequenceDiagram
@@ -471,577 +471,577 @@ sequenceDiagram
 
 ## 4. Key Design Decisions
 
-### 4.1 타임스탬프는 이 프로그램의 시계 하나로 찍는다
+### 4.1 Timestamps are taken with the one clock of this program
 
-과제 3.2 는 "각 프레임에 고해상도 타임스탬프(예: `std::chrono::steady_clock`) 부여" 를 요구한다.
-입력 쪽의 시각은 기준이 될 수 없다. MP4 의 시각은 파일마다 0 에서 시작하고, 웹캠과 RTSP 의 시각은 장치와 스트림마다 따로 흐른다.
+Assignment 3.2 requires "a high-resolution timestamp (for example `std::chrono::steady_clock`) assigned to each frame".
+The time on the input side cannot be the reference. The time of an MP4 starts at 0 in every file, and the times of a webcam and of RTSP run separately for each device and stream.
 
-프레임의 타임스탬프는 캡처 스레드가 눈금에 깨어나 그림을 집은 시각이다. 그림이 만들어진 시각이 아니다. 그림은 그 전에 입력에서 들어와 기다리고 있었다. 값이 생긴 시각 (event time) 과 값을 읽은 시각 (sampling time) 은 다르고, 동기화 판정이 견주는 것은 읽은 시각이다. 네 채널의 타임스탬프가 1 ms 안에 있어도 채널마다 그림이 기다린 시간이 다르면 그림의 내용은 그만큼 어긋나 있다.
+The timestamp of a frame is the time at which the capture thread woke up at the tick and picked up the picture. It is not the time at which the picture was made. The picture had come in from the input before that and was waiting. The time at which a value arose (event time) and the time at which the value was read (sampling time) are different, and what the synchronization verdict compares is the time of reading. Even if the timestamps of four channels lie within 1 ms, if the time the picture waited differs per channel, the contents of the pictures are off by that much.
 
-그 차이를 볼 수 있게, 입력이 그림을 받은 시각을 같은 시계로 찍어 그림과 함께 넘기고, 눈금에서 집을 때까지 기다린 시간 (그림의 나이) 을 채널마다 통계 로그에 남긴다 (사용자 결정 2026-12-27: 로그에만, 판정은 그대로).
+To make that difference visible, the input stamps the time at which it received the picture with the same clock and passes it along with the picture, and the time the picture waited until it was picked up at the tick (the age of the picture) is written to the statistics log per channel (user decision 2026-12-27: in the log only, the verdict stays as it is).
 
-| 항목 | 내용 |
+| Item | Content |
 | --- | --- |
-| 받은 시각을 찍는 곳 | 웹캠: 장치가 그림을 내준 직후 (`WebcamVideoSource`). 파일과 스트림: 디코더가 그림을 내준 직후 (`FfmpegReader`). 시계는 타임스탬프와 같은 `std::chrono::steady_clock` |
-| 넘기는 방법 | `video_read_result.arrival`. 미리 읽는 버퍼 (`ReadAheadVideoSource`) 와 지터 버퍼 (`JitterBufferVideoSource`) 는 값을 바꾸지 않고 넘긴다 |
-| 그림의 나이 | 프레임의 타임스탬프 - 받은 시각. 음수는 0 으로 본다. 받은 시각이 없는 그림 (0) 은 세지 않는다 |
-| 내보내는 곳 | 통계 로그의 채널 줄에 `picture_age_us` (마지막 그림) 와 `worst_picture_age_us` (시작부터 가장 큰 값). 상태 JSON 에는 넣지 않는다 |
-| 판정 | 바뀌지 않는다. 묶음의 판정은 타임스탬프만 본다 |
-| 읽는 법 | 웹캠은 한 주기 (33 ms) 안팎에 지터 버퍼의 깊이만큼이 더해진다. 파일은 미리 읽어 둔 시간이고 내용의 어긋남과 무관하다. 채널 사이의 나이 차이가 내용이 어긋난 정도의 상한이다 |
-| 알 수 없는 것 | 센서가 빛을 받은 시각. 장치 안의 노출, 전송, 드라이버 버퍼, 디코딩에 든 시간은 받은 시각보다 앞이라 이 값에 들어 있지 않다. 그것을 알려면 장치가 찍은 시각이나 하드웨어 트리거가 필요하다 |
+| Where the arrival time is stamped | Webcam: right after the device hands out the picture (`WebcamVideoSource`). File and stream: right after the decoder hands out the picture (`FfmpegReader`). The clock is the same `std::chrono::steady_clock` as the timestamp |
+| How it is passed | `video_read_result.arrival`. The read-ahead buffer (`ReadAheadVideoSource`) and the jitter buffer (`JitterBufferVideoSource`) pass the value on without changing it |
+| Age of the picture | The timestamp of the frame - the arrival time. A negative value is treated as 0. A picture without an arrival time (0) is not counted |
+| Where it is reported | In the channel line of the statistics log, `picture_age_us` (the last picture) and `worst_picture_age_us` (the largest value since the start). It is not put in the status JSON |
+| Verdict | It does not change. The verdict on a set looks only at the timestamps |
+| How to read it | For a webcam, the depth of the jitter buffer is added to about one period (33 ms). For a file, it is the time read ahead and is unrelated to how far the contents are off. The difference in age between channels is the upper limit of how far the contents are off |
+| What cannot be known | The time at which the sensor received the light. The time spent on exposure inside the device, transfer, driver buffers and decoding comes before the arrival time, so it is not included in this value. Knowing it requires a time stamped by the device or a hardware trigger |
 
-### 4.2 모든 채널은 공통 눈금에서 프레임을 만든다
+### 4.2 All channels make frames at a common tick
 
-채널이 제각기 30 fps 로 돌면 가장 가까운 프레임끼리의 차이는 0 에서 16.7 ms 사이의 한 값으로 굳는다. 그 값이 2 ms 를 넘으면 모든 프레임이 기준을 벗어난다.
-그래서 눈금 하나를 공유한다. 눈금 시각은 `기준 시각 + n / fps` 로 매번 계산하고 누적하지 않으므로 오래 돌아도 오차가 쌓이지 않는다 (`FrameClock`, 시험: 한 시간 뒤의 눈금이 정확히 한 시간).
-캡처 자체는 채널마다 자기 스레드에서 하므로 한 채널이 느려도 다른 채널을 막지 않는다.
+If each channel runs at 30 fps on its own, the difference between the nearest frames settles at one value between 0 and 16.7 ms. If that value exceeds 2 ms, every frame is out of the criterion.
+So one tick is shared. The tick time is computed every time as `base time + n / fps` and is not accumulated, so the error does not build up even over a long run (`FrameClock`, test: the tick after one hour is exactly one hour).
+The capture itself is done by each channel on its own thread, so one slow channel does not block the other channels.
 
-같은 이유로 fps 는 모든 채널이 같은 값을 쓴다. 과제의 범위 20~30 안에서 설정한다.
+For the same reason, all channels use the same value of fps. It is configured within the assignment's range of 20~30.
 
-### 4.3 검증을 통과한 묶음만 인코딩한다
+### 4.3 Only sets that passed verification are encoded
 
-과제 3.3 은 "동기화 보장: 프레임 타임스탬프 검증 후 인코딩" 을 요구한다. 2 ms 를 넘은 묶음, 채널이 빠진 묶음은 인코딩하지 않고 기록한다. 설정으로 저장하게 바꿀 수 있고, 그때는 탈락한 눈금을 따로 적는다 (4.21 절).
-판정은 한 가지다. 묶음의 가장 늦은 타임스탬프에서 가장 이른 타임스탬프를 뺀 값이 2 ms 이하인가. 이 값이 상태 JSON 의 `max_offset_ms`, 통과 여부가 `locked` 다.
+Assignment 3.3 requires "synchronization guarantee: encode after verifying the frame timestamps". A set over 2 ms and a set with a missing channel are not encoded and are recorded. The configuration can change this so that they are stored, and then the rejected ticks are written separately (section 4.21).
+There is one verdict. Is the value of the latest timestamp of the set minus the earliest timestamp 2 ms or less. This value is `max_offset_ms` in the status JSON, and whether it passed is `locked`.
 
-### 4.4 큐에는 상한이 있고, 넘치면 가장 오래된 것을 버린다
+### 4.4 Queues have a ceiling, and when they overflow the oldest item is dropped
 
-인코더가 캡처를 따라가지 못하면 압축 전 1080p 프레임이 쌓인다. 프레임 하나가 약 3.1 MB 이고 4 채널 30 fps 는 초당 약 373 MB 다. 상한이 없으면 메모리가 먼저 끝난다.
-`StageQueue` 는 넘칠 때 밀려난 항목을 호출자에게 돌려준다. 호출자가 그것을 기록하므로 조용히 사라지는 항목이 없다.
-정지할 때는 큐를 닫고, 남은 항목을 모두 처리한 뒤에 스레드를 끝낸다.
+If the encoder cannot keep up with the capture, uncompressed 1080p frames pile up. One frame is about 3.1 MB, and 4 channels at 30 fps is about 373 MB per second. Without a ceiling, memory runs out first.
+`StageQueue` returns the item pushed out on overflow to the caller. The caller records it, so no item disappears silently.
+On stop, the queue is closed, and the thread ends after all remaining items are processed.
 
-### 4.5 서버와 브로커는 가장 먼저 끊긴다고 가정한다
+### 4.5 The server and the broker are assumed to be the first to disconnect
 
-HTTP 와 MQTT 호출은 전용 스레드에서 한다. 상대가 응답하지 않아도 캡처, 인코딩, 저장은 영향을 받지 않아야 한다.
-HTTP 는 구현되었다. `StatusReporter` 는 보낼 것을 쌓아 두지 않는다. 전송 중인 상태는 많아야 하나이고, 전달하지 못한 상태는 다음에 만드는 새 상태로 대신한다. 전송이 실패하면 10 초 뒤에 그 시점의 최신 상태로 한 번만 다시 보내고, 결과와 상관없이 정상 주기로 돌아간다 (사용자 결정 2026-11-28). 실패는 모두 로그와 누적 수(`failedTotal`)로 남는다.
-서버가 없는 상태에서 수집기를 돌려 확인했다 (2026-11-29). 20 초에 전송이 실패하고, 서버를 띄운 뒤 10 초 뒤의 재시도가 성공하고, 40 초와 60 초의 정상 주기 전송이 이어졌다. 그동안 저장은 계속되었다.
+HTTP and MQTT calls are made on dedicated threads. Even if the other side does not respond, capture, encode and store must not be affected.
+HTTP is implemented. `StatusReporter` does not pile up what it has to send. There is at most one status being sent, and a status that could not be delivered is replaced by the new status made next. If a send fails, it sends once more 10 seconds later with the latest status at that point, and returns to the normal period regardless of the result (user decision 2026-11-28). Every failure is left in the log and in a cumulative count (`failedTotal`).
+This was verified by running the collector without a server (2026-11-29). The send at 20 seconds failed, the retry 10 seconds after the server was started succeeded, and the normal-period sends at 40 seconds and 60 seconds followed. Storing continued during that time.
 
-### 4.6 채널마다 정해진 눈금에 깨어나 타임스탬프를 찍는다
+### 4.6 Each channel wakes up at the fixed tick and takes the timestamp
 
-캡처 스레드는 다음 사진을 눈금 전에 미리 디코딩해 두고, 눈금 시각까지 기다린 뒤 타임스탬프만 찍는다. 디코딩에 걸리는 시간이 타임스탬프에 섞이지 않는다.
-Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로는 2 ms 를 지킬 수 없다. 캡처 스레드가 도는 동안 타이머를 1 ms 로 올리고 (`TimerResolutionGuard`), 눈금 직전 2 ms 는 잠들지 않고 양보하며 기다린다 (`waitUntilTick`). 이 2 ms 는 구현이 정한 값이다. 스레드는 우선순위를 올린다 (`raiseCurrentThreadPriority`). 인코더 스레드가 모든 코어를 쓰는 동안 캡처 스레드가 눈금에 깨어나지 못해 묶음 하나가 4.116 ms 로 탈락한 것을 실측으로 확인하고 넣었다. Windows 에서는 `THREAD_PRIORITY_TIME_CRITICAL` 이다. 처음에는 `THREAD_PRIORITY_HIGHEST` 였는데, 우선순위만 다른 두 수집기를 30 분 함께 돌렸을 때 늦은 깨우기가 12 건과 한 번의 사건으로 갈려서 올렸다 (`docs/experiments` 11 절). Linux 에서는 `SCHED_FIFO` 의 가장 낮은 우선순위를 요청하고, 권한이 없으면 경고를 남기고 그대로 돈다. 웹캠의 색 변환과 스트림의 해독은 캡처 스레드에서 돌므로 같은 우선순위로 실행된다.
-모든 입력이 열린 뒤에 공통 시계를 만든다. 0 번 눈금은 그로부터 200 ms 뒤다. 이 200 ms 도 구현이 정한 값이다.
-입력 하나가 끝나거나 읽기에 실패하면 모든 묶음이 불완전해지므로 실행 전체를 정지한다.
+The capture thread decodes the next picture in advance before the tick, waits until the tick time, and then only takes the timestamp. The time decoding takes does not get mixed into the timestamp.
+Windows wakes a sleeping thread in units of 15.6 ms by default, so 2 ms cannot be kept as it is. While the capture threads run, the timer is raised to 1 ms (`TimerResolutionGuard`), and for the 2 ms right before the tick the thread does not sleep and waits while yielding (`waitUntilTick`). This 2 ms is a value chosen by the implementation. The thread raises its priority (`raiseCurrentThreadPriority`). This was added after a measurement confirmed that, while the encoder threads used all cores, a capture thread failed to wake up at the tick and one set was rejected at 4.116 ms. On Windows it is `THREAD_PRIORITY_TIME_CRITICAL`. At first it was `THREAD_PRIORITY_HIGHEST`, but when two collectors differing only in priority were run together for 30 minutes, the late wake-ups split into 12 cases and a single incident, so it was raised (`docs/experiments` section 11). On Linux the lowest priority of `SCHED_FIFO` is requested, and without the permission a warning is left and it runs as it is. The color conversion of the webcam and the decoding of the stream run on the capture thread, so they run at the same priority.
+The common clock is made after all inputs are open. Tick 0 is 200 ms after that. This 200 ms is also a value chosen by the implementation.
+If one input ends or fails to read, every set becomes incomplete, so the whole run is stopped.
 
-### 4.7 분할 경계는 눈금 번호로 센다
+### 4.7 Segmentation boundaries are counted by tick number
 
-파일을 나누는 시점은 `눈금 번호 / (분할 간격 * fps)` 로 정한다. 저장 스레드가 언제 도는지와 무관하게 모든 채널이 같은 눈금에서 나뉜다.
-분할 방식은 두 가지다. `force_keyframe` 은 경계의 첫 묶음을 키프레임으로 인코딩하게 하고 그 키프레임에서 파일을 바꾼다. 파일마다 따로 디코딩된다. `plain_cut` 은 경계에서 그대로 자른다. 방식은 인덱스 파일의 행마다 기록한다.
-경계의 묶음이 검증에서 탈락하면 그다음에 통과한 묶음이 키프레임이 된다.
+The point at which a file is split is decided by `tick number / (segmentation interval * fps)`. Regardless of when the store thread runs, all channels are split at the same tick.
+There are two segmentation modes. `force_keyframe` has the first set of the boundary encoded as a keyframe and switches the file at that keyframe. Each file is decoded on its own. `plain_cut` cuts at the boundary as it is. The mode is recorded in every row of the index file.
+If the set at the boundary is rejected in verification, the next set that passed becomes the keyframe.
 
-### 4.8 정지할 때 큐에 남은 것을 저장한다
+### 4.8 On stop, what remains in the queues is stored
 
-정지 요청 뒤에 캡처 스레드가 끝나면 프레임 큐를 닫는다. 인코딩 스레드는 남은 프레임을 처리하고 인코더가 쥐고 있던 것을 내보낸 뒤 패킷 큐를 닫는다. 저장 스레드는 남은 패킷을 쓰고 파일과 인덱스를 닫는다.
-진행률은 1 초마다 로그에 남긴다. 허용 시간 (기본 30 초) 이 지나면 남은 항목을 버리고 그 수를 상태와 로그에 남긴다.
+When the capture threads end after a stop request, the frame queue is closed. The encode thread processes the remaining frames, flushes what the encoder was holding, and then closes the packet queue. The store thread writes the remaining packets and closes the files and the index.
+Progress is written to the log every 1 second. When the allowed time (default 30 seconds) passes, the remaining items are dropped and their count is left in the status and the log.
 
-| 큐 | 상한 | 넘칠 때 | 기록 |
+| Queue | Ceiling | On overflow | Record |
 | --- | --- | --- | --- |
-| 프레임 큐 (캡처 -> 인코딩) | `queue.frame_sets` * 채널 수. 기본 8 묶음 | 가장 오래된 프레임을 버림. 그 눈금의 묶음은 불완전으로 탈락 | 큐의 `droppedTotal`, 검증의 `rejectedTotal` |
-| 패킷 큐 (인코딩 -> 저장) | `queue.packets`. 기본 64 | 가장 오래된 패킷을 버림. 종료할 때 인코더가 쥐고 있던 패킷을 내보내는 동안에는 자리가 날 때까지 기다린다 (종료 한도까지). 그 분량이 상한보다 많을 수 있기 때문이다 (`docs/experiments` 20 절) | 큐의 `droppedTotal` |
-| 미리 읽은 프레임 (파일 채널마다, `ReadAheadVideoSource`) | `capture.read_ahead_frames`. 기본 4 장 | 읽는 스레드가 자리가 날 때까지 기다림. 버리지 않음 | `get_high_water` |
-| 쥐고 있는 프레임 (웹캠과 스트림 채널마다, `JitterBufferVideoSource`) | `capture.jitter_buffer_frames` + 1. 기본 4 장 | 읽는 스레드가 자리가 날 때까지 기다림. 버리지 않음. 비면 다시 찰 때까지 그 채널의 눈금에 프레임이 없음 | `get_refill_total`, 로그 `jitter buffer empty` |
-| 상태 이력의 행 (상태 서버, `--db`) | 100,000. 구현이 정한 값. 파일 59 MB (`docs/experiments` 14 절) | 저장마다 가장 오래된 행을 지움 | `get_trimmed_total` |
-| 기다리는 묶음 (인코딩 스레드 안) | 4 | 가장 오래된 묶음을 불완전으로 넘김 | 조립기의 `incompleteTotal` |
-| 상태 전송 | 큐 없음. 전송 중인 상태는 많아야 하나 | 전달하지 못한 상태는 새 상태로 대신함 | `StatusReporter` 의 `failedTotal` 과 로그 |
-| 상태 서버의 대기 연결 | 10. 작업 스레드 4 개, keep-alive 2 초. 실험으로 정한 값 (`docs/experiments`) | 넘는 연결은 즉시 닫음 | 수집기 쪽에서 전송 실패로 기록되고 10 초 뒤 재시도 |
-| 상태에 싣는 파일 목록 | 16 개 (사용자 결정 2026-11-29) | 가장 오래된 이름을 뺌 | 전체 목록은 `index.csv` 에 남음 |
-| 상태 서버의 요청 본문 | 64 KiB. 구현이 정한 값 | 413 으로 거절 | 응답 코드 |
-| 제어 명령 큐 (MQTT 스레드 -> 주 스레드) | 10 (사용자 결정 2026-11-29) | 가장 오래된 명령을 버림 | 경고 로그 |
-| MQTT 로 받는 메시지 | 1024 바이트. 구현이 정한 값 | 처리하지 않고 버림 | `MqttClient` 의 `refusedTotal` 과 경고 로그 |
-| MQTT 로 보내는 메시지 | 쌓아 두지 않음. 연결이 없으면 발행이 바로 실패 | 호출자가 실패를 받음 | `publishFailureTotal` |
-| 상태에 싣는 센서 파일 목록 | 16 개. 영상 파일 목록과 합쳐 최근 16 개만 보냄 | 가장 오래된 이름을 뺌 | 파일은 세션 폴더에 남음 |
-| 센서 표본 | 큐 없음. 읽은 표본은 바로 파일에 쓰고 최신 하나만 보관 | 세션 폴더가 생기기 전의 표본은 쓰지 않음 | `SensorCollector` 의 `unsavedTotal` |
+| Frame queue (capture to encode) | `queue.frame_sets` * number of channels. Default 8 sets | The oldest frame is dropped. The set of that tick is rejected as incomplete | `droppedTotal` of the queue, `rejectedTotal` of the verification |
+| Packet queue (encode to store) | `queue.packets`. Default 64 | The oldest packet is dropped. On shutdown, while the packets the encoder was holding are flushed, it waits until there is room (up to the shutdown limit). This is because that amount can be larger than the ceiling (`docs/experiments` section 20) | `droppedTotal` of the queue |
+| Frames read ahead (per file channel, `ReadAheadVideoSource`) | `capture.read_ahead_frames`. Default 4 frames | The reading thread waits until there is room. Nothing is dropped | `get_high_water` |
+| Frames held (per webcam and stream channel, `JitterBufferVideoSource`) | `capture.jitter_buffer_frames` + 1. Default 4 frames | The reading thread waits until there is room. Nothing is dropped. When it is empty, the ticks of that channel have no frame until it fills again | `get_refill_total`, log `jitter buffer empty` |
+| Rows of the status history (status server, `--db`) | 100,000. A value chosen by the implementation. The file is 59 MB (`docs/experiments` section 14) | The oldest rows are deleted on every save | `get_trimmed_total` |
+| Waiting sets (inside the encode thread) | 4 | The oldest set is passed on as incomplete | `incompleteTotal` of the assembler |
+| Status send | No queue. There is at most one status being sent | A status that could not be delivered is replaced by the new status | `failedTotal` of `StatusReporter` and the log |
+| Pending connections of the status server | 10. 4 worker threads, keep-alive 2 seconds. Values chosen by experiment (`docs/experiments`) | Connections over the limit are closed immediately | Recorded on the collector side as a send failure and retried 10 seconds later |
+| File list carried in the status | 16 entries (user decision 2026-11-29) | The oldest name is removed | The full list remains in `index.csv` |
+| Request body of the status server | 64 KiB. A value chosen by the implementation | Refused with 413 | Response code |
+| Control command queue (MQTT thread to main thread) | 10 (user decision 2026-11-29) | The oldest command is dropped | Warning log |
+| Messages received over MQTT | 1024 bytes. A value chosen by the implementation | Not processed and dropped | `refusedTotal` of `MqttClient` and a warning log |
+| Messages sent over MQTT | Not piled up. Without a connection, the publish fails right away | The caller receives the failure | `publishFailureTotal` |
+| Sensor file list carried in the status | 16 entries. Combined with the video file list, only the latest 16 are sent | The oldest name is removed | The files remain in the session folder |
+| Sensor samples | No queue. A sample read is written to the file right away and only the latest one is kept | Samples from before the session folder exists are not written | `unsavedTotal` of `SensorCollector` |
 
-### 4.9 상태는 주기마다 한 번 만들어 모든 수신처로 보낸다
+### 4.9 The status is made once per period and sent to all destinations
 
-상태의 값은 기준이 셋이다 (사용자 결정 2026-11-29).
+The values of the status have three bases (user decision 2026-11-29).
 
-| 기준 | 값 |
+| Basis | Values |
 | --- | --- |
-| 순간 | `timestamp`, `state`, `queue_length`, `storing`, `sensor_status`, `stored_files` |
-| 직전 상태를 만든 뒤 | `fps`, `max_offset_ms`, `locked` |
-| 시작 이후 누적 | `rejected_sets`, `dropped_frames`, `dropped_packets`, `write_failures` |
+| Instant | `timestamp`, `state`, `queue_length`, `storing`, `sensor_status`, `stored_files` |
+| Since the previous status was made | `fps`, `max_offset_ms`, `locked` |
+| Cumulative since the start | `rejected_sets`, `dropped_frames`, `dropped_packets`, `write_failures` |
 
-`fps` 와 `locked` 는 누적값 두 개의 차이로 구한다. `StatusBuilder` 가 직전의 누적값을 기억한다. 최악값은 누적값의 차이로 구할 수 없으므로, 파이프라인이 "마지막으로 읽은 뒤의 최악값" 을 따로 들고 있다가 `takePeriodWorstOffset()` 에서 내주고 0 으로 되돌린다.
-이 값을 읽는 쪽은 하나여야 한다. 둘이 읽으면 뒤에 읽는 쪽이 빈 값을 받는다. 그래서 상태는 주기마다 한 번만 만들고 같은 내용을 HTTP 와 MQTT 로 보낸다. 한쪽만 실패하면 재시도는 실패한 쪽으로만 간다.
-직전 상태 뒤에 검증한 묶음이 하나도 없으면 `max_offset_ms` 는 0.00, `locked` 는 false 다 (사용자 결정 2026-11-29). 검증한 것이 없으면 맞았다고 말하지 않는다.
+`fps` and `locked` are obtained from the difference of two cumulative values. `StatusBuilder` remembers the previous cumulative values. The worst value cannot be obtained from a difference of cumulative values, so the pipeline separately holds "the worst value since the last read", hands it out in `takePeriodWorstOffset()` and resets it to 0.
+There must be only one reader of this value. If two read it, the one that reads later receives an empty value. So the status is made only once per period and the same content is sent over HTTP and MQTT. If only one side fails, the retry goes only to the side that failed.
+If no set was verified since the previous status, `max_offset_ms` is 0.00 and `locked` is false (user decision 2026-11-29). If nothing was verified, it does not say that it matched.
 
-상태를 보낼 때마다 연결을 새로 열고 닫는다. 연결을 열어 두고 다시 쓰지 않는 이유는 다음과 같다 (사용자 결정 2026-12-27).
+A connection is opened and closed anew every time the status is sent. The reasons for not keeping the connection open and reusing it are as follows (user decision 2026-12-27).
 
-| 사실 | 근거 |
+| Fact | Basis |
 | --- | --- |
-| 전송은 20 초에 한 번이다 | `status.period_s` 의 기본값 |
-| 서버는 요청이 없는 연결을 2 초 뒤에 끊는다 | `docs/experiments` 1 절에서 정한 값 |
-| 서버는 연결 하나에 작업 스레드 하나를 쓰고, 스레드는 4 개다 | 같은 절 |
-| 새 연결로 보내는 전송 한 번은 `curl` 로 평균 0.35 ms 다 (Windows, 같은 PC 의 서버) | `docs/experiments` 21.3 절 |
+| A send happens once every 20 seconds | The default of `status.period_s` |
+| The server closes a connection with no request after 2 seconds | The value set in `docs/experiments` section 1 |
+| The server uses one worker thread per connection, and there are 4 threads | The same section |
+| One send over a new connection takes 0.35 ms on average with `curl` (Windows, a server on the same PC) | `docs/experiments` section 21.3 |
 
-연결을 다시 쓰는 것 (연결 풀, keep-alive) 은 연결을 맺는 비용이 요청 사이의 간격에 비해 클 때 이득이다. 여기서는 간격이 20 초이고 비용이 1 ms 에 못 미친다. 반대로 연결을 20 초 넘게 열어 두려면 서버의 유지 시간을 그보다 길게 잡아야 하고, 그러면 수집기 한 대가 서버의 작업 스레드 하나를 계속 쥔다. 수집기가 네 대면 스레드 넷이 모두 묶여 조회와 명령이 기다린다. 1 절의 실험이 이 상황 (쉬는 연결이 스레드를 쥠) 을 재서 유지 시간을 2 초로 정한 것이다. 드물게 오는 짧은 요청에는 요청마다의 연결이 자원을 가장 적게 쥔다. 전송은 전용 스레드에서 하므로 연결을 맺는 시간이 수집을 늦추지도 않는다 (P2). HTTPS 에서는 연결마다 TLS 협상이 더해진다. 그 시간은 재지 않았다.
-재시도로 보내는 상태는 실패한 전송 뒤의 10 초만 담는다. 실패한 상태가 담고 있던 구간의 `max_offset_ms` 는 전달되지 않는다. 누적값인 `rejected_sets` 에는 남는다.
+Reusing a connection (connection pool, keep-alive) pays off when the cost of establishing a connection is large compared with the interval between requests. Here the interval is 20 seconds and the cost is under 1 ms. Conversely, to keep a connection open for more than 20 seconds, the keep-alive time of the server has to be set longer than that, and then one collector keeps holding one worker thread of the server. With four collectors, all four threads are tied up and queries and commands wait. The experiment of section 1 measured this situation (an idle connection holding a thread) and set the keep-alive time to 2 seconds. For short requests that come rarely, a connection per request holds the fewest resources. The send is done on a dedicated thread, so the time to establish the connection does not delay the collection either (P2). With HTTPS, a TLS negotiation is added per connection. That time was not measured.
+A status sent as a retry covers only the 10 seconds after the failed send. The `max_offset_ms` of the interval that the failed status covered is not delivered. It remains in `rejected_sets`, which is a cumulative value.
 
-### 4.10 제어 명령은 프로세스를 둔 채 파이프라인만 멈추고 시작한다
+### 4.10 Control commands stop and start only the pipeline and keep the process
 
-수집기는 실행하면 바로 수집을 시작한다. 그 뒤의 명령은 다음과 같이 동작한다 (사용자 결정 2026-11-29).
+The collector starts collecting as soon as it is run. The commands after that behave as follows (user decision 2026-11-29).
 
-| 명령 | 동작 |
+| Command | Behavior |
 | --- | --- |
-| `stop` | 캡처를 멈추고 큐에 남은 것을 저장한 뒤 `state` 를 `stopped` 로 보고하며 기다린다. 프로세스는 끝나지 않는다 |
-| `start` | 새 파이프라인을 만들어 새 세션 폴더에 저장한다. 이미 수집 중이면 무시하고 기록한다 |
-| `set_channels` | 설정 파일의 앞에서부터 N 개 채널을 쓴다. 수집 중이면 멈추지 않고 네 번째 채널만 넣거나 뺀다 (4.22 절). 3~4 를 벗어나거나 설정한 채널 수보다 크면 거절한다 |
+| `stop` | Stops the capture, stores what remains in the queues, then reports `state` as `stopped` and waits. The process does not end |
+| `start` | Makes a new pipeline and stores into a new session folder. If it is already collecting, the command is ignored and recorded |
+| `set_channels` | Uses the first N channels of the configuration file. If it is collecting, it does not stop and only adds or removes the fourth channel (section 4.22). If the value is outside 3~4 or larger than the number of configured channels, it is refused |
 
-명령은 MQTT 라이브러리의 스레드에서 형식만 검사하고 상한이 있는 큐로 주 스레드에 넘긴다. 파이프라인을 멈추고 시작하는 일은 주 스레드 하나만 한다 (`CollectorController`). `stop` 은 남은 것을 저장하는 동안 주 스레드를 붙잡는다. 그 시간은 정지 허용 시간 (기본 30 초) 을 넘지 않는다.
-파이프라인이 다시 시작하면 누적값 (`rejected_sets`, `dropped_frames`, `dropped_packets`) 과 `stored_files` 는 새 실행의 것으로 바뀐다. 채널 수 변경은 파이프라인을 다시 시작하지 않으므로 누적값이 이어진다 (4.22 절).
-소스가 끝나거나 단계가 실패해 파이프라인이 스스로 끝나면 프로그램도 그 결과로 끝난다. `--duration` 과 Ctrl+C 도 프로그램을 끝낸다.
+A command is only checked for format on the thread of the MQTT library and is passed to the main thread through a queue with a ceiling. Only the one main thread stops and starts the pipeline (`CollectorController`). `stop` holds the main thread while what remains is stored. That time does not exceed the allowed stop time (default 30 seconds).
+When the pipeline starts again, the cumulative values (`rejected_sets`, `dropped_frames`, `dropped_packets`) and `stored_files` become those of the new run. A change of the channel count does not restart the pipeline, so the cumulative values continue (section 4.22).
+If the pipeline ends by itself because a source ends or a stage fails, the program also ends with that result. `--duration` and Ctrl+C also end the program.
 
-제어 경로의 모든 변화는 한 길로 들어온다 (사용자 결정 2026-12-06). 프로그램의 시작, 브로커의 명령 셋, 파이프라인이 스스로 끝남, 프로그램의 끝은 모두 액션이고 `ControlDispatcher::dispatch` 로만 들어온다.
+Every change on the control path comes in by one road (user decision 2026-12-06). The start of the program, the three commands of the broker, the pipeline ending by itself and the end of the program are all actions and come in only through `ControlDispatcher::dispatch`.
 
-| 단계 | 하는 일 |
+| Step | What it does |
 | --- | --- |
-| 액션 | `start`, `stop`, `set_channels`, `pipeline_ended`, `shutdown`, `start_failed`, `channel_change_failed` |
-| `reduceControl(state, action)` | 다음 상태 (`running`, `finished`, `channelCount`) 와 할 일의 목록, 또는 거절 사유를 답한다. 입출력도 시계도 없는 순수 함수다 |
-| 할 일 (effect) | `start_pipeline`, `stop_pipeline`, `set_channel_count`. 디스패처가 순서대로 `IControlTarget` (`CollectorController`) 에 시킨다 |
+| Action | `start`, `stop`, `set_channels`, `pipeline_ended`, `shutdown`, `start_failed`, `channel_change_failed` |
+| `reduceControl(state, action)` | Answers the next state (`running`, `finished`, `channelCount`) and the list of things to do, or the reason for refusal. It is a pure function with no input or output and no clock |
+| Thing to do (effect) | `start_pipeline`, `stop_pipeline`, `set_channel_count`. The dispatcher has `IControlTarget` (`CollectorController`) do them in order |
 
-- 채널 수 변경은 실행 중이든 아니든 할 일 하나 (채널 수) 다. 실행 중이면 `CollectorController` 가 도는 파이프라인에 적용한다 (4.22 절). 같은 채널 수는 할 일이 없다. 범위 밖이거나 설정한 채널보다 많으면 거절한다.
-- 시작이 실패하면 디스패처가 `start_failed` 액션을 다시 넣어 상태를 정지로 되돌린다.
-- 규칙이 순수 함수에 모여 있어 파이프라인 없이 시험한다. 밖에서 본 동작은 바꾸지 않았다. 로그의 줄만 `command ...` 에서 `action action=...` 으로 바뀌었다.
+- A change of the channel count is one thing to do (the channel count) whether it is running or not. If it is running, `CollectorController` applies it to the running pipeline (section 4.22). The same channel count has nothing to do. If it is out of range or more than the configured channels, it is refused.
+- If the start fails, the dispatcher feeds the `start_failed` action back in and returns the state to stopped.
+- The rules are gathered in a pure function, so they are tested without a pipeline. The behavior seen from outside was not changed. Only the log line changed from `command ...` to `action action=...`.
 
-### 4.11 모든 채널은 신호 하나에 함께 깨어난다
+### 4.11 All channels wake up together on one trigger
 
-처음에는 캡처 스레드가 채널마다 자기 타이머로 눈금을 기다렸다 (4.6 절). 서버, 브로커, 센서가 함께 도는 조건에서 215 초 동안 묶음 4 개가 탈락했다. 원인을 가리려고 채널마다 세 값을 재게 했다. 눈금보다 늦게 타임스탬프를 찍은 시간, 사진 하나를 읽는 데 걸린 시간, 건너뛴 눈금 수다.
+At first each capture thread waited for the tick with its own timer per channel (section 4.6). Under the condition where the server, the broker and the sensor run together, 4 sets were rejected in 215 seconds. To isolate the cause, three values were measured per channel. They are the time by which the timestamp was taken later than the tick, the time taken to read one picture, and the number of ticks skipped.
 
-| 측정 (과제 조건, 120 초) | 채널별 최악 지연 | 읽기 최악 | 결과 |
+| Measurement (the assignment's condition, 120 seconds) | Worst delay per channel | Worst read | Result |
 | --- | --- | --- | --- |
-| 채널마다 타이머 | 2.1 ~ 2.6 ms. 채널마다 다름 | 31 ms | 2 ms 초과 탈락 1 건 |
-| 같은 구조, 다른 실행 | 네 채널 모두 7.62 ms | 29 ms | 탈락 없음. 채널 간 차이 1.7 ms |
+| A timer per channel | 2.1 ~ 2.6 ms. Different per channel | 31 ms | 1 rejection over 2 ms |
+| Same structure, another run | 7.62 ms on all four channels | 29 ms | No rejection. Offset between channels 1.7 ms |
 
-두 번째 실행이 원인을 보여 준다. 네 채널이 똑같이 7.6 ms 늦었는데도 묶음은 통과했다. 함께 늦는 것은 문제가 아니고 따로 늦는 것이 문제다. 타이머 네 개는 서로 다른 만큼 늦는다.
+The second run shows the cause. The four channels were late by the same 7.6 ms and yet the set passed. Being late together is not the problem, and being late separately is the problem. Four timers are late by amounts that differ from each other.
 
-그래서 눈금을 재는 스레드를 하나로 줄였다 (`TickTrigger`). 실제 장비에서 프레임 동기 신호 하나가 모든 카메라를 함께 촬영시키는 것과 같은 구조다.
+So the threads that time the tick were reduced to one (`TickTrigger`). It is the same structure as one frame sync signal making all cameras shoot together on a real machine.
 
-1. 신호 스레드가 눈금 2 ms 전에 캡처 스레드들을 깨운다. 캡처 스레드는 그때부터 잠들지 않고 기다린다.
-2. 눈금 시각에 신호 스레드가 값 하나를 써서 모두를 푼다. 캡처 스레드는 그 값을 읽는 즉시 타임스탬프를 찍는다.
-3. 눈금 시각에 아직 준비되지 않은 채널이 있으면 신호 스레드가 기다린다. 한도는 `capture.release_wait_ms` 이고 기본 8 ms 다. 그동안은 모든 채널이 함께 늦는다.
-4. 한도가 지나도 오지 않은 채널은 빼고 푼다. 그 묶음은 불완전으로 탈락하고 수가 기록된다 (`unwaitedTickTotal`).
+1. The trigger thread wakes the capture threads 2 ms before the tick. From then on the capture threads wait without sleeping.
+2. At the tick time the trigger thread writes one value and releases them all. A capture thread takes the timestamp as soon as it reads that value.
+3. If a channel is not yet ready at the tick time, the trigger thread waits. The limit is `capture.release_wait_ms` and the default is 8 ms. During that time all channels are late together.
+4. A channel that has not come even after the limit is left out and the rest are released. That set is rejected as incomplete and the count is recorded (`unwaitedTickTotal`).
 
-3 번이 없던 중간 단계에서는 채널 간 차이가 0.45 ms 로 줄었지만 불완전한 묶음이 120 초에 3 ~ 5 건 나왔다. 늦게 깬 스레드가 이미 지나간 신호를 놓쳤기 때문이다. 3 번을 넣은 뒤에는 120 초씩 두 번의 실행에서 탈락이 없었고, 신호를 늦춘 눈금은 3,600 개 중 10 ~ 14 개, 늦어진 시간은 1 ms 미만이었다.
+In the intermediate stage without item 3, the offset between channels fell to 0.45 ms, but 3 ~ 5 incomplete sets appeared in 120 seconds. This is because a thread that woke late missed the trigger that had already passed. After item 3 was added, there was no rejection in two runs of 120 seconds each, the delayed ticks were 10 ~ 14 out of 3,600, and the delay was under 1 ms.
 
-사진을 읽는 데 걸리는 시간은 최악 28 ms 로 주기 33.3 ms 에 가깝다. 읽기가 주기를 넘으면 3 번의 한도 안에서는 모두 함께 늦고, 한도를 넘으면 그 채널이 눈금을 건너뛴다. 읽기를 미리 해 두는 버퍼는 넣지 않았다.
-신호를 기다리는 동안 스레드는 양보하지 않고 코어를 쥔 채 기다린다 (`relaxProcessor`). 양보하면 그 코어를 다른 스레드가 몇 ms 쓸 수 있고, 그만큼 타임스탬프가 늦는다. 양보하던 때에는 120 초에 한 번꼴로 2 ms 를 넘는 차이가 났고, 쥐고 기다리게 한 뒤에는 600 초 동안 없었다. 이 구간은 눈금마다 2 ms 이하다.
-이 방식의 한계가 있다. 모든 채널이 제때 오면 코어를 쥐는 시간은 눈금마다 2 ms 이하지만, 한 채널이 늦으면 먼저 온 캡처 스레드들과 신호 스레드가 한도 (3 번의 8 ms) 까지 코어를 쥔 채 기다린다. 네 채널에서는 그동안 코어 넷이 묶인다. 남은 코어가 다른 일로 바쁘면 늦은 스레드가 실행될 코어를 받기가 더 어려워진다. 코어 수가 채널 수 + 1 보다 적은 장비에서는 기다리는 스레드끼리 코어를 다툰다. 기다리는 동안 한 번씩 양보하는 방식은 재지 않았다 (사용자 결정 2026-12-07: 실험하지 않는다).
-한도 8 ms 는 측정으로 정했다 (사용자 결정 2026-11-29: 실험으로 정한다). 300 초 실행에서 8 ms 는 탈락이 없었고 2 ms 는 3 건이었다. 측정 표와 실행 로그는 `docs/experiments` 에 있다. 2 ms 의 깨움 시간은 구현이 정한 값이다.
-시스템 전체가 한도보다 길게 멈추면 그동안의 눈금에는 프레임이 만들어지지 않는다. 300 초에 한 번, 눈금 3 개가 그렇게 비었다. 탈락이 아니라 빈자리이고 `unwaitedTickTotal` 로 기록된다.
-한 채널만 한도보다 늦으면 신호는 그 채널을 빼고 나머지를 풀고, 그 눈금의 묶음은 불완전으로 탈락한다. 3,600 초 실행에서 묶음 107,995 개 중 2 개가 그랬다. 다 모인 묶음의 최악 차이는 0.434 ms 였다 (`docs/experiments` 2.4 절).
+The time taken to read a picture is 28 ms at worst, close to the period of 33.3 ms. If a read exceeds the period, all are late together within the limit of item 3, and beyond the limit that channel skips the tick. A buffer that reads in advance was not added.
+While waiting for the trigger, a thread does not yield and waits holding its core (`relaxProcessor`). If it yields, another thread can use that core for a few ms, and the timestamp is late by that much. When it yielded, an offset over 2 ms occurred about once in 120 seconds, and after it was made to wait holding the core there was none in 600 seconds. This stretch is 2 ms or less per tick.
+This approach has a limitation. If all channels come on time, the time a core is held is 2 ms or less per tick, but if one channel is late, the capture threads that came first and the trigger thread wait holding their cores up to the limit (the 8 ms of item 3). With four channels, four cores are tied up during that time. If the remaining cores are busy with other work, it becomes harder for the late thread to get a core to run on. On a machine with fewer cores than the number of channels + 1, the waiting threads compete with each other for cores. An approach that yields once in a while during the wait was not measured (user decision 2026-12-07: no experiment).
+The limit of 8 ms was set by measurement (user decision 2026-11-29: set it by experiment). In a 300 second run, 8 ms had no rejection and 2 ms had 3. The measurement table and the run logs are in `docs/experiments`. The wake-up time of 2 ms is a value chosen by the implementation.
+If the whole system stalls for longer than the limit, no frames are made at the ticks during that time. Once in 300 seconds, 3 ticks were empty in that way. It is not a rejection but a gap, and it is recorded as `unwaitedTickTotal`.
+If only one channel is later than the limit, the trigger leaves that channel out and releases the rest, and the set of that tick is rejected as incomplete. In a 3,600 second run, 2 out of 107,995 sets were like that. The worst offset of the complete sets was 0.434 ms (`docs/experiments` section 2.4).
 
-### 4.12 눈금은 모든 채널이 첫 프레임을 쥔 뒤에 시작한다
+### 4.12 The ticks start after every channel holds its first frame
 
-눈금 시계는 마지막 채널이 준비된 시점에서 200 ms 뒤에 0 번 눈금을 둔다. 처음에는 입력을 연 것만으로 준비되었다고 보았다. 실제 카메라는 첫 프레임을 읽는 데 약 600 ms 가 걸려서, 시작 직후 13 개 눈금에 그 채널의 프레임이 없었다.
+The tick clock places tick 0 at 200 ms after the point at which the last channel became ready. At first, a channel was considered ready just by having opened its input. A real camera takes about 600 ms to read the first frame, so the 13 ticks right after the start had no frame from that channel.
 
-지금은 캡처 스레드가 입력을 열고 첫 프레임을 읽은 뒤에야 준비되었다고 알린다. 첫 프레임을 주지 못하는 입력 (실패, 스트림의 끝) 은 실행을 실패시키고, 기다리던 다른 채널을 풀어 준다. `retry` 는 첫 프레임이 올 때까지 다시 읽는다. 정지 요청은 이 대기를 끝낸다.
+Now a capture thread reports that it is ready only after it has opened the input and read the first frame. An input that cannot give a first frame (failure, end of stream) fails the run and releases the other channels that were waiting. `retry` reads again until the first frame comes. A stop request ends this wait.
 
-마지막 채널을 기다리는 동안 실시간 입력 (`IVideoSource::isLive` 가 참: 웹캠, 네트워크 스트림) 은 계속 읽고 앞의 프레임을 버린다. 읽지 않고 두면 스트림이 현재보다 뒤처지고 나중에 멈춘다. 카메라가 여는 데 35 초 걸린 실행에서, 그동안 읽지 않은 스트림 셋이 실행 6 초 지점에 최대 870 ms 멈췄다. 파일은 실시간 입력이 아니므로 계속 읽지 않는다. 건너뛰면 그만큼의 내용이 저장되지 않기 때문이다.
+While waiting for the last channel, a live input (`IVideoSource::isLive` is true: webcam, network stream) keeps being read and the earlier frames are dropped. If it is left unread, the stream falls behind the present and stalls later. In a run where the camera took 35 seconds to open, the three streams that were not read during that time stalled for up to 870 ms at the 6 second point of the run. A file is not a live input, so it is not kept being read. This is because skipping would leave that much content unstored.
 
-같은 입력 (웹캠 하나와 RTSP 스트림 셋) 에서 탈락이 2,478 묶음 중 58 개에서 4,209 묶음 중 6 개로 줄었고, 시작 구간의 탈락은 없어졌다. 남은 6 건은 장치나 스트림의 프레임 하나가 앞 프레임보다 44~74 ms 뒤에 온 경우다 (`docs/experiments` 9 절). 이 경우는 4.13 절의 버퍼가 맡는다.
+With the same inputs (one webcam and three RTSP streams), rejections fell from 58 out of 2,478 sets to 6 out of 4,209 sets, and the rejections in the start-up stretch disappeared. The remaining 6 cases are those where one frame of a device or a stream came 44~74 ms after the frame before it (`docs/experiments` section 9). This case is handled by the buffer of section 4.13.
 
-### 4.13 실시간 입력은 프레임 몇 장을 쥐고 있다가 내준다
+### 4.13 A live input holds a few frames and then hands them out
 
-카메라와 스트림은 제 속도로 프레임을 준다. 프레임 하나가 눈금 간격 (33 ms) 과 대기 한도 (8 ms) 보다 늦게 오면 그 눈금에는 그 채널의 프레임이 없고 묶음이 탈락한다. 1 시간 실행에서 39 번 있었고 그중 31 번이 웹캠이었다.
+Cameras and streams give frames at their own pace. If one frame comes later than the tick interval (33 ms) plus the wait limit (8 ms), that tick has no frame from that channel and the set is rejected. This happened 39 times in a 1 hour run, and 31 of them were the webcam.
 
-`JitterBufferVideoSource` 는 다른 `IVideoSource` 를 감싼다. 전용 스레드가 안쪽 입력을 읽어 상한 있는 큐에 넣고, 캡처 스레드는 큐에서 가장 오래된 프레임을 꺼낸다.
+`JitterBufferVideoSource` wraps another `IVideoSource`. A dedicated thread reads the inner input and puts it into a queue with a ceiling, and the capture thread takes the oldest frame out of the queue.
 
-- `capture.jitter_buffer_frames` 장 (기본 3) 이 모일 때까지는 내주지 않고 `retry` 를 답한다. 그 뒤로는 늦게 오는 프레임이 있어도 쥐고 있던 것으로 눈금을 채운다.
-- 큐는 그보다 한 장 더 담는다. 가득 차면 안쪽 입력을 읽지 않는다. 버리지 않는다. 처음에는 가장 오래된 것을 버리게 했는데, 프레임을 뭉쳐서 보내는 스트림에서 버퍼가 뭉치 사이마다 비어 120 초에 3,520 묶음 중 248 개가 탈락했다.
-- 큐가 비면 다시 그 장수가 모일 때까지 내주지 않는다. 한 장씩 바로 내주면 다음에 늦는 프레임이 다시 눈금을 놓치기 때문이다. 그동안의 눈금에는 프레임이 없다. 횟수를 세고 로그에 남긴다 (1 초에 한 줄까지).
-- 안쪽 입력의 끝과 실패는 그 앞의 프레임을 다 내준 뒤에 전한다.
-- `isLive` 는 안쪽 입력의 것을 그대로 답한다. 실행의 시작을 기다리는 동안 계속 읽히는 것은 감싸기 전과 같다 (4.12 절).
+- Until `capture.jitter_buffer_frames` frames (default 3) have gathered, it hands out nothing and answers `retry`. After that, even if a frame comes late, the tick is filled with what was being held.
+- The queue holds one frame more than that. When it is full, the inner input is not read. Nothing is dropped. At first the oldest one was dropped, but with a stream that sends frames in bursts the buffer emptied between every burst, and 248 out of 3,520 sets were rejected in 120 seconds.
+- When the queue becomes empty, it hands out nothing until that number of frames has gathered again. This is because, if it handed them out one at a time right away, the next late frame would miss the tick again. The ticks during that time have no frame. The occurrences are counted and logged (up to one line per 1 second).
+- The end and the failure of the inner input are passed on after all the frames before them have been handed out.
+- `isLive` answers what the inner input answers. Being kept read while waiting for the start of the run is the same as before wrapping (section 4.12).
 
-대가는 지연이다. 그 채널의 영상은 쥐고 있는 장수만큼 늦게 저장된다. 타임스탬프는 눈금의 것이므로 채널 간 차이의 검증은 달라지지 않는다. 파일 채널에는 쓰지 않는다. 파일은 미리 읽기가 같은 일을 지연 없이 한다.
+The price is delay. The video of that channel is stored late by the number of frames held. The timestamps are those of the tick, so the verification of the offset between channels does not change. It is not used for file channels. For a file, read-ahead does the same job without delay.
 
-스트림의 해독도 버퍼의 스레드로 옮겨 간다. 캡처 스레드는 가장 높은 우선순위로 돌기 때문에, 해독을 캡처 스레드에서 하면 쉬는 코어가 없는 순간에 다른 채널의 캡처 스레드를 기다리게 한다 (`docs/experiments` 15 절).
+The decoding of the stream also moves to the thread of the buffer. Because the capture thread runs at the highest priority, decoding on the capture thread makes the capture threads of other channels wait at a moment when there is no idle core (`docs/experiments` section 15).
 
-1 시간 실행에서 웹캠의 늦은 프레임은 31 번에서 2 번으로 줄었다. 0.3 초 넘는 멈춤과 스트림의 끊김은 덮지 못한다 (`docs/experiments` 13 절).
+In a 1 hour run, the late frames of the webcam fell from 31 to 2. It cannot cover stalls over 0.3 seconds and stream disconnections (`docs/experiments` section 13).
 
-### 4.14 웹캠의 되풀이된 그림은 세고 그대로 내준다
+### 4.14 Repeated pictures of the webcam are counted and handed out as they are
 
-카메라가 새 그림을 내지 못하는 동안 카메라 라이브러리가 앞의 그림을 다시 주는 경우가 있다 (`docs/experiments` 18.4, 21.1 절). 수집기는 이것을 막지 않고 센다 (사용자 결정 2026-12-12: 세어서 로그에만 남긴다. 묶음을 탈락시키지 않고 상태 JSON 에 넣지 않는다).
+While the camera cannot produce a new picture, the camera library sometimes gives the previous picture again (`docs/experiments` sections 18.4, 21.1). The collector does not block this and counts it (user decision 2026-12-12: count it and leave it in the log only. Do not reject the set and do not put it in the status JSON).
 
-| 항목 | 내용 |
+| Item | Content |
 | --- | --- |
-| 책임 | `WebcamVideoSource` 가 내준 그림 가운데 직전 그림과 바이트가 모두 같은 것의 수를 센다 |
-| 대체 대상 | 신규 |
-| 주기 | 그림을 읽을 때마다 |
-| 외부 연동 | 없음. 이미 있는 `ICameraDevice` 가 준 그림만 본다 |
+| Responsibility | Counts, among the pictures `WebcamVideoSource` handed out, those whose bytes are all equal to the picture right before |
+| Replaces | New |
+| Period | Every time a picture is read |
+| External integration | None. It looks only at the picture given by the existing `ICameraDevice` |
 
-| 종류 | 이름 | 설명 |
+| Kind | Name | Description |
 | --- | --- | --- |
-| 제공 | `WebcamVideoSource::get_repeated_total` | 마지막 `open()` 뒤로 되풀이된 그림의 수. 읽는 스레드에서 부른다 |
-| 제공 | 로그 | 되풀이된 그림이 있으면 경고 `repeated picture source={} device={} repeated_total={}` 을 1 초에 한 번까지. 닫을 때 정보 `closed source={} device={} repeated_total={}` 한 줄. 지터 버퍼의 `jitter buffer empty` 와 같은 방식이다 (사용자 결정 2026-12-13) |
-| 요구 | `ICameraDevice::read` | 그림 하나. 크기 검사를 통과한 그림만 견준다 |
-| 요구 | 설정 | 없음. 켜고 끄는 키를 두지 않는다 |
+| Provided | `WebcamVideoSource::get_repeated_total` | The number of repeated pictures since the last `open()`. Called from the reading thread |
+| Provided | Log | If there is a repeated picture, the warning `repeated picture source={} device={} repeated_total={}` up to once per 1 second. On close, one info line `closed source={} device={} repeated_total={}`. It is the same approach as `jitter buffer empty` of the jitter buffer (user decision 2026-12-13) |
+| Required | `ICameraDevice::read` | One picture. Only pictures that passed the size check are compared |
+| Required | Configuration | None. There is no key to turn it on and off |
 
-| 동작 | 계약 |
+| Behavior | Contract |
 | --- | --- |
-| 되풀이의 정의 | 크기 검사를 통과한 그림의 바이트가 직전에 내준 그림과 모두 같다 |
-| 되풀이된 그림 | 다른 그림과 똑같이 내준다. 수만 1 는다 |
-| 첫 그림 | `open()` 뒤의 첫 그림은 견줄 것이 없으므로 세지 않는다. 앞선 `open()` 의 그림과는 견주지 않는다 |
-| `open()` | 수를 0 으로 되돌린다 |
-| 실패한 읽기 | 장치가 그림을 주지 않았거나 크기가 바뀐 읽기는 세지 않는다 |
-| 스레드 | 그 채널을 읽는 스레드 하나. 지터 버퍼가 켜져 있으면 버퍼의 스레드다. 락을 두지 않는다 |
-| 큐 | 없음. 직전 그림 하나를 쥔다 (그림과 메모리를 나눠 쓰므로 복사하지 않는다) |
+| Definition of a repeat | The bytes of a picture that passed the size check are all equal to the picture handed out right before |
+| Repeated picture | Handed out exactly like any other picture. Only the count increases by 1 |
+| First picture | The first picture after `open()` has nothing to compare with, so it is not counted. It is not compared with a picture of an earlier `open()` |
+| `open()` | Resets the count to 0 |
+| Failed read | A read where the device gave no picture or the size changed is not counted |
+| Thread | The one thread that reads that channel. If the jitter buffer is on, it is the thread of the buffer. There is no lock |
+| Queue | None. It holds the one previous picture (it shares memory with the picture, so it is not copied) |
 
-| 시간 | 계약 값 | 출처 | 측정 |
+| Time | Contract value | Source | Measurement |
 | --- | --- | --- | --- |
-| 읽기 한 번에 더하는 시간의 평균 | 눈금 간격 (33.3 ms) 의 1 % 아래 | 구현이 정한 값. 평균으로 본다 (사용자 결정 2026-12-13) | 평균 0.087 ms (0.3 %). 가장 긴 한 번은 0.51 ms 로 이 값의 대상이 아니다 (`docs/experiments` 23 절) |
+| Average time added to one read | Below 1 % of the tick interval (33.3 ms) | A value chosen by the implementation. Judged by the average (user decision 2026-12-13) | Average 0.087 ms (0.3 %). The longest single one was 0.51 ms and is not the subject of this value (`docs/experiments` section 23) |
 
-| 시험 | 항목 |
+| Test | Item |
 | --- | --- |
-| 단위 (가짜 장치) | 같은 그림이 두 번 더 오면 둘 다 내주고 2 를 센다. 다른 그림이 오면 늘지 않는다. 다시 열면 0 에서 시작하고 첫 그림은 세지 않는다. 크기 검사에 걸린 그림은 세지 않는다. 되풀이가 잇달아 와도 경고는 한 줄이고, 닫을 때의 줄에 합계가 있다. 되풀이가 없으면 경고가 없다 |
-| 현장 확인 | 실제 카메라에서 되풀이가 생기는 조건. 노출이 길 때 생기는 것까지 확인했다 (`docs/experiments` 18.4 절) |
+| Unit (fake device) | If the same picture comes two more times, both are handed out and 2 is counted. If a different picture comes, the count does not increase. On reopening, it starts from 0 and the first picture is not counted. A picture caught by the size check is not counted. Even if repeats come in succession, the warning is one line, and the line on close has the total. Without a repeat there is no warning |
+| Field verification | The conditions under which repeats occur on a real camera. It was verified as far as their occurring when the exposure is long (`docs/experiments` section 18.4) |
 
-### 4.15 단계 사이의 큐는 설정으로 고른다
+### 4.15 The queue between stages is chosen by configuration
 
-단계 사이의 큐는 두 가지 구현이 있고 `queue.backend` 로 고른다 (사용자 결정 2026-12-27). 기본값은 `mutex` 다. 과제 3.2 가 `std::mutex` 와 `std::condition_variable` 로 만든 큐를 요구하므로 그 구현이 기본이고, `lock_free` 는 같은 조건에서 견주려고 더한 것이다.
+The queue between stages has two implementations and is chosen with `queue.backend` (user decision 2026-12-27). The default is `mutex`. Assignment 3.2 requires a queue made with `std::mutex` and `std::condition_variable`, so that implementation is the default, and `lock_free` was added to compare under the same conditions.
 
-두 구현은 `IStageQueue<T>` 하나를 따른다. `CapturePipeline` 은 이 인터페이스만 알고, 어느 구현을 만들지는 `makeStageQueue` 가 설정을 보고 정한다. 프레임 큐와 패킷 큐가 같은 구현을 쓴다. 제어 명령 큐는 `mutex` 구현 그대로다.
+The two implementations follow the one `IStageQueue<T>`. `CapturePipeline` knows only this interface, and `makeStageQueue` decides which implementation to make by looking at the configuration. The frame queue and the packet queue use the same implementation. The control command queue stays the `mutex` implementation.
 
-`LockFreeStageQueue<T>` 의 명세:
+Specification of `LockFreeStageQueue<T>`:
 
-| 항목 | 내용 |
+| Item | Content |
 | --- | --- |
-| 책임 | 여러 생산자와 여러 소비자 사이에서 항목을 들어온 순서로 넘긴다. 상한이 있다 |
-| 자료구조 | Michael 과 Scott 의 연결 리스트 큐. 노드는 만들 때 한 번 잡은 배열에서 꺼내 쓰고 돌려준다. 머리, 꼬리, 다음 노드, 빈 노드 목록은 번호와 세대 수를 한 64 비트 값에 담아 `compare_exchange` 로 바꾼다. 세대 수가 다시 쓰인 노드를 같은 노드로 잘못 보는 것 (ABA) 을 막는다 |
-| 진행 보장 | lock-free. 어느 스레드가 멈춰 있어도 다른 스레드 가운데 하나는 유한한 걸음 안에 넣기나 꺼내기를 끝낸다. 스레드 하나하나가 유한한 걸음 안에 끝난다는 보장 (wait-free) 은 없다 |
-| 락 | 없다. `std::mutex` 와 `std::condition_variable` 을 쓰지 않는다. 항목을 담는 메모리의 할당과 해제는 표준 할당자를 거친다 |
-| 상한과 넘침 | `mutex` 구현과 같다. `drop_oldest` 는 가장 오래된 항목을 꺼내 호출자에게 돌려주고 새 항목을 넣는다. `reject` 는 새 항목을 받지 않는다. 생산자가 동시에 넣는 순간에는 항목 수가 상한을 생산자 수만큼까지 넘을 수 있다. 노드는 상한보다 16 개 더 잡는다 (구현이 정한 값). 그것도 모자라면 새 항목을 받지 않고 거절로 센다 |
-| 빈 큐에서 기다리기 | 1 ms 씩 잠들며 다시 본다 (사용자 결정 2026-12-27). 항목 하나가 많아야 그만큼 늦게 꺼내진다. `waitForRoom` 도 같은 간격으로 본다 |
-| 닫기 | 닫은 뒤의 넣기는 거절한다. 남은 항목은 모두 꺼낼 수 있고, 그 뒤에 `popWait` 가 빈 값을 돌려준다. 닫는 순간에 넣는 중이던 항목은 잃지 않는다: 넣는 중인 생산자의 수를 세고, 그 수가 0 이고 큐가 빈 것을 본 뒤에만 끝을 알린다 |
-| 통계 | 넣은 수, 꺼낸 수, 버린 수, 거절한 수, 지금 크기, 가장 컸던 크기. 모두 원자 변수 |
-| 스레드 | 어느 스레드에서나 부를 수 있다. 자기 스레드는 없다 |
-| 실패 | 상한 0 은 1 로 고친다. 노드가 모자라면 거절한다. 예외를 내지 않는다 (항목의 이동이 예외를 내지 않는다는 전제) |
-| 설정 키 | `queue.backend`: `mutex` (기본), `lock_free` |
+| Responsibility | Passes items between several producers and several consumers in the order they came in. It has a ceiling |
+| Data structure | The linked list queue of Michael and Scott. Nodes are taken from and returned to an array allocated once at creation. The head, the tail, the next node and the free node list hold an index and a generation count in one 64 bit value and change it with `compare_exchange`. The generation count prevents a reused node from being mistaken for the same node (ABA) |
+| Progress guarantee | lock-free. Even if any thread is stalled, one of the other threads finishes a push or a pop within a finite number of steps. There is no guarantee that every single thread finishes within a finite number of steps (wait-free) |
+| Lock | None. It does not use `std::mutex` and `std::condition_variable`. The allocation and release of the memory holding an item go through the standard allocator |
+| Ceiling and overflow | The same as the `mutex` implementation. `drop_oldest` takes out the oldest item, returns it to the caller and puts in the new item. `reject` does not accept the new item. At a moment when producers push at the same time, the number of items can exceed the ceiling by up to the number of producers. 16 more nodes than the ceiling are allocated (a value chosen by the implementation). If even that is not enough, the new item is not accepted and is counted as a rejection |
+| Waiting on an empty queue | Sleeps 1 ms at a time and looks again (user decision 2026-12-27). One item is taken out late by at most that much. `waitForRoom` also looks at the same interval |
+| Close | A push after closing is rejected. All remaining items can be taken out, and after that `popWait` returns an empty value. An item that was being pushed at the moment of closing is not lost: the number of producers in the middle of a push is counted, and the end is announced only after that number is 0 and the queue is seen to be empty |
+| Statistics | Number pushed, number popped, number dropped, number rejected, current size, largest size. All are atomic variables |
+| Thread | Can be called from any thread. It has no thread of its own |
+| Failure | A ceiling of 0 is corrected to 1. If nodes run short, it rejects. It does not throw exceptions (on the premise that moving an item does not throw) |
+| Configuration key | `queue.backend`: `mutex` (default), `lock_free` |
 
-4K 입력으로 두 구현을 견준 결과는 같았다. Linux PC 의 32 개 조건에서 통과한 조건과 통과하지 못한 조건이 같고, CPU 사용도 같다 (`docs/experiments` 27 절). 그래서 기본값을 바꾸지 않았다. wait-free 구현은 만들지 않는다 (사용자 결정 2026-12-27).
+The result of comparing the two implementations with 4K input was the same. Across 32 conditions on the Linux PC, the conditions that passed and the conditions that did not pass are the same, and the CPU usage is also the same (`docs/experiments` section 27). So the default was not changed. A wait-free implementation is not made (user decision 2026-12-27).
 
-### 4.16 쓰기가 실패한 채널은 다음 키프레임부터 다시 저장한다
+### 4.16 A channel whose write failed is stored again from the next keyframe
 
-쓰기가 실패해도 그 채널을 빼지 않고 수집도 멈추지 않는다 (사용자 결정 2026-12-27). 실패한 동안의 패킷은 버리고 세며, 다시 쓸 수 있게 되면 그 채널은 저절로 돌아온다. 근거는 셋이다.
+Even if a write fails, that channel is not removed and the collection does not stop either (user decision 2026-12-27). The packets during the failure are dropped and counted, and once writing is possible again, that channel comes back by itself. There are three grounds.
 
-- 실패의 격리. 채널마다 파일이 따로이므로 한 채널의 쓰기 실패가 다른 채널의 저장을 막을 이유가 없다.
-- 일시적인 실패와 영구적인 실패의 구분. 디스크가 가득 찬 것 (`ENOSPC`) 이나 잠깐의 입출력 오류는 자리가 나거나 장치가 돌아오면 사라진다. 이런 실패에 프로세스를 멈추면 사람이 다시 켜기 전까지 복구되지 않는다. 다시 시도하는 쪽이 가용성이 높다.
-- 스트림의 복호 가능성. H.264 의 그림은 앞의 그림을 참조하므로, 중간부터 쓴 파일은 다음 키프레임 (IDR) 까지 풀 수 없다. 그래서 새 파일은 키프레임에서만 시작한다.
+- Isolation of failure. Each channel has its own file, so there is no reason for a write failure of one channel to block the storing of other channels.
+- The distinction between a transient failure and a permanent failure. A full disk (`ENOSPC`) or a brief input/output error goes away when room appears or the device comes back. If the process is stopped on such a failure, it does not recover until a person turns it on again. Retrying gives higher availability.
+- Decodability of the stream. A picture of H.264 references earlier pictures, so a file written from the middle cannot be decoded until the next keyframe (IDR). So a new file starts only at a keyframe.
 
-고치기 전에는 쓰기가 한 번 실패하면 그 구간이 끝날 때 (기본 180 초) 까지 그 채널의 모든 쓰기가 실패했다. `std::ofstream` 은 실패한 뒤 오류 상태로 남고, 그 상태를 푸는 코드가 없었기 때문이다.
+Before the fix, once a write failed, every write of that channel failed until that interval ended (default 180 seconds). This is because `std::ofstream` stays in the error state after a failure, and there was no code to clear that state.
 
-`SegmentWriter` 의 실패 처리 명세:
+Failure handling specification of `SegmentWriter`:
 
-| 항목 | 내용 |
+| Item | Content |
 | --- | --- |
-| 실패의 감지 | 파일을 열지 못함, 쓰기가 요청한 바이트를 다 쓰지 못함 |
-| 실패한 파일 | 마지막으로 온전히 쓴 패킷의 끝으로 길이를 줄이고 닫는다. 쓴 패킷이 하나라도 있으면 색인에 남기고, 하나도 없으면 파일을 지운다 |
-| 실패한 뒤 | 키프레임이 아닌 패킷은 파일을 열지 않고 버린다. 키프레임이 오면 새 파일을 열어 다시 쓴다. 분할 방식 (`cut_mode`) 과 관계없이 키프레임에서만 다시 시작한다 |
-| 다시 열지 못하면 | 그 키프레임도 버리고 다음 키프레임을 기다린다. 횟수 제한은 없다 |
-| 키프레임 요청 | 저장 단계가 그 채널의 인코더에 키프레임을 요청한다. 요청은 실패한 직후 한 번, 그 뒤로는 눈금 `fps` 개 (1 초) 마다 한 번이다. 요청이 없으면 다음 키프레임은 x264 의 기본 간격 (최대 250 장, 30 fps 에서 8.3 초) 뒤에야 온다 |
-| 파일 이름 | 다시 연 파일도 시작 눈금의 시각으로 짓는다. 같은 구간 번호의 줄이 색인에 둘 이상 생길 수 있다 |
-| 세는 것 | 채널마다 저장하지 못한 패킷 수 (`write_failures`), 지금 저장 중인지 (`storing`). 상태 JSON 의 `channel_status[]` 와 `STAT` 로그에 싣는다 |
-| 로그 | 실패가 시작될 때 `ERROR` 한 줄, 돌아올 때 그동안 버린 수와 함께 `INFO` 한 줄. 버리는 패킷마다 남기지 않는다 (초당 30 줄이 된다) |
-| 파일 계층 | `ISegmentFile` (열기, 쓰기, 길이 줄이기, 닫기). 실제 구현은 운영체제의 파일 핸들을 직접 쓰는 `NativeSegmentFile`. 시험은 실패를 흉내 내는 가짜를 넣는다 |
-| 스레드 | 저장 스레드 하나. 락을 두지 않는다. 키프레임 요청은 채널마다의 `std::atomic<bool>` 하나로 인코딩 스레드에 건넨다 |
-| 큐 | 없음 |
+| Detection of failure | The file could not be opened, a write did not write all the requested bytes |
+| The failed file | Truncated to the end of the last completely written packet and closed. If at least one packet was written, it is left in the index, and if none was, the file is deleted |
+| After a failure | A packet that is not a keyframe is dropped without opening a file. When a keyframe comes, a new file is opened and writing resumes. Regardless of the segmentation mode (`cut_mode`), it restarts only at a keyframe |
+| If it cannot be reopened | That keyframe is dropped too and the next keyframe is awaited. There is no limit on the number of attempts |
+| Keyframe request | The store stage requests a keyframe from the encoder of that channel. The request is made once right after the failure, and after that once every `fps` ticks (1 second). Without a request, the next keyframe comes only after the default interval of x264 (at most 250 frames, 8.3 seconds at 30 fps) |
+| File name | A reopened file is also named by the time of its starting tick. Two or more lines with the same interval number can appear in the index |
+| What is counted | Per channel, the number of packets that could not be stored (`write_failures`), and whether it is storing now (`storing`). They are carried in `channel_status[]` of the status JSON and in the `STAT` log |
+| Log | One `ERROR` line when the failure starts, one `INFO` line with the number dropped in the meantime when it comes back. It is not logged for every dropped packet (that would be 30 lines per second) |
+| File layer | `ISegmentFile` (open, write, truncate, close). The real implementation is `NativeSegmentFile`, which uses the file handle of the operating system directly. Tests put in a fake that imitates failure |
+| Thread | The one store thread. There is no lock. The keyframe request is handed to the encode thread through one `std::atomic<bool>` per channel |
+| Queue | None |
 
-| 시간 | 계약 값 | 출처 |
+| Time | Contract value | Source |
 | --- | --- | --- |
-| 다시 쓸 수 있게 된 뒤 저장이 돌아오기까지 | 키프레임 요청 간격 1 초에 큐에 머무는 시간을 더한 것 | 구현의 가정. 사용자에게 "다음 키프레임부터, 길어도 1 초쯤" 으로 설명하고 승인받은 동작 (2026-12-27) 에 맞춘 값 |
+| From when writing is possible again until storing comes back | The keyframe request interval of 1 second plus the time spent in the queue | An assumption of the implementation. A value matched to the behavior explained to the user as "from the next keyframe, about 1 second at the longest" and approved (2026-12-27) |
 
-센서 파일도 같은 원칙을 따른다 (사용자 결정 2026-12-28). 고치기 전의 `SensorFileWriter` 는 `std::ofstream` 에 행을 넣고 스트림의 상태만 봤다. 스트림은 받은 바이트를 자기 버퍼에 모았다가 버퍼가 차거나 닫을 때 운영체제에 넘기므로 (buffered I/O), 행을 넣는 호출은 디스크가 가득 차 있어도 성공한다. 실패는 버퍼를 넘기는 때에 나는데 그때는 보지 않았다. 실제로 가득 찬 디스크에서 753 행을 읽어 752 행을 썼다고 보고했으나 파일에는 639 행이 남았다 (`docs/experiments` 32.4 절). 성공을 보고한 쓰기가 실제로는 실패한 것이므로, 쓰기의 결과를 그 호출 안에서 알 수 있어야 한다. 그래서 버퍼를 두지 않고 행마다 운영체제의 쓰기 호출을 한다. 초당 10 행이라 호출의 비용은 문제가 되지 않는다.
+Sensor files follow the same principle too (user decision 2026-12-28). `SensorFileWriter` before the fix put a row into `std::ofstream` and looked only at the state of the stream. The stream gathers the bytes it received in its own buffer and hands them to the operating system when the buffer fills or on close (buffered I/O), so the call that puts in a row succeeds even when the disk is full. The failure occurs when the buffer is handed over, and it was not checked then. In fact, on a full disk it reported that it read 753 rows and wrote 752 rows, but 639 rows remained in the file (`docs/experiments` section 32.4). A write that reported success had actually failed, so the result of a write must be knowable within that call. So there is no buffer and a write call of the operating system is made per row. At 10 rows per second the cost of the call is not a problem.
 
-`SensorFileWriter` 의 실패 처리 명세:
+Failure handling specification of `SensorFileWriter`:
 
-| 항목 | 내용 |
+| Item | Content |
 | --- | --- |
-| 파일 계층 | 비디오와 같은 `ISegmentFile`. 실제 구현은 `NativeSegmentFile` 이고 버퍼가 없다. 시험은 실패를 흉내 내는 가짜를 넣는다 |
-| 실패의 감지 | 파일을 열지 못함, 머리 행이나 행을 다 쓰지 못함 |
-| 실패한 행 | 파일을 마지막으로 온전히 쓴 행의 끝으로 줄인다. 파일에 잘린 행이 남지 않는다. 그 행은 버리고 쓰기 실패로 센다 (`write_failures`) |
-| 머리 행을 쓰지 못한 파일 | 닫고 지운다. 다음 행에서 다시 연다 |
-| 실패한 뒤 | 다음 행에서 다시 쓴다. 횟수 제한은 없다. 센서 행은 서로 기대지 않으므로 키프레임 같은 재개 지점이 필요 없다 |
-| 행 번호 | 쓴 행만 센다. 버린 행의 번호는 건너뛰지 않는다 (지금까지와 같다) |
-| 로그 | 실패가 시작될 때 `ERROR` 한 줄, 돌아올 때 그동안 버린 수와 함께 `INFO` 한 줄. 버리는 행마다 남기지 않는다 (초당 10 줄이 된다) |
-| 닫을 때 | 버퍼가 없으므로 닫을 때 잃는 행이 없다. 디스크로 내리는 것 (`sync`) 은 하지 않는다. 4.17 절의 보장은 비디오 구간과 색인의 것이다 |
-| 스레드 | 센서 스레드 하나. 락을 두지 않는다 |
+| File layer | The same `ISegmentFile` as video. The real implementation is `NativeSegmentFile` and it has no buffer. Tests put in a fake that imitates failure |
+| Detection of failure | The file could not be opened, the header row or a row was not written completely |
+| The failed row | The file is truncated to the end of the last completely written row. No cut-off row remains in the file. That row is dropped and counted as a write failure (`write_failures`) |
+| A file whose header row could not be written | Closed and deleted. It is reopened at the next row |
+| After a failure | Writing resumes at the next row. There is no limit on the number of attempts. Sensor rows do not depend on each other, so no resume point like a keyframe is needed |
+| Row number | Only written rows are counted. The numbers of dropped rows are not skipped (the same as until now) |
+| Log | One `ERROR` line when the failure starts, one `INFO` line with the number dropped in the meantime when it comes back. It is not logged for every dropped row (that would be 10 lines per second) |
+| On close | There is no buffer, so no row is lost on close. Flushing to disk (`sync`) is not done. The guarantee of section 4.17 is that of the video intervals and the index |
+| Thread | The one sensor thread. There is no lock |
 
-모든 채널이 한 디스크에 쓰므로 디스크가 가득 차면 네 채널이 함께 실패한다. 그때도 수집은 계속 돌고 (사용자 결정 2026-12-27), 상태의 `storing` 이 모두 false 가 된다. 인코딩은 그동안 헛돈다.
+All channels write to one disk, so when the disk is full the four channels fail together. Even then the collection keeps running (user decision 2026-12-27), and `storing` of the status becomes false for all. Encoding runs to no purpose during that time.
 
-### 4.17 닫는 구간 파일은 디스크에 내린 뒤에 색인에 적는다
+### 4.17 A closing interval file is flushed to disk before it is written to the index
 
-구간 파일을 닫을 때 한 번, 운영체제가 쥐고 있는 내용을 디스크에 내린다 (사용자 결정 2026-12-27). Linux 는 `fsync`, Windows 는 `FlushFileBuffers` 다.
+When an interval file is closed, the content held by the operating system is flushed to disk once (user decision 2026-12-27). Linux uses `fsync`, Windows uses `FlushFileBuffers`.
 
-`write` 가 성공했다는 것은 데이터가 운영체제의 페이지 캐시에 들어갔다는 뜻이지 디스크에 있다는 뜻이 아니다. 캐시는 운영체제가 나중에 (Linux 의 기본은 30 초 안팎) 내리므로, 그 전에 전원이 끊기면 성공한 쓰기도 사라진다. 디스크까지 내리라고 요구하는 호출이 `fsync` 다. 고치기 전에는 이 호출이 없어, 닫은 지 얼마 안 된 구간 파일도 전원 차단에 잃을 수 있었다.
+A successful `write` means that the data entered the page cache of the operating system, not that it is on disk. The operating system flushes the cache later (about 30 seconds by default on Linux), so if power is cut before that, a successful write also disappears. The call that demands a flush down to the disk is `fsync`. Before the fix this call was absent, so an interval file closed only a short time ago could also be lost to a power cut.
 
-| 항목 | 내용 |
+| Item | Content |
 | --- | --- |
-| 내리는 때 | 구간 파일을 닫기 직전. 경계에서 닫을 때, 종료할 때, 쓰기 실패로 닫을 때 (온전한 부분이 남는 경우) 모두 |
-| 패킷마다 하지 않는 이유 | `fsync` 는 디스크가 받았다고 답할 때까지 스레드를 막는다. 패킷은 초당 120 개이고 한 번에 수 ms 에서 수십 ms 가 걸릴 수 있어, 패킷마다 하면 저장 스레드가 따라가지 못한다. 구간마다 하면 기본 설정에서 180 초에 채널당 한 번이다 |
-| 순서 | 구간 파일을 내리고 닫은 뒤에 색인 줄을 쓰고, 색인도 내린다. 색인이 가리키는 파일은 항상 디스크에 있다 (가리키는 대상을 먼저 내구화) |
-| 폴더 | Linux 에서는 파일을 처음 내릴 때 그 폴더도 내린다. 새 파일의 이름은 폴더의 내용이라 파일만 내려서는 이름이 남는다는 보장이 없다. Windows 는 파일 핸들을 내리면 그 파일의 메타데이터도 함께 내려간다 |
-| 내리지 못하면 | `ERROR` 로 남기고 파일은 닫아 색인에 적는다. 내용은 운영체제의 캐시에 남아 있으므로 버리지 않는다 |
-| 보장하는 것 | 닫힌 구간 파일과 그 색인 줄은 전원이 끊겨도 남는다 |
-| 보장하지 않는 것 | 쓰고 있던 구간은 운영체제가 아직 내리지 않은 뒷부분을 잃을 수 있다. 디스크 장치가 자체 캐시를 두고 내렸다고 거짓으로 답하는 경우는 막지 못한다 |
-| 스레드 | 저장 스레드. 블로킹 호출이고 저장 스레드가 그 전용 스레드다 (P2) |
-| 로그 | `segment closed` 줄에 내리는 데 걸린 시간 `sync_us` 를 싣는다 |
+| When it flushes | Just before an interval file is closed. All of: closing at a boundary, closing at shutdown, closing after a write failure (when an intact part remains) |
+| Why not per packet | `fsync` blocks the thread until the disk answers that it received the data. Packets arrive at 120 per second and one call can take from several ms to tens of ms, so the store thread cannot keep up if it is done per packet. Done per interval, it is once per channel in 180 seconds with the default configuration |
+| Order | The interval file is flushed and closed, then the index line is written, and the index is flushed too. A file the index points to is always on disk (the target of the reference is made durable first) |
+| Folder | On Linux, the folder is flushed too when a file is flushed for the first time. The name of a new file is content of the folder, so flushing only the file does not guarantee that the name remains. On Windows, flushing the file handle also flushes the metadata of that file |
+| If the flush fails | It is logged as `ERROR`, and the file is closed and written to the index. The content remains in the cache of the operating system, so it is not dropped |
+| What is guaranteed | A closed interval file and its index line remain even if power is cut |
+| What is not guaranteed | The interval being written can lose the tail that the operating system has not flushed yet. The case where the disk device keeps its own cache and answers falsely that it flushed cannot be prevented |
+| Thread | The store thread. It is a blocking call and the store thread is its dedicated thread (P2) |
+| Log | The `segment closed` line carries `sync_us`, the time the flush took |
 
-| 시간 | 계약 값 | 출처 | 측정 |
+| Time | Contract value | Source | Measurement |
 | --- | --- | --- | --- |
-| 한 경계에서 네 채널을 내리는 시간의 합 | 패킷 큐가 차는 시간보다 짧을 것. 큐는 64 개이고 패킷은 초당 120 개이므로 0.53 초 | 큐의 상한 `queue.packets` 와 과제의 프레임 속도에서 계산 | 과제 조건의 1 시간 실행, 경계 20 개: Windows 46 ~ 233 ms (평균 131 ms), Linux PC 99 ~ 157 ms (평균 136 ms). 패킷 큐는 최대 32 까지 찼고 버림은 없다 (`docs/experiments` 32.1 절) |
+| Sum of the time to flush four channels at one boundary | Shorter than the time the packet queue takes to fill. The queue holds 64 and packets arrive at 120 per second, so 0.53 seconds | Calculated from the queue ceiling `queue.packets` and the frame rate of the assignment | 1 hour run under the assignment's condition, 20 boundaries: Windows 46 ~ 233 ms (average 131 ms), Linux PC 99 ~ 157 ms (average 136 ms). The packet queue filled to at most 32 and nothing was dropped (`docs/experiments` section 32.1) |
 
-### 4.18 그림 버퍼를 다시 쓴다
+### 4.18 Picture buffers are reused
 
-파일과 스트림을 읽는 `FfmpegReader` 는 그림마다 새 버퍼를 잡지 않고, 다 쓴 버퍼를 돌려받아 다시 쓴다 (`BufferPool`). 먼저 재고 효과가 있을 때만 넣기로 했고 (사용자 결정 2026-12-27), 잰 결과가 아래다 (`docs/experiments` 29 절).
+`FfmpegReader`, which reads files and streams, does not allocate a new buffer for each picture. It takes back used buffers and reuses them (`BufferPool`). It was decided to measure first and adopt it only if it had an effect (user decision 2026-12-27), and the measured result is below (`docs/experiments` section 29).
 
-그림 하나는 1920x1080 에서 3.1 MB, 3840x2160 에서 12.4 MB 다. 그림마다 새 버퍼를 잡으면 두 가지 비용이 든다.
+One picture is 3.1 MB at 1920x1080 and 12.4 MB at 3840x2160. Allocating a new buffer for each picture has two costs.
 
-| 비용 | 내용 | 잰 것 |
+| Cost | Content | What was measured |
 | --- | --- | --- |
-| 페이지 폴트 | 운영체제에서 새로 받은 주소 범위의 페이지는 처음 쓸 때 커널에 들어가 0 으로 채운 물리 페이지를 받는다. 4 KiB 페이지로 3.1 MB 는 760 쪽, 12.4 MB 는 3,038 쪽이다. 다 쓴 범위를 운영체제에 돌려주면 다음 그림에서 되풀이한다 | Windows: 그림마다 761 번과 3,043 번. 쪽마다 한 번씩이다. Linux: 실행에 따라 0~45 번과 40~496 번. glibc 가 해제한 범위를 대부분 쥐고 있었다 |
-| 두 번 쓰기 | `std::vector` 는 만들 때 전체를 0 으로 채운다. 그 위에 그림을 복사하므로 같은 메모리를 두 번 쓴다 | Linux 에서 폴트가 0 번인 실행도 새 버퍼가 1.76 ms, 다시 쓴 버퍼가 1.11 ms 였다 (1920x1080) |
+| Page faults | A page of an address range newly received from the operating system enters the kernel on its first write and receives a physical page filled with 0. With 4 KiB pages, 3.1 MB is 760 pages and 12.4 MB is 3,038 pages. If the used range is returned to the operating system, this repeats on the next picture | Windows: 761 and 3,043 per picture. That is once per page. Linux: 0~45 and 40~496 depending on the run. glibc held most of the freed range |
+| Writing twice | `std::vector` fills the whole range with 0 when it is created. The picture is copied on top of that, so the same memory is written twice | On Linux, even in a run with 0 faults, a new buffer took 1.76 ms and a reused buffer took 1.11 ms (1920x1080) |
 
-버퍼를 다시 쓰면 페이지가 붙은 채로 남고 0 으로 채우는 일도 없다.
+When a buffer is reused, the pages stay attached and nothing is filled with 0.
 
-| 그림 하나를 버퍼에 담는 시간 (평균) | 새 버퍼 | `BufferPool` |
+| Time to put one picture into a buffer (average) | New buffer | `BufferPool` |
 | --- | --- | --- |
 | Windows PC, 1920x1080 | 0.78~0.86 ms | 0.29~0.31 ms |
 | Windows PC, 3840x2160 | 2.98~3.05 ms | 1.19~1.30 ms |
 | Linux PC, 1920x1080 | 1.76~2.12 ms | 1.30~1.31 ms |
 | Linux PC, 3840x2160 | 8.83~12.20 ms | 4.21~4.22 ms |
 
-네 스레드가 1/30 초마다 그림 하나씩을 담는 조건이다. 수집 프로그램 전체에서의 효과 (탈락, CPU) 는 이 표가 아니라 1 시간 실행과 4K 측정에서 본다.
+The condition is four threads that each put one picture every 1/30 second. The effect on the whole collection program (rejected sets, CPU) is seen in the 1 hour run and the 4K measurement, not in this table.
 
-| 항목 | 내용 |
+| Item | Content |
 | --- | --- |
-| 책임 | 같은 크기의 바이트 버퍼를 빌려주고, 마지막 참조가 사라지면 돌려받는다 |
-| 제공 | `acquire(byteCount)`: 그 크기의 버퍼. 내용은 정해져 있지 않으며 받은 쪽이 전부 덮어쓴다. `get_stats()`: 새로 잡은 수, 다시 쓴 수, 돌려받지 않고 놓은 수, 쉬는 버퍼 수 |
-| 돌려받는 방법 | 버퍼는 `shared_ptr` 로 나간다. 참조가 0 이 되면 삭제자가 버퍼를 풀에 넣는다. 그림은 읽는 스레드에서 나가 캡처, 인코딩 스레드를 거치므로 마지막 참조가 어느 스레드에서 사라질지 정해져 있지 않다 |
-| 겹쳐 쓰지 않는 근거 | 풀에 들어오는 것은 참조가 0 이 된 버퍼뿐이다. 누군가 쥐고 있는 그림은 다시 나가지 않는다 |
-| 스레드 | 여러 스레드에서 부른다. 쉬는 버퍼 목록을 뮤텍스 하나로 지킨다. 잠근 동안 하는 일은 목록에서 포인터 하나를 넣거나 빼는 것이고, 채널마다 초당 30 번이다. 할당과 해제는 잠금 밖에서 한다 |
-| 상한 (P5) | 쉬는 버퍼는 `idleLimit` 개까지 둔다. 넘으면 돌려받지 않고 메모리를 놓는다. 데이터를 버리는 것이 아니므로 로그는 남기지 않고 수만 센다 |
-| 상한의 값 | 채널마다 `queue.frame_sets` + 미리 읽는 그림 수 (파일은 `capture.read_ahead_frames`, 스트림은 `capture.jitter_buffer_frames`) + 3. 한 채널에서 동시에 살아 있을 수 있는 그림 수다. 3 은 읽는 중, 캡처가 쥔 것, 인코딩 중인 것이다 (구현 가정). 기본 설정의 파일 채널은 15 개, 1920x1080 에서 47 MB 다 |
-| 크기가 다른 요청 | 쉬는 버퍼의 크기가 다르면 그 버퍼를 놓고 새로 잡는다 |
-| 풀보다 오래 사는 버퍼 | 삭제자는 풀을 약한 참조로 본다. 풀이 먼저 사라졌으면 버퍼는 그냥 해제된다 |
-| 실패 | 메모리를 잡지 못하면 `std::bad_alloc`. 고치기 전의 `make_shared` 와 같다 |
-| 적용하지 않은 곳 | 카메라 (`OpenCvCameraDevice`, `CcapCameraDevice`). 색 변환이 함께 있는 경로이고 그 경로에서는 재지 않았다 |
-| 설정 키 | 없음. 상한은 위의 기존 키에서 계산한다 |
+| Responsibility | Lends byte buffers of the same size and takes them back when the last reference disappears |
+| Provides | `acquire(byteCount)`: a buffer of that size. The content is unspecified and the receiver overwrites all of it. `get_stats()`: the number newly allocated, the number reused, the number released without being taken back, the number of idle buffers |
+| How buffers are taken back | A buffer goes out as a `shared_ptr`. When the reference count becomes 0, the deleter puts the buffer into the pool. A picture leaves the reading thread and passes through the capture and encode threads, so the thread on which the last reference disappears is not fixed |
+| Why buffers are not overwritten while in use | Only a buffer whose reference count became 0 enters the pool. A picture that someone holds does not go out again |
+| Thread | Called from several threads. The list of idle buffers is protected by one mutex. The work done while locked is putting one pointer into the list or taking one out, 30 times per second per channel. Allocation and release are done outside the lock |
+| Ceiling (P5) | Up to `idleLimit` idle buffers are kept. Beyond that, the buffer is not taken back and its memory is released. This does not drop data, so no log is written and only the count is kept |
+| Value of the ceiling | Per channel, `queue.frame_sets` + the number of read-ahead pictures (`capture.read_ahead_frames` for a file, `capture.jitter_buffer_frames` for a stream) + 3. This is the number of pictures that can be alive at the same time in one channel. The 3 are the one being read, the one held by capture, and the one being encoded (an implementation assumption). A file channel with the default configuration has 15, which is 47 MB at 1920x1080 |
+| A request of a different size | If the size of the idle buffer differs, that buffer is released and a new one is allocated |
+| A buffer that outlives the pool | The deleter sees the pool through a weak reference. If the pool disappeared first, the buffer is simply freed |
+| Failure | `std::bad_alloc` if memory cannot be allocated. This is the same as `make_shared` before the fix |
+| Where it is not applied | Cameras (`OpenCvCameraDevice`, `CcapCameraDevice`). That path includes color conversion and it was not measured on that path |
+| Configuration key | None. The ceiling is calculated from the existing keys above |
 
-### 4.19 한 묶음의 채널들은 함께 인코딩한다
+### 4.19 The channels of one set are encoded together
 
-인코딩 단계는 검증을 통과한 묶음 하나의 그림들을 채널마다의 스레드에서 동시에 인코딩하고, 모두 끝난 뒤에 다음 묶음으로 간다 (`EncoderGroup`. 사용자 결정 2026-12-27: 함께 끝내기, 새 큐 없음). 고치기 전에는 인코딩 스레드 하나가 채널 0 부터 차례로 인코딩했다.
+The encode stage encodes the pictures of one set that passed verification at the same time on per-channel threads, and moves to the next set after all of them finish (`EncoderGroup`. user decision 2026-12-27: finish together, no new queue). Before the fix, one encode thread encoded the channels in turn, starting from channel 0.
 
-채널들의 인코더는 서로 상태를 나누지 않는다. 채널마다 인코더가 하나이고 입력 그림도 따로다. 순서대로 해야 할 이유가 없는 일을 한 스레드가 차례로 하면 묶음 하나에 드는 시간이 채널 수만큼 더해진다. 나눠서 동시에 하고 한 곳에서 모으는 구조 (fork-join) 로 바꾸면 묶음 하나의 시간은 가장 오래 걸린 채널의 시간이 된다.
+The encoders of the channels do not share state with each other. There is one encoder per channel and the input pictures are separate too. If one thread does in turn work that has no reason to be done in order, the time for one set is added up by the number of channels. With a structure that splits the work, does it at the same time and gathers it in one place (fork-join), the time for one set becomes the time of the channel that took the longest.
 
-| 항목 | 내용 |
+| Item | Content |
 | --- | --- |
-| 책임 | 채널마다 인코더 하나와 스레드 하나를 쥐고, 한 묶음의 그림을 각자의 스레드에서 인코딩한 뒤 모두 끝나면 돌아온다 |
-| 제공 | `encodeSet(jobs, outputs)`: 채널별 패킷. 하나라도 실패하면 false. `stop()`: 스레드를 끝냄. `flush(channel, output)`, `closeAll()`: 스레드를 끝낸 뒤 부르는 쪽 스레드에서 |
-| 스레드 | 채널마다 1 개. 인코더는 그 스레드에서만 쓰인다. `IEncoder` 의 "한 스레드에서만" 이라는 조건을 스레드를 고정해 지킨다. 락을 쥔 채 인코딩하지 않는다 |
-| 일을 넘기는 방법 | 큐가 없다. 채널마다 자리 하나에 이번 묶음의 일을 놓고 조건 변수로 깨운다. 부른 쪽은 남은 일이 0 이 될 때까지 기다린다. 자리가 하나뿐이라 쌓이지 않는다 (P5) |
-| 순서 | 묶음은 한 번에 하나다. 채널 안에서 그림의 순서가 바뀌지 않는다. 패킷은 모두 끝난 뒤 채널 번호 순으로 패킷 큐에 넣는다. 고치기 전과 같은 순서다 |
-| 밀릴 때 | 인코딩이 느리면 프레임 큐가 차고 가장 오래된 프레임을 버린다. 고치기 전과 같다 (4.4 절). 새 큐를 두지 않았으므로 지연이 숨을 곳이 늘지 않는다 |
-| 실패 | 인코더가 false 를 돌려주거나 예외를 던지면 그 묶음의 `encodeSet` 이 false 다. 다른 채널의 일은 끝까지 기다린다. 인코딩 단계는 고치기 전처럼 예외로 끝난다. 스레드 밖으로 예외를 내보내지 않는다 |
-| P3 | 일에 적힌 채널 번호가 범위 밖이거나 한 묶음에 두 번 나오면 아무것도 인코딩하지 않고 false |
-| 설정 키 | 없음. `encoder.threads` (인코더 하나가 안에서 쓰는 스레드 수) 의 기본값은 그대로다. 0, 1, 2 를 재서 권장값을 `docs/experiments` 30 절에 적는다 (사용자 결정 2026-12-27) |
+| Responsibility | Holds one encoder and one thread per channel, encodes the pictures of one set on their own threads, and returns when all of them finish |
+| Provides | `encodeSet(jobs, outputs)`: packets per channel. false if even one fails. `stop()`: ends the threads. `flush(channel, output)`, `closeAll()`: on the caller's thread, after the threads have ended |
+| Thread | 1 per channel. An encoder is used only on that thread. The "one thread only" condition of `IEncoder` is kept by pinning the thread. Encoding is not done while holding a lock |
+| How work is handed over | There is no queue. The work of the current set is placed in one slot per channel and the thread is woken with a condition variable. The caller waits until the remaining work becomes 0. There is only one slot, so nothing accumulates (P5) |
+| Order | One set at a time. The order of pictures within a channel does not change. Packets are put into the packet queue in channel number order after all of them finish. This is the same order as before the fix |
+| When it falls behind | If encoding is slow, the frame queue fills and the oldest frame is dropped. This is the same as before the fix (section 4.4). No new queue was added, so there is no additional place for delay to hide |
+| Failure | If an encoder returns false or throws an exception, `encodeSet` for that set is false. The work of the other channels is waited for to the end. The encode stage ends with an exception as before the fix. No exception is let out of a thread |
+| P3 | If a channel number written in a job is out of range or appears twice in one set, nothing is encoded and the result is false |
+| Configuration key | None. The default of `encoder.threads` (the number of threads one encoder uses internally) is unchanged. 0, 1 and 2 are measured and the recommended value is written in `docs/experiments` section 30 (user decision 2026-12-27) |
 
-기다리는 스레드가 일하는 스레드보다 많아질 수 있다. `encoder.threads` 가 0 이면 x264 가 인코더마다 스레드를 여러 개 만들고, 채널 넷이 동시에 돌면 그 수가 코어 수를 넘는다. 스레드가 코어보다 많으면 문맥 전환이 늘 뿐 일은 빨라지지 않으므로 값을 재서 정한다.
+The waiting threads can outnumber the working threads. If `encoder.threads` is 0, x264 creates several threads per encoder, and when four channels run at the same time that number exceeds the number of cores. When there are more threads than cores, context switches only increase and the work does not get faster, so the value is decided by measurement.
 
-잰 결과 (`docs/experiments` 30 절, 조건마다 60 초 한 번):
+Measured result (`docs/experiments` section 30, one 60 second run per condition):
 
-| 조건 | 차례로 | 함께 |
+| Condition | In turn | Together |
 | --- | --- | --- |
-| 1920x1080 넷, `encoder.threads` 1, Windows PC | 프레임 2,639 장 버림 | 버림 없음, 메모리 780 MB |
-| 1920x1080 넷, `encoder.threads` 1, Linux PC | 프레임 4,144 장 버림 | 버림 없음, 메모리 845 MB |
-| 1920x1080 넷, `encoder.threads` 0 | 버림 없음, 1,691 MB 와 2,338 MB | 버림 없음, 1,699 MB 와 2,338 MB |
-| 4K 넷, `encoder.threads` 1, Windows PC | 프레임 3,729 장 버림 | 버림 없음, 메모리 1,498 MB |
-| 4K 넷, `encoder.threads` 0, Linux PC (코어를 다 씀) | 묶음 306 개 저장, 놓친 눈금 783 | 묶음 516 개 저장, 놓친 눈금 1,426 |
+| Four 1920x1080, `encoder.threads` 1, Windows PC | 2,639 frames dropped | Nothing dropped, memory 780 MB |
+| Four 1920x1080, `encoder.threads` 1, Linux PC | 4,144 frames dropped | Nothing dropped, memory 845 MB |
+| Four 1920x1080, `encoder.threads` 0 | Nothing dropped, 1,691 MB and 2,338 MB | Nothing dropped, 1,699 MB and 2,338 MB |
+| Four 4K, `encoder.threads` 1, Windows PC | 3,729 frames dropped | Nothing dropped, memory 1,498 MB |
+| Four 4K, `encoder.threads` 0, Linux PC (all cores used) | 306 sets stored, 783 missed ticks | 516 sets stored, 1,426 missed ticks |
 
-- 인코더가 이미 여러 스레드를 쓰고 코어가 남으면 (`encoder.threads` 0 이나 2) 함께 인코딩해서 얻는 것이 없다. 얻는 것은 인코더마다 스레드 하나만 줄 수 있게 된 것이다. 그때 메모리가 절반 아래로 준다.
-- 코어를 다 쓰는 장비에서는 잃는 자리가 프레임 큐에서 캡처 스레드로 옮겨 간다. 인코딩 스레드가 코어를 다 쓰면 캡처 스레드가 눈금에 깨어나지 못한다. 저장한 묶음은 같거나 많았지만, 이 구조가 부족한 CPU 를 메우지는 않는다.
-- 채널 하나의 인코딩 시간은 줄지 않는다. Linux PC 에서 4K 하나에 스레드 하나는 함께 인코딩해도 따라가지 못했다.
-- 권장: 1920x1080 넷은 `encoder.threads` 1. 기본값은 0 그대로다 (사용자 결정 2026-12-27).
+- If the encoder already uses several threads and cores are left over (`encoder.threads` 0 or 2), nothing is gained by encoding together. The gain is that each encoder can now be given only one thread. In that case memory falls below half.
+- On a machine that uses all cores, the place where data is lost moves from the frame queue to the capture threads. When the encode threads use all the cores, the capture threads cannot wake up on the tick. The stored sets were the same or more, but this structure does not make up for insufficient CPU.
+- The encode time of one channel does not decrease. On the Linux PC, one thread for one 4K channel could not keep up even when encoding together.
+- Recommendation: `encoder.threads` 1 for four 1920x1080 channels. The default stays 0 (user decision 2026-12-27).
 
-### 4.20 눈금을 기다리는 방법은 설정으로 고른다
+### 4.20 The way to wait for a tick is chosen by configuration
 
-캡처 스레드가 눈금을 기다리는 방법은 두 가지이고 `capture.tick_wait` 로 고른다 (사용자 결정 2026-12-27). 기본값은 지금까지의 방법인 `spin` 이다. 스레드의 우선순위는 설정으로 바꾸지 않는다 (같은 결정).
+There are two ways for a capture thread to wait for a tick, and `capture.tick_wait` chooses between them (user decision 2026-12-27). The default is `spin`, the way used until now. Thread priority is not changed by configuration (same decision).
 
-기다리는 방법은 둘 중 하나를 치르는 선택이다. 잠들어 기다리면 (blocking) 그동안 코어를 쓰지 않지만, 깨어날 때 스케줄러가 스레드를 다시 코어에 올려야 한다. 그 시간은 타이머의 해상도와 그 순간 코어를 쓰고 있던 스레드에 달려 있고, 스레드마다 다르다. 코어를 쥔 채 기다리면 (busy waiting) 깨어나는 일이 없으므로 신호를 본 즉시 움직이지만, 기다리는 동안 그 코어는 다른 일을 하지 못한다. 기다리는 시간이 문맥 전환 한 번보다 짧을 때에만 쥐고 기다리는 쪽이 이득이라는 것이 스핀 락의 기준이다. 이 프로그램은 둘을 섞어 쓴다. 눈금 2 ms 전까지는 잠들고, 마지막 2 ms 만 쥐고 기다린다 (4.11 절).
+The way to wait is a choice of which of two costs to pay. Waiting asleep (blocking) does not use a core in the meantime, but on wake-up the scheduler has to put the thread back on a core. That time depends on the resolution of the timer and on the thread that was using the core at that moment, and it differs from thread to thread. Waiting while holding the core (busy waiting) involves no wake-up, so the thread moves as soon as it sees the signal, but that core cannot do other work while it waits. The criterion of a spin lock is that waiting while holding the core pays off only when the waiting time is shorter than one context switch. This program mixes the two. It sleeps until 2 ms before the tick and waits while holding the core only for the last 2 ms (section 4.11).
 
-| 값 | 캡처 스레드 | 신호 스레드 | 치르는 것 |
+| Value | Capture thread | Trigger thread | What is paid |
 | --- | --- | --- | --- |
-| `spin` (기본) | 눈금 2 ms 전에 깨어나 풀릴 때까지 코어를 쥐고 기다린다 | 눈금 2 ms 전에 캡처 스레드를 깨우고, 눈금까지 코어를 쥐고 기다렸다가 값 하나를 써서 푼다 | 눈금마다 스레드 (채널 수 + 1) 개가 2 ms 씩 코어를 쓴다. 30 fps 에서 스레드마다 코어의 6 % |
-| `sleep` | 풀릴 때까지 조건 변수에서 잠든다 | 눈금 시각까지 잠들었다가 조건 변수로 모두를 깨운다 | 깨어나는 시간이 스레드마다 다르다. 그 차이가 채널 간 타임스탬프 차이에 그대로 들어간다 |
+| `spin` (default) | Wakes up 2 ms before the tick and waits while holding the core until it is released | Wakes the capture threads 2 ms before the tick, waits while holding the core until the tick, then releases them by writing one value | On every tick, (number of channels + 1) threads each use a core for 2 ms. At 30 fps that is 6 % of a core per thread |
+| `sleep` | Sleeps on a condition variable until it is released | Sleeps until the tick time, then wakes all of them with the condition variable | The wake-up time differs from thread to thread. That difference goes directly into the timestamp offset between channels |
 
-| 항목 | 내용 |
+| Item | Content |
 | --- | --- |
-| 같은 것 | 눈금 하나에 한 번 풀림, 지나간 눈금은 내주지 않음, 준비되지 않은 채널을 `capture.release_wait_ms` 까지 기다림, 한도를 넘으면 빼고 풀고 셈, 정지하면 기다리던 스레드가 모두 깨어남 |
-| 설정 키 | `capture.tick_wait`: `spin` (기본), `sleep`. 다른 값은 시작을 거절한다 |
-| 락 | `sleep` 은 푸는 값을 락을 쥐고 바꾼 뒤 알린다. 락 없이 바꾸면 조건을 확인하고 잠들기 직전의 스레드가 알림을 놓친다 (lost wakeup) |
-| 측정 | 두 값을 두 장비에서 쟀다 (`docs/experiments` 31 절). 아래 표 |
-| 앞선 결정 | 2026-12-07 의 "스핀 실험은 하지 않는다" 는 결정을 이 결정 (2026-12-27) 이 바꿨다 |
+| What is the same | One release per tick, a tick that has passed is not handed out, a channel that is not ready is waited for up to `capture.release_wait_ms`, when the limit is exceeded the channel is excluded, the others are released and it is counted, and on stop every waiting thread wakes up |
+| Configuration key | `capture.tick_wait`: `spin` (default), `sleep`. Any other value refuses the start |
+| Lock | `sleep` changes the release value while holding the lock and then notifies. If it were changed without the lock, a thread that has checked the condition and is just about to sleep would miss the notification (lost wakeup) |
+| Measurement | Both values were measured on two machines (`docs/experiments` section 31). See the table below |
+| Earlier decision | This decision (2026-12-27) changed the decision of 2026-12-07 that "the spin experiment is not done" |
 
-잰 값은 다음과 같다. 1920x1080 넷, 240 초, 값마다 두 번이고 범위로 적었다.
+The measured values are as follows. Four 1920x1080 channels, 240 seconds, two runs per value, written as ranges.
 
-| 장비 | `tick_wait` | 탈락 | 채널 간 최악 (us) | 눈금보다 늦은 최악 (us) | 평균 코어 |
+| Machine | `tick_wait` | Rejected | Worst between channels (us) | Worst lateness after the tick (us) | Average cores |
 | --- | --- | --- | --- | --- | --- |
 | Windows PC | `spin` | 0 | 99~216 | 218~281 | 2.42 |
 | Windows PC | `sleep` | 0 | 200~316 | 2,115~2,494 | 2.26~2.27 |
 | Linux PC | `spin` | 0 | 8~12 | 14~20 | 7.11~7.13 |
 | Linux PC | `sleep` | 0 | 127~131 | 247~254 | 6.84~6.85 |
 
-- 이론이 말한 대로 나왔다. `sleep` 은 0.15~0.28 코어를 덜 쓰고, 그 값으로 깨어나는 시간을 치른다. 눈금보다 늦는 정도가 Linux PC 에서 열 배, Windows 에서 여덟 배 넘게 늘었다.
-- 판정이 보는 채널 간 차이도 늘었지만 (Linux PC 12 us 에서 131 us) 허용값 2,000 us 안이다. 잰 범위에서는 `sleep` 도 탈락이 없다.
-- 기본값은 `spin` 으로 둔다. 허용값까지의 여유가 더 크고, 드는 코어는 두 장비 모두 남는다. 코어가 모자라 인코딩이 밀리는 장비에서는 `sleep` 을 권한다. 부하가 큰 조건과 1 시간 실행으로는 `sleep` 을 재지 않았다.
+- The result came out as the theory said. `sleep` uses 0.15~0.28 fewer cores and pays for that with wake-up time. The lateness after the tick grew more than ten times on the Linux PC and more than eight times on Windows.
+- The offset between channels, which the verdict looks at, also grew (from 12 us to 131 us on the Linux PC), but it is within the allowed value of 2,000 us. In the measured range, `sleep` also has no rejected sets.
+- The default is kept as `spin`. The margin to the allowed value is larger, and the cores it costs are left over on both machines. On a machine where encoding falls behind for lack of cores, `sleep` is recommended. `sleep` was not measured under heavy load conditions or in a 1 hour run.
 
-### 4.21 탈락한 묶음을 버릴지 저장할지는 설정으로 고른다
+### 4.21 Whether a rejected set is dropped or stored is chosen by configuration
 
-판정에서 탈락한 묶음을 어떻게 할지는 `sync.rejected_set` 으로 고른다 (사용자 결정 2026-12-27). 기본값은 지금까지와 같은 `drop` 이다. 과제 3.3 의 "타임스탬프 검증 후 인코딩" 을 그대로 따른다.
+What to do with a set rejected by the verdict is chosen by `sync.rejected_set` (user decision 2026-12-27). The default is `drop`, the same as until now. It follows "encoding after timestamp verification" of the assignment 3.3 as written.
 
-`drop` 은 채널 하나의 문제를 모든 채널의 손실로 키운다. 채널 하나가 눈금을 놓치면 멀쩡한 나머지 채널의 그림도 버린다. 채널이 N 개이고 채널마다 눈금을 놓칠 확률이 p 이면 묶음을 잃을 확률은 1 - (1 - p)^N 이고, p 가 작을 때 N p 에 가깝다. 채널이 넷이면 한 채널일 때의 네 배다. 버릴지 말지는 데이터를 쓰는 쪽의 사정이다. 판정 (기준) 과 그 뒤의 처리 (정책) 를 나누어, 판정은 그대로 두고 처리만 고르게 한다.
+`drop` enlarges the problem of one channel into a loss on all channels. If one channel misses a tick, the pictures of the remaining healthy channels are dropped too. With N channels and a probability p that each channel misses a tick, the probability of losing a set is 1 - (1 - p)^N, which is close to N p when p is small. With four channels it is four times that of one channel. Whether to drop or not is a matter for the side that uses the data. The verdict (the criterion) and the handling after it (the policy) are separated, so the verdict is left as it is and only the handling is chosen.
 
-`store` 는 검증되지 않은 데이터를 검증된 데이터와 같은 파일에 넣는다. 그래서 어느 눈금이 탈락했는지와 어느 채널이 저장되었는지를 반드시 함께 남긴다. 기록이 없으면 통과한 묶음과 구별할 수 없고, 채널이 빠진 눈금에서는 "모든 채널 파일의 k 번째 그림은 같은 눈금" 이라는 성질이 깨진 것을 알 수 없다.
+`store` puts unverified data into the same files as verified data. For that reason, which tick was rejected and which channels were stored are always recorded together. Without the record, such a set cannot be told apart from a set that passed, and at a tick where a channel is missing it cannot be known that the property "the k-th picture of every channel file is the same tick" is broken.
 
-| 항목 | 내용 |
+| Item | Content |
 | --- | --- |
-| 설정 키 | `sync.rejected_set`: `drop` (기본), `store`. 다른 값은 시작을 거절한다 |
-| `drop` | 탈락한 묶음은 인코딩하지 않는다. `unlocked.csv` 를 만들지 않는다 |
-| `store` | 탈락한 묶음에 있는 채널의 그림을 인코딩해 저장하고, 묶음마다 `unlocked.csv` 에 한 줄을 쓴다 |
-| `unlocked.csv` | 세션 폴더에 둔다. 열은 `tick, verdict, max_offset_us, stored_channels` (사용자 결정 2026-12-27) |
-| `verdict` 의 값 | `offset_exceeded` (채널은 다 있으나 2 ms 를 넘음), `incomplete_set` (채널이 빠짐). 구현이 정한 이름이다 |
-| `stored_channels` 의 값 | 인코딩한 채널 번호를 작은 것부터 `;` 로 이은 것. 예: `0;1;3`. 구분자는 구현이 정했다 |
-| 저장하지 않는 것 | 채널 번호가 범위 밖이거나 겹치는 묶음, 눈금이 섞인 묶음 (`tick_mismatch`). 인코더에 넘길 수 없다 (P3). 줄도 쓰지 않는다 |
-| 집계 | 판정의 집계 (`verified`, `locked`, `rejected`) 는 두 값에서 같다. 탈락했지만 저장한 묶음의 수는 `pipeline_status.unlockedStoredTotal` 과 인코딩 단계의 종료 로그에 있다. 상태 JSON 은 바뀌지 않는다 |
-| 키프레임 | 구간의 첫 그림을 키프레임으로 만드는 일을 채널마다 따로 센다. 구간의 첫 눈금에 빠진 채널은 그 구간에서 처음 인코딩되는 그림이 키프레임이 된다 |
-| 기록이 가는 길 | 인코딩 스레드가 판정 결과를 패킷 큐에 그 묶음의 패킷보다 먼저 넣고, 저장 스레드가 파일에 쓴다. 파일 쓰기는 저장 스레드에서만 한다 (P2). 새 큐는 없다. 패킷 큐가 넘치면 기록도 패킷처럼 버려지고 큐가 센다 (P5) |
-| 디스크에 내리는 때 | 구간 파일을 닫을 때와 끝날 때 (4.17 절과 같은 때). 줄마다 내리면 채널 하나가 죽은 동안 초당 30 번 내리게 되어 저장 스레드가 밀린다 |
-| 파일의 크기 | 모든 눈금이 탈락해도 한 줄이 40 바이트 안팎이라 한 시간에 4 MB 안팎이다. 상한은 두지 않았다 |
+| Configuration key | `sync.rejected_set`: `drop` (default), `store`. Any other value refuses the start |
+| `drop` | A rejected set is not encoded. `unlocked.csv` is not created |
+| `store` | The pictures of the channels present in a rejected set are encoded and stored, and one line per set is written to `unlocked.csv` |
+| `unlocked.csv` | It is placed in the session folder. The columns are `tick, verdict, max_offset_us, stored_channels` (user decision 2026-12-27) |
+| Values of `verdict` | `offset_exceeded` (all channels are present but 2 ms is exceeded), `incomplete_set` (a channel is missing). The names were chosen by the implementation |
+| Values of `stored_channels` | The encoded channel numbers joined with `;` from the smallest. Example: `0;1;3`. The separator was chosen by the implementation |
+| What is not stored | A set whose channel numbers are out of range or duplicated, and a set with mixed ticks (`tick_mismatch`). They cannot be handed to the encoder (P3). No line is written either |
+| Counts | The counts of the verdict (`verified`, `locked`, `rejected`) are the same for both values. The number of sets that were rejected but stored is in `pipeline_status.unlockedStoredTotal` and in the exit log of the encode stage. The status JSON does not change |
+| Keyframes | Making the first picture of an interval a keyframe is counted separately per channel. For a channel missing at the first tick of an interval, the first picture encoded in that interval becomes the keyframe |
+| The path the record takes | The encode thread puts the verdict result into the packet queue ahead of the packets of that set, and the store thread writes it to the file. File writing is done only on the store thread (P2). There is no new queue. If the packet queue overflows, the record is dropped like a packet and the queue counts it (P5) |
+| When it is flushed to disk | When an interval file is closed and at the end (the same times as section 4.17). Flushing per line would mean 30 flushes per second while one channel is dead, and the store thread would fall behind |
+| Size of the file | Even if every tick is rejected, one line is about 40 bytes, so it is about 4 MB per hour. No ceiling was set |
 
-### 4.22 채널 수는 도는 채로 바꾼다
+### 4.22 The number of channels is changed while running
 
-수집 중에 `set_channels` 를 받으면 파이프라인을 멈추지 않고 네 번째 채널 하나만 넣거나 뺀다 (사용자 결정 2026-12-27). 고치기 전에는 파이프라인 전체를 멈췄다가 다시 시작해서, 바뀌지 않는 세 채널도 정지와 시작 사이의 그림을 잃고 새 세션 폴더로 갈렸다. 수집기는 3 채널이나 4 채널만 받으므로 바뀌는 것은 언제나 마지막 채널 (번호 3) 하나다.
+When `set_channels` is received during collection, only the fourth channel is added or removed without stopping the pipeline (user decision 2026-12-27). Before the fix, the whole pipeline was stopped and restarted, so the three channels that did not change also lost the pictures between the stop and the start and were split into a new session folder. The collector accepts only 3 or 4 channels, so what changes is always the last channel (number 3) alone.
 
-한 부분을 바꾸는 일이 그와 무관한 부분의 가용성을 해쳐서는 안 된다. 그러려면 바뀌는 시점을 모든 스레드가 같은 값으로 알아야 한다. 스레드마다 "지금부터" 를 따로 읽으면 어떤 눈금은 캡처 스레드가 세 채널로, 판정이 네 채널로 본다. 그래서 바꾸는 시각이 아니라 바꾸는 **눈금 번호**를 하나 정하고, 캡처, 신호, 묶음 조립, 판정, 인코딩이 모두 눈금 번호로 채널 수를 묻는다 (`ChannelPlan`). 눈금 번호는 프레임에 실려 단계를 따라가므로, 큐에 얼마나 밀려 있든 같은 눈금은 어디서나 같은 채널 수로 처리된다. 분산 시스템에서 설정을 바꿀 때 시각이 아니라 순번 (epoch) 으로 경계를 정하는 것과 같은 방법이다.
+Changing one part must not harm the availability of the parts unrelated to it. For that, every thread has to know the moment of the change as the same value. If each thread reads "from now" separately, some tick is seen as three channels by the capture threads and as four channels by the verdict. So one **tick number** of the change is fixed instead of a time of the change, and capture, trigger, set assembly, verdict and encode all ask for the number of channels by tick number (`ChannelPlan`). The tick number is carried in the frame and follows it through the stages, so however much is backed up in the queues, the same tick is processed with the same number of channels everywhere. This is the same method as fixing a boundary by a sequence number (epoch) instead of a time when a configuration is changed in a distributed system.
 
-| 항목 | 내용 |
+| Item | Content |
 | --- | --- |
-| 책임 (`ChannelPlan`) | 눈금 번호마다의 채널 수를 답한다. 바뀜은 "이 눈금부터 N 개" 로 적는다 |
-| 경계 눈금 | 신호 스레드의 락 안에서 정한다: 지금 깨워 둔 눈금의 다음 눈금 (`TickTrigger::scheduleChannelCount`). 눈금 번호를 내주는 것은 신호 스레드 하나뿐이므로, 아직 누구에게도 내주지 않은 눈금을 틀림없이 고를 수 있는 곳도 그곳뿐이다. 신호 스레드는 눈금을 깨울 때 같은 락 안에서 그 눈금의 채널 수를 읽는다. 그래서 여유 눈금 같은 어림값이 없다. 앞의 바뀜과 같은 눈금이 되면 한 눈금 뒤로 민다 |
-| 경계의 판정 | 경계 눈금의 묶음부터 새 채널 수로 판정한다 (사용자 결정 2026-12-27) |
-| 뺄 때 | 채널 3 의 캡처 스레드는 경계 눈금을 기다리다가 "이 눈금에는 네 채널이 없다" 는 답을 받고 입력을 닫고 끝난다. 준비된 스레드로 세지 않으므로 신호 스레드는 경계부터 세 스레드만 기다린다. 인코딩 스레드는 경계 묶음을 만나면 채널 3 의 인코더 스레드를 끝내고 인코더가 쥔 패킷을 내보낸 뒤 인코더를 닫고 (`EncoderGroup::detach`), 저장 스레드에 "채널 3 의 파일을 닫아라" 를 패킷 큐로 보낸다 (`queued_packet::endOfChannel`). 저장 스레드는 그 파일을 닫고 색인에 적는다. 이 표시는 큐에 자리가 날 때까지 기다렸다가 넣는다 |
-| 넣을 때 | 채널 3 의 입력을 새 캡처 스레드에서 열고 첫 그림을 쥔다 (웹캠은 몇 초 걸린다). 그동안 세 채널은 그대로 돈다. 첫 그림을 쥔 뒤에 경계 눈금을 정한다. 그 전에는 신호 스레드가 이 채널을 기다리지 않는다. 인코딩 스레드는 경계 묶음을 만나면 채널 3 의 인코더를 새로 열고 스레드를 붙인다 (`EncoderGroup::attach`). 첫 그림은 새 파일의 첫 키프레임이 된다. 앞서 빠졌던 채널이 다시 들어오면 인코더도 파일도 새것이다 |
-| 넣기가 실패하면 | 입력이 열리지 않거나, 그림 크기나 첫 그림이 없거나, 입력이 예외를 던지면 경계를 정하지 않는다. 세 채널은 그대로 돈다. 실패를 기록하고 (P4), 주 스레드가 다음 순찰에서 알아채 (`takeChannelChangeFailure`) 제어 상태의 채널 수를 3 으로 되돌린다 (`channel_change_failed` 액션). 들어온 뒤의 실패는 다른 채널의 실패와 같이 수집을 끝낸다 |
-| 바뀌지 않는 것 | 세션 폴더, 채널 0~2 의 파일과 인코더, 눈금 번호, 누적 집계. 명령과 상태 JSON 의 형식 |
-| 바뀌는 것 | 수집 중의 `set_channels` 는 정지와 시작을 하지 않는다. 상태 JSON 의 `channels` 는 요청한 순간부터 새 채널 수다. 프레임 큐의 상한은 설정한 채널 수 (`capture.channels` 의 길이) 로 센다: `queue.frame_sets` × 설정한 채널 수 |
-| 스레드와 락 | `ChannelPlan` 은 짧은 락 하나로 지킨다. 락을 쥔 채 기다리거나 입출력을 하지 않는다. 바뀜은 신호 스레드의 락을 쥔 채로만 적는다. 락의 순서는 신호 스레드의 락, 그 다음 `ChannelPlan` 의 락이고 반대 순서는 없다. 적는 스레드는 주 스레드 (뺄 때) 와 들어오는 채널의 캡처 스레드 (넣을 때) 다 |
-| 상한 (P5) | 기억하는 바뀜은 8 개. 넘으면 가장 오래된 것을 잊는다. 그 눈금은 이미 처리가 끝났다 |
-| P3 | 채널 수는 3 또는 4, 설정한 채널 수 이하. 그 밖은 거절한다. 같은 수는 할 일이 없다. 큐를 건너온 채널 번호는 쓰기 전에 그 눈금의 채널 수와 견준다: 빠진 채널의 그림이 든 묶음은 탈락시키고 저장하지도 않으며, 없는 채널의 닫기 표시는 거절하고 센다 |
-| 한 번에 하나 | 넣은 채널이 첫 그림을 쥘 때까지는 다음 변경을 거절하고 기록한다 (`reason=change_in_progress`). 제어 상태는 수집기가 가진 채널 수로 되돌아간다 |
-| 시작하는 중 | 입력을 여는 중이라 눈금이 아직 없으면, 주 스레드는 눈금이 시작될 때까지 기다렸다가 바꾼다. 시작이 실패했거나 정지 중이면 기다리지 않고 거절한다. 주 스레드는 `stop` 에서도 이렇게 기다린다 (4.10 절) |
-| 빠진 채널의 스레드 | 빠진 채널의 캡처 스레드는 경계 눈금에서 끝난다. 그 자리에 다시 채널을 넣을 때 주 스레드가 그 스레드의 끝을 기다린다. 스레드 자리는 설정한 채널 수만큼만 있고 늘지 않는다 (P5) |
-| 큐에 남은 것 | 바꾸는 순간 프레임 큐와 패킷 큐에 남아 있던 것은 그대로 처리된다. 묶음은 자기 눈금의 채널 수로 판정되므로, 경계 앞의 네 채널 묶음과 경계 뒤의 세 채널 묶음이 큐에 섞여 있어도 각각 온전한 묶음이다 |
-| 멈춰 있을 때 | 고치기 전과 같다. 다음 시작이 그 채널 수로 시작한다 |
+| Responsibility (`ChannelPlan`) | Answers the number of channels for each tick number. A change is recorded as "N channels from this tick" |
+| Boundary tick | It is fixed inside the lock of the trigger thread: the tick after the tick that has been woken now (`TickTrigger::scheduleChannelCount`). Only the trigger thread hands out tick numbers, so that is also the only place that can pick, without fail, a tick that has not yet been handed out to anyone. When the trigger thread wakes a tick, it reads the number of channels of that tick inside the same lock. So there is no approximate value such as a margin of ticks. If it falls on the same tick as the previous change, it is pushed back by one tick |
+| Verdict at the boundary | Sets are judged with the new number of channels starting from the set of the boundary tick (user decision 2026-12-27) |
+| When removing | The capture thread of channel 3, while waiting for the boundary tick, receives the answer "there is no fourth channel at this tick", closes its input and ends. It is not counted as a ready thread, so the trigger thread waits for only three threads from the boundary. When the encode thread meets the boundary set, it ends the encoder thread of channel 3, emits the packets held by the encoder, closes the encoder (`EncoderGroup::detach`), and sends "close the file of channel 3" to the store thread through the packet queue (`queued_packet::endOfChannel`). The store thread closes that file and writes it to the index. This marker is put in after waiting until the queue has room |
+| When adding | The input of channel 3 is opened on a new capture thread, which holds the first picture (a webcam takes a few seconds). During that time the three channels keep running as they are. The boundary tick is fixed after the first picture is held. Before that, the trigger thread does not wait for this channel. When the encode thread meets the boundary set, it opens a new encoder for channel 3 and attaches a thread (`EncoderGroup::attach`). The first picture becomes the first keyframe of a new file. When a channel that was removed earlier comes back, both the encoder and the file are new |
+| If adding fails | If the input does not open, if there is no picture size or no first picture, or if the input throws an exception, no boundary is fixed. The three channels keep running as they are. The failure is recorded (P4), and the main thread notices it on its next patrol (`takeChannelChangeFailure`) and returns the number of channels in the control state to 3 (the `channel_change_failed` action). A failure after the channel has come in ends collection, like a failure of any other channel |
+| What does not change | The session folder, the files and encoders of channels 0~2, the tick numbers, the cumulative counts. The format of the commands and of the status JSON |
+| What changes | `set_channels` during collection does not stop and start. `channels` in the status JSON is the new number of channels from the moment of the request. The ceiling of the frame queue is counted with the configured number of channels (the length of `capture.channels`): `queue.frame_sets` × the configured number of channels |
+| Threads and locks | `ChannelPlan` is protected by one short lock. Nothing waits or does input or output while holding the lock. A change is recorded only while holding the lock of the trigger thread. The lock order is the lock of the trigger thread, then the lock of `ChannelPlan`, and there is no reverse order. The threads that record are the main thread (when removing) and the capture thread of the incoming channel (when adding) |
+| Ceiling (P5) | 8 changes are remembered. Beyond that, the oldest is forgotten. Processing of that tick has already finished |
+| P3 | The number of channels is 3 or 4, and at most the configured number of channels. Anything else is refused. The same number has nothing to do. A channel number that crossed a queue is compared with the number of channels of that tick before it is used: a set containing a picture of a removed channel is rejected and not stored either, and a close marker for a channel that does not exist is refused and counted |
+| One at a time | Until the added channel holds its first picture, the next change is refused and recorded (`reason=change_in_progress`). The control state returns to the number of channels the collector has |
+| While starting | If there is no tick yet because the inputs are being opened, the main thread waits until the ticks start and then makes the change. If the start failed or a stop is in progress, it refuses without waiting. The main thread waits this way in `stop` too (section 4.10) |
+| Thread of a removed channel | The capture thread of a removed channel ends at the boundary tick. When a channel is added to that slot again, the main thread waits for that thread to end. There are only as many thread slots as the configured number of channels and they do not grow (P5) |
+| What is left in the queues | What was left in the frame queue and the packet queue at the moment of the change is processed as it is. A set is judged with the number of channels of its own tick, so even if four-channel sets from before the boundary and three-channel sets from after the boundary are mixed in a queue, each is a complete set |
+| While stopped | The same as before the fix. The next start begins with that number of channels |
 
-확인한 것과 하지 않은 것은 다음과 같다.
+What was verified and what was not is as follows.
 
-- 가짜 입력 넷으로 도는 중에 하나를 빼고 40 묶음을 더 저장했다. 탈락이 늘지 않았고, 세션 폴더는 하나였고, 채널 0~2 의 패킷 수는 고정된 묶음 수와 같았다. 빠진 채널의 파일은 실행이 끝나기 전에 닫혀 색인에 올랐고 온전히 해독됐다.
-- 가짜 입력 셋으로 도는 중에 여는 데 400 ms 걸리는 입력을 넣었다. 여는 동안 세 채널이 묶음을 6 개 넘게 더 저장했고, 들어온 채널의 첫 파일은 키프레임으로 시작했다.
-- 열리지 않는 입력과 첫 읽기에서 예외를 던지는 입력을 넣었다. 세 채널은 그대로 돌았고, 실패가 한 번 보고됐고, 그 뒤에 넣은 정상 입력은 들어왔다.
-- 빼자마자 다시 넣기를 `spin` 과 `sleep` 두 값으로 했다. 거절 조건 여섯 가지 (시작 전, 3 미만, 자리 없음, 입력 없음, 넣는 중, 정지 뒤), 시작하는 중의 변경, 넣는 중의 정지를 시험했다.
-- 실제 파일 입력으로 `CollectorController` 를 4, 3, 4 로 바꿨다. 세션 폴더는 하나였다.
-- 서버와 브로커를 거친 `set_channels` 명령으로, 네 번째 채널을 파일, 웹캠, RTSP 스트림으로 바꿔 가며 3, 4, 3, 4 로 바꿨다 (Linux PC, `docs/experiments` 32.3 절). 세 번 모두 세션 폴더는 하나였고 나머지 세 채널은 묶음을 잃지 않았다. Windows 에서도 웹캠과 RTSP 스트림으로 같은 것을 했다. 웹캠 실행의 탈락 1 개는 카메라가 그림을 늦게 준 것이다.
+- While running with four fake inputs, one was removed and 40 more sets were stored. Rejected sets did not increase, there was one session folder, and the packet counts of channels 0~2 equaled the fixed number of sets. The file of the removed channel was closed and entered in the index before the run ended, and it decoded completely.
+- While running with three fake inputs, an input that takes 400 ms to open was added. During the open the three channels stored more than 6 additional sets, and the first file of the incoming channel started with a keyframe.
+- An input that does not open and an input that throws an exception on the first read were added. The three channels kept running as they were, the failure was reported once, and a normal input added after that came in.
+- Adding again right after removing was done with both values, `spin` and `sleep`. The six refusal conditions (before start, fewer than 3, no slot, no input, adding in progress, after stop), a change while starting, and a stop while adding were tested.
+- With real file inputs, `CollectorController` was changed to 4, 3, 4. There was one session folder.
+- With `set_channels` commands that went through the server and the broker, the number was changed to 3, 4, 3, 4 while the fourth channel was switched among a file, a webcam and an RTSP stream (Linux PC, `docs/experiments` section 32.3). In all three runs there was one session folder and the other three channels lost no sets. The same was done on Windows with a webcam and an RTSP stream. The 1 rejected set of the webcam run was caused by the camera delivering a picture late.
 
-### 4.23 디스크 사용률이 한도에 이르면 저장을 멈춘다
+### 4.23 Storing stops when disk usage reaches the limit
 
-디스크가 가득 차기 전에 저장을 멈춘다 (사용자 결정 2026-12-28). 한도는 사용률 90 % 이고 `storage.disk_usage_stop_percent` 로 바꾼다. 멈추는 것은 저장뿐이고 수집, 판정, 상태 보고는 계속한다 (같은 결정, 4.16 절의 "저장만 멈춤" 과 같은 방향).
+Storing stops before the disk becomes full (user decision 2026-12-28). The limit is a usage of 90 % and is changed with `storage.disk_usage_stop_percent`. Only storing stops, and collection, the verdict and the status report continue (same decision, the same direction as "only storing stops" in section 4.16).
 
-가득 찬 디스크는 이 프로그램만의 문제가 아니다. 같은 디스크를 쓰는 다른 프로세스와 운영체제도 쓰지 못하게 되고, 파일 시스템은 빈 자리가 적을수록 조각이 늘어 느려진다. 공유 자원은 바닥나기 전에 쓰는 쪽이 스스로 물러서야 하고 (admission control), 그 기준은 자원이 바닥난 때 (`ENOSPC`) 가 아니라 그 앞의 수위 (high watermark) 여야 한다. 4.16 절의 실패 처리는 그대로 남는다. 한도는 디스크가 차는 것을 막고, 실패 처리는 그 밖의 이유로 쓰기가 실패할 때를 맡는다.
+A full disk is not a problem of this program alone. Other processes that use the same disk and the operating system also become unable to write, and a file system fragments more and slows down as free space shrinks. With a shared resource, the user of it has to step back on its own before it runs out (admission control), and the criterion has to be a level before that (high watermark), not the moment the resource runs out (`ENOSPC`). The failure handling of section 4.16 remains as it is. The limit prevents the disk from filling, and the failure handling covers the cases where a write fails for other reasons.
 
-| 항목 | 내용 |
+| Item | Content |
 | --- | --- |
-| 책임 (`DiskGuard`) | 새 파일을 열어도 되는지 답한다. 사용률이 한도 이상인 것을 한 번 보면 그 뒤로는 계속 안 된다고 답한다 |
-| 사용률 | (전체 크기 - 이 프로세스가 쓸 수 있는 빈 자리) / 전체 크기 를 퍼센트로 내고 소수는 버린다. 저장 폴더가 있는 디스크의 값이다. `df` 의 `Use%` 는 올림이라 1 이 클 수 있다. 구현이 정한 식이다 |
-| 설정 키 | `storage.disk_usage_stop_percent`: 0~100, 기본 90. 0 은 한도를 끈다. 그 밖의 값은 시작을 거절한다 (사용자 결정 2026-12-28) |
-| 확인하는 때 | 구간 파일을 열기 직전 (사용자 결정 2026-12-28). 비디오는 채널마다, 센서 파일도 같다. 쓰고 있던 구간은 끝까지 쓴다. 그래서 한도를 넘어 쓰는 양은 구간 하나의 크기까지다 |
-| 멈춘 뒤 | 새 파일을 열지 않는다. 패킷과 센서 행은 버리고 센다 (`write_failures`). 상태 JSON 의 `storing` 이 false 가 된다. 키프레임을 요청하지 않는다. 다시 저장하지 않을 것이기 때문이다 |
-| 다시 저장 | 저절로는 하지 않는다 (사용자 결정 2026-12-28). `stop` 뒤의 `start` 가 사용률을 다시 본다. 한도 근처에서 저장이 켜졌다 꺼졌다 하는 것 (thrashing) 을 이것으로 없앤다 |
-| 시작할 때 이미 한도 이상이면 | 수집은 시작하고 저장은 처음부터 하지 않는다. 세션 폴더와 색인 파일은 만들어진다 |
-| 사용률을 읽지 못하면 | 저장을 막지 않는다. 경고를 한 번 남긴다. 읽지 못한다는 이유로 멈추면 한도가 가용성을 해친다. 구현이 정한 것이다 |
-| 로그 | 멈출 때 `ERROR` 한 줄 (`storing stopped reason=disk_usage`, 사용률과 한도). 채널마다와 센서에서 한 줄씩이다 |
-| 스레드와 락 | 저장 스레드와 센서 스레드가 함께 쓴다. 상태는 `std::atomic<bool>` 하나이고 한 번 켜지면 꺼지지 않으므로 락이 필요 없다. 사용률을 읽는 호출은 블로킹이고 두 스레드 모두 파일 입출력의 전용 스레드다 (P2) |
-| 큐 | 없음 |
-| 수명 | `start` 마다 새로 만든다. 파이프라인과 센서 수집이 함께 쥔다 |
+| Responsibility (`DiskGuard`) | Answers whether a new file may be opened. Once it sees that usage is at or above the limit, it keeps answering no from then on |
+| Usage | (total size - free space available to this process) / total size, as a percentage with the fraction discarded. It is the value of the disk that holds the storage folder. `Use%` of `df` rounds up, so it can be larger by 1. The formula was chosen by the implementation |
+| Configuration key | `storage.disk_usage_stop_percent`: 0~100, default 90. 0 turns the limit off. Any other value refuses the start (user decision 2026-12-28) |
+| When it checks | Just before an interval file is opened (user decision 2026-12-28). For video it is per channel, and the same for the sensor file. The interval being written is written to the end. So the amount written beyond the limit is at most the size of one interval |
+| After stopping | No new file is opened. Packets and sensor rows are dropped and counted (`write_failures`). `storing` in the status JSON becomes false. No keyframe is requested, because storing will not resume |
+| Storing again | It does not happen by itself (user decision 2026-12-28). A `start` after a `stop` looks at the usage again. This removes storing switching on and off near the limit (thrashing) |
+| If usage is already at or above the limit at start | Collection starts and storing is not done from the beginning. The session folder and the index file are created |
+| If usage cannot be read | Storing is not blocked. A warning is logged once. If it stopped because usage cannot be read, the limit would harm availability. This was chosen by the implementation |
+| Log | One `ERROR` line when it stops (`storing stopped reason=disk_usage`, with the usage and the limit). One line per channel and one for the sensor |
+| Threads and locks | The store thread and the sensor thread use it together. The state is one `std::atomic<bool>`, and once it is set it is never cleared, so no lock is needed. The call that reads usage is blocking, and both threads are dedicated threads for file input and output (P2) |
+| Queue | None |
+| Lifetime | Created anew on every `start`. The pipeline and the sensor collection hold it together |
 
-확인한 것 (Linux PC, 2026-12-28, `docs/experiments` 33.2 절): 메모리 디스크를 89 % 까지 채우고 한도 90 으로 돌렸다. 세 번째 구간을 열 때 네 채널과 센서가 모두 `storing stopped reason=disk_usage usage_percent=90 limit_percent=90` 을 남기고 멈췄다. 그 뒤 50 초 동안 빈 자리는 789 MB 에서 줄지 않았고, 수집은 묶음 2,100 개까지 놓친 눈금 없이 이어졌다. 자리를 비우고 `stop`, `start` 를 보내자 새 세션은 처음부터 저장했다. Windows 에서는 1 GB NTFS 가상 디스크로 같은 실행을 했다 (2026-12-29, 33.3 절): 세 번째 구간을 열 때 `usage_percent=91` 로 멈췄고, 빈 자리는 89 MB 에서 줄지 않았고, 수집은 묶음 2,114 개까지 놓친 눈금 없이 이어졌고, `stop`, `start` 뒤에 새 세션이 처음부터 저장했다.
+What was verified (Linux PC, 2026-12-28, `docs/experiments` section 33.2): the memory disk was filled to 89 % and the run used a limit of 90. When the third interval was opened, all four channels and the sensor logged `storing stopped reason=disk_usage usage_percent=90 limit_percent=90` and stopped. For the 50 seconds after that, free space did not fall from 789 MB, and collection continued up to 2,100 sets with no missed tick. After space was freed and `stop`, `start` were sent, the new session stored from the beginning. On Windows the same run was done with a 1 GB NTFS virtual disk (2026-12-29, section 33.3): it stopped with `usage_percent=91` when the third interval was opened, free space did not fall from 89 MB, collection continued up to 2,114 sets with no missed tick, and after `stop`, `start` the new session stored from the beginning.
 
 ## 5. Safety and Security Design
 
-- 기구를 움직이는 출력이 없으므로 안전 상태 기계는 해당 없음.
-- 제어 명령은 `video/control` 로만 받는다. 모르는 명령과 범위를 벗어난 값은 거절하고 이유를 기록한다.
-- 브로커와 서버에 계정을 쓰지 않으므로 설정 파일에 비밀 값이 없다 (사용자 확인 2026-11-29).
-- 서버와 브로커의 연결에는 TLS 를 쓸 수 있다 (사용자 결정 2026-11-28, 범위는 2026-11-30). 주소가 `https://` 또는 `ssl://` 이면 TLS, `http://` 또는 `tcp://` 이면 평문이다. 평문 경로를 먼저 완성하고 TLS 를 그 위에 얹었다.
-- 검증은 서버 쪽 인증이다. 수집기와 서버는 상대의 인증서를 CA 파일 (`tls.ca_file`, `--tls-ca`) 로 확인하고, 인증서의 이름을 주소의 호스트와 맞춰 본다. 어느 하나라도 틀리면 연결하지 않고 전송 실패로 기록한다. 수집기 쪽 인증서와 계정은 쓰지 않는다.
-- 인증서는 `tools/make_test_certs.sh` 가 만드는 시험용 자체 서명 CA 의 것이다. 개인 키는 저장소에 넣지 않는다 (`certs/` 는 `.gitignore`). 단위 시험은 인증서를 실행 중에 임시 폴더에 만들어 쓴다.
-- 서버가 인증서나 키를 읽지 못하면 시작하지 않는다. 인증서만 있거나 키만 있는 실행 인자는 거절한다.
+- There is no output that moves a mechanism, so a safety state machine is not applicable.
+- Control commands are received only on `video/control`. Unknown commands and out-of-range values are refused and the reason is recorded.
+- No accounts are used for the broker and the server, so the configuration file holds no secret values (user confirmation 2026-11-29).
+- TLS can be used for the connections to the server and the broker (user decision 2026-11-28, scope 2026-11-30). If the address is `https://` or `ssl://` it is TLS, and if it is `http://` or `tcp://` it is plain text. The plain text path was completed first and TLS was laid on top of it.
+- Verification is server-side authentication. The collector and the server check the certificate of the peer with a CA file (`tls.ca_file`, `--tls-ca`) and match the name in the certificate against the host of the address. If either is wrong, no connection is made and it is recorded as a transmission failure. No collector-side certificate or account is used.
+- The certificates belong to the self-signed test CA that `tools/make_test_certs.sh` creates. Private keys are not put into the repository (`certs/` is in `.gitignore`). The unit tests create certificates in a temporary folder at run time and use them.
+- If the server cannot read the certificate or the key, it does not start. Run arguments with only the certificate or only the key are refused.
 
 ## 6. Communication Protocols
 
-| Protocol | Layout | Used by | 상태 |
+| Protocol | Layout | Used by | Status |
 | --- | --- | --- | --- |
-| 상태 JSON | 아래 표. 과제 3.4 의 예시에 필드를 더한 것 (사용자 결정 2026-11-29) | HTTP POST `/status`, MQTT `video/status` | HTTP 구현됨 |
-| 제어 JSON | `{"command":"start"}`, `{"command":"stop"}`, `{"command":"set_channels","count":3}` | HTTP POST `/control`, MQTT `video/control` | 구현됨 |
-| 서버 API | `docs/openapi.yaml` | `status_server` | 구현됨 |
-| 센서 CSV | 한 행에 `no,time,temperature,humidity,acceleration` (사용자 결정 2026-11-28, 2026-11-29). 입력에서는 `no` 가 숫자인지와 `time` 이 1~32 자인지만 보고 `time` 은 쓰지 않는다. 재생은 읽는 주기를 따른다. `#` 주석과 머리 행은 건너뜀. 행 길이 상한 256. 저장할 때는 `no` 가 세션 동안 이어지고 `time` 은 현지 시각, 값은 소수 둘째 자리 | `CsvSensorSource`, `SensorFileWriter` | 구현됨 |
+| Status JSON | The table below. The example of the assignment 3.4 with fields added (user decision 2026-11-29) | HTTP POST `/status`, MQTT `video/status` | HTTP implemented |
+| Control JSON | `{"command":"start"}`, `{"command":"stop"}`, `{"command":"set_channels","count":3}` | HTTP POST `/control`, MQTT `video/control` | implemented |
+| Server API | `docs/openapi.yaml` | `status_server` | implemented |
+| Sensor CSV | `no,time,temperature,humidity,acceleration` in one row (user decision 2026-11-28, 2026-11-29). On input, only whether `no` is a number and whether `time` is 1~32 characters are checked, and `time` is not used. Playback follows the reading period. `#` comments and the header row are skipped. Row length limit 256. When storing, `no` continues through the session, `time` is local time, and values have two decimal places | `CsvSensorSource`, `SensorFileWriter` | implemented |
 
-상태 JSON 의 필드는 다음과 같다. 받는 쪽은 모든 필드의 형과 범위를 검사하고, 맞지 않으면 이유와 함께 거절한다 (`parseStatusJson`).
+The fields of the status JSON are as follows. The receiver checks the type and range of every field and, if one does not fit, refuses with the reason (`parseStatusJson`).
 
-| 필드 | 형 | 정의 | 받을 때의 검사 |
+| Field | Type | Definition | Check on receipt |
 | --- | --- | --- | --- |
-| `collector_id` | 문자열 | 설정 파일의 수집기 이름 | 영문자, 숫자, `_`, `-` 로 1~64 자 |
-| `timestamp` | 문자열 | 상태를 만든 현지 시각 | `YYYY-MM-DD HH:MM:SS.mmm` |
-| `state` | 문자열 | `running` 또는 `stopped` | 두 값 중 하나 |
-| `target_fps` | 정수 | 설정한 공통 프레임 속도 | 20~30 |
-| `channel_status[]` | 배열 | 채널마다 하나 | 3~4 개 |
-| `channel_status[].id` | 정수 | 채널 번호. 0 부터 | 0~3 |
-| `channel_status[].fps` | 소수 1 자리 | 직전 상태 뒤에 캡처한 프레임 수를 경과 시간으로 나눈 값 | 0~1000 |
-| `channel_status[].queue_length` | 정수 | 그 채널의 인코딩 대기 프레임 수 | 음이 아닌 정수 |
-| `channel_status[].storing` | 불 | 그 채널이 지금 파일에 쓰이고 있으면 true. 쓰기가 실패한 뒤 다시 저장될 때까지 false (4.16 절, 사용자 결정 2026-12-27) | 불. 없으면 true 로 읽는다 |
-| `channel_status[].write_failures` | 정수 | 시작한 뒤 그 채널에서 저장하지 못한 패킷 수 (사용자 결정 2026-12-27) | 음이 아닌 정수. 없으면 0 으로 읽는다 |
-| `sync_status.max_offset_ms` | 소수 2 자리 | 직전 상태 뒤의 채널 간 시각 차이 최악값 | 0 이상 |
-| `sync_status.locked` | 불 | 직전 상태 뒤에 검증한 묶음이 있고 탈락이 없으면 true | 불 |
-| `sensor_status` | 객체 또는 null | 가장 최근 센서 표본. 소수 2 자리. 없으면 null | 숫자 셋 또는 null |
-| `stored_files` | 문자열 배열 | 최근에 닫은 파일. `세션 폴더/파일` 형태이고 오래된 것부터. 많아야 16 개 (과제 3.6, 사용자 결정 2026-11-29). 쓰는 중인 파일은 들어가지 않는다 | 16 개 이하, 각 1~255 자 |
-| `rejected_sets` | 정수 | 시작 이후 인코딩하지 않은 묶음 수. 2 ms 초과와 불완전한 묶음을 합침 | 음이 아닌 정수 |
-| `dropped_frames` | 정수 | 시작 이후 프레임 큐가 가득 차 버린 프레임 수 | 음이 아닌 정수 |
-| `dropped_packets` | 정수 | 시작 이후 패킷 큐가 가득 차 버린 패킷 수 | 음이 아닌 정수 |
+| `collector_id` | string | The collector name in the configuration file | 1~64 characters of letters, digits, `_`, `-` |
+| `timestamp` | string | The local time at which the status was created | `YYYY-MM-DD HH:MM:SS.mmm` |
+| `state` | string | `running` or `stopped` | One of the two values |
+| `target_fps` | integer | The configured common frame rate | 20~30 |
+| `channel_status[]` | array | One per channel | 3~4 items |
+| `channel_status[].id` | integer | Channel number. Starts from 0 | 0~3 |
+| `channel_status[].fps` | decimal, 1 place | The number of frames captured since the previous status divided by the elapsed time | 0~1000 |
+| `channel_status[].queue_length` | integer | The number of frames of that channel waiting for encoding | Non-negative integer |
+| `channel_status[].storing` | boolean | true if that channel is being written to a file now. false after a write fails until it is stored again (section 4.16, user decision 2026-12-27) | Boolean. Read as true if absent |
+| `channel_status[].write_failures` | integer | The number of packets that could not be stored on that channel since the start (user decision 2026-12-27) | Non-negative integer. Read as 0 if absent |
+| `sync_status.max_offset_ms` | decimal, 2 places | The worst time offset between channels since the previous status | 0 or more |
+| `sync_status.locked` | boolean | true if there are sets verified since the previous status and none was rejected | Boolean |
+| `sensor_status` | object or null | The most recent sensor sample. 2 decimal places. null if there is none | Three numbers or null |
+| `stored_files` | array of strings | Recently closed files. In the form `session folder/file`, oldest first. At most 16 (the assignment 3.6, user decision 2026-11-29). A file being written is not included | 16 or fewer, each 1~255 characters |
+| `rejected_sets` | integer | The number of sets not encoded since the start. Sets over 2 ms and incomplete sets combined | Non-negative integer |
+| `dropped_frames` | integer | The number of frames dropped since the start because the frame queue was full | Non-negative integer |
+| `dropped_packets` | integer | The number of packets dropped since the start because the packet queue was full | Non-negative integer |
 
-소수는 그 자리에서 반올림한 수다. JSON 의 숫자이므로 끝의 0 은 쓰지 않는다. 24.50 은 `24.5` 로 나간다.
+A decimal is the number rounded at that place. It is a JSON number, so trailing zeros are not written. 24.50 goes out as `24.5`.
 
-서버의 응답은 다음과 같다 (사용자 결정 2026-11-29).
+The responses of the server are as follows (user decision 2026-11-29).
 
-| 요청 | 응답 |
+| Request | Response |
 | --- | --- |
-| `POST /status` | 200 `{"result":"ok"}`. 형식 오류는 400 `{"error":"..."}`. 이력에 쓰지 못하면 500 `{"error":"history write failed"}` |
-| `GET /status` | 200 과 마지막으로 받은 상태에 `received_at` 을 더한 것. 받은 적이 없으면 404 |
-| `GET /status/history?limit=N` | 200 `{"count":n,"statuses":[...]}`. 최신순이고 항목은 `GET /status` 의 형식과 같다. 받은 적이 없으면 빈 목록. `limit` 는 1~1000, 없으면 20 이고 벗어나면 400. `--db` 없이 시작한 서버는 503. 읽지 못하면 500 |
-| `POST /control` | 200 `{"result":"published"}`. 형식 오류는 400. 브로커에 발행하지 못하면 503 |
+| `POST /status` | 200 `{"result":"ok"}`. A format error is 400 `{"error":"..."}`. If it cannot be written to the history, 500 `{"error":"history write failed"}` |
+| `GET /status` | 200 and the last received status with `received_at` added. 404 if none was ever received |
+| `GET /status/history?limit=N` | 200 `{"count":n,"statuses":[...]}`. Newest first, and each item has the same format as `GET /status`. An empty list if none was ever received. `limit` is 1~1000, 20 if absent, and 400 if out of range. A server started without `--db` answers 503. 500 if it cannot be read |
+| `POST /control` | 200 `{"result":"published"}`. A format error is 400. 503 if it cannot be published to the broker |
 
-상태 이력은 사용자 결정 2026-12-06 이다. 받은 상태를 모두 남기고, `GET /status` 는 그대로 두고, 조회는 새 경로로 내준다. 이력을 켜는 것은 서버의 실행 인자 `--db <file>` 이고, 없으면 지금까지처럼 마지막 상태만 메모리에 둔다. `limit` 의 기본값 20 과 최대 1000, 행의 상한 100,000 은 구현이 정한 값이다.
+The status history is user decision 2026-12-06. Every received status is kept, `GET /status` is left as it is, and queries are served on a new path. The history is turned on by the server run argument `--db <file>`, and without it only the last status is kept in memory as until now. The default 20 and the maximum 1000 of `limit` and the row limit of 100,000 are values chosen by the implementation.
 
 ## 7. Failure Detection and Recovery
 
-| Peer | Detection | Recovery | 상태 |
+| Peer | Detection | Recovery | Status |
 | --- | --- | --- | --- |
-| 네트워크 스트림 | 열기 5 초, 읽기 3 초, 프레임 정지 3 초 (사용자 결정 2026-11-11). 스트림의 끝도 끊김으로 본다 | 연결을 닫고 2 초 뒤 재접속. 그동안 `read()` 는 `retry` 로 답하고 실행은 계속된다. 그 채널이 빠진 묶음은 `incomplete_set` 으로 탈락. 처음 열 때의 실패는 설정 오류로 보고 실행을 끝낸다. 돌아온 스트림의 크기가 처음과 다르면 받지 않고 다시 시도한다 | 구현됨 |
-| 상태 서버 | 연결 3 초, 응답 3 초 안에 200 이 오지 않음 (사용자 결정 2026-11-28) | 10 초 뒤에 최신 상태로 한 번 재시도. 그 뒤에는 정상 주기. 전송마다 새 연결을 열므로 서버가 돌아오면 다음 전송부터 닿음 | 구현됨 |
-| 상태 이력의 파일 (서버) | 시작할 때 열지 못함. 실행 중에 쓰기나 읽기가 실패함. 다른 프로세스가 잠근 파일은 2 초까지 기다린다 (구현이 정한 값) | 열지 못하면 서버가 시작하지 않는다. 쓰지 못한 상태는 마지막 상태로는 보관하고 보낸 쪽에 500 으로 답한다. 수집기는 실패로 세고 10 초 뒤에 최신 상태로 다시 보낸다. 읽지 못한 조회는 500 | 구현됨 |
-| 수집기 (서버 쪽에서) | 읽을 수 없는 상태나 명령 | 400 으로 거절하고 이유를 기록. 가지고 있던 상태는 유지 | 구현됨 |
-| MQTT 브로커 | 연결 시도가 3 초 안에 끝나지 않음, keepalive 20 초 (사용자 결정 2026-11-29) | 다시 연결한다. 기다림은 2 초에서 시작해 실패할 때마다 두 배, 최대 30 초. 연결되면 2 초로 돌아간다. 연결될 때마다 구독을 다시 건다. 끊긴 동안의 발행은 바로 실패한다 | 구현됨 |
-| 브로커의 응답 | 발행 뒤 3 초 안에 확인이 오지 않음 (구현의 가정. HTTP 응답 제한과 같은 값) | 수집기는 10 초 뒤 재시도 한 번, 서버는 503 응답 | 구현됨 |
-| 센서 CSV | 행 해석 실패 | 그 행을 건너뛰고 누적 수를 기록 | 구현됨 |
-| 영상 파일 쓰기 | 열기 실패, 쓰기가 다 쓰지 못함 (`SegmentWriter`, 4.16 절) | 그 파일을 닫고, 다음 키프레임부터 새 파일로 다시 쓴다. 채널을 빼거나 수집을 멈추지 않는다. 그동안의 패킷은 버리고 채널별로 센다 | 구현됨 |
-| 센서 파일 쓰기 | 열기 실패, 머리 행이나 행을 다 쓰지 못함 (`SensorFileWriter`, 4.16 절) | 쓰다 만 행은 잘라 내고 그 행을 버리고 센다. 다음 행에서 다시 쓴다. 센서 읽기와 상태 보고는 계속한다 | 구현됨 |
-| 디스크 사용률 | 구간 파일을 열기 직전에 읽은 사용률이 `storage.disk_usage_stop_percent` 이상 (`DiskGuard`, 4.23 절) | 새 파일을 열지 않는다. 패킷과 센서 행은 버리고 센다. 수집은 계속한다. `stop` 뒤의 `start` 까지 다시 저장하지 않는다 | 구현됨 |
-| 웹캠의 되풀이된 그림 | 직전 그림과 바이트가 모두 같음 (`WebcamVideoSource`, 4.14 절) | 그대로 내주고 수를 센다. 묶음은 통과한다 (사용자 결정 2026-12-12: 세어서 로그에만 남긴다). 상태 JSON 에는 넣지 않는다. 로그 `repeated picture` 에 누적 수를 1 초에 한 번까지 남기고 닫을 때 합계를 남긴다 (사용자 결정 2026-12-13) | 구현됨 |
+| Network stream | Open 5 seconds, read 3 seconds, frame stall 3 seconds (user decision 2026-11-11). The end of the stream also counts as a disconnection | Closes the connection and reconnects after 2 seconds. Meanwhile `read()` answers `retry` and the run continues. A set that lacks that channel is rejected as `incomplete_set`. A failure at the first open is treated as a configuration error and ends the run. If the size of the returned stream differs from the first one, it is not accepted and the open is tried again | implemented |
+| Status server | 200 does not arrive within 3 seconds of connecting and 3 seconds of response (user decision 2026-11-28) | Retries once after 10 seconds with the latest status. After that, the normal period. Each transmission opens a new connection, so once the server is back the next transmission reaches it | implemented |
+| File of the status history (server) | Cannot be opened at start. A write or a read fails during the run. A file locked by another process is waited on for up to 2 seconds (a value chosen by the implementation) | If it cannot be opened, the server does not start. A status that could not be written is still kept as the last status and the sender is answered with 500. The collector counts it as a failure and sends the latest status again after 10 seconds. A query that could not be read gets 500 | implemented |
+| Collector (seen from the server) | A status or a command that cannot be read | Rejects it with 400 and records the reason. The status it held is kept | implemented |
+| MQTT broker | A connection attempt does not finish within 3 seconds, keepalive 20 seconds (user decision 2026-11-29) | Connects again. The wait starts at 2 seconds and doubles on every failure, up to 30 seconds. Once connected it returns to 2 seconds. The subscription is made again on every connection. A publish during the disconnection fails at once | implemented |
+| Response of the broker | No acknowledgement arrives within 3 seconds of a publish (an assumption of the implementation. The same value as the HTTP response limit) | The collector retries once after 10 seconds, the server answers 503 | implemented |
+| Sensor CSV | A row fails to parse | Skips that row and records the cumulative count | implemented |
+| Video file write | Open fails, a write does not write everything (`SegmentWriter`, section 4.16) | Closes that file and writes again to a new file from the next keyframe. It does not remove the channel or stop the collection. The packets in between are dropped and counted per channel | implemented |
+| Sensor file write | Open fails, the header row or a row is not written completely (`SensorFileWriter`, section 4.16) | Cuts off the partly written row, drops that row and counts it. Writes again at the next row. Sensor reading and the status report continue | implemented |
+| Disk usage | The usage read just before opening an interval file is at or above `storage.disk_usage_stop_percent` (`DiskGuard`, section 4.23) | Does not open a new file. Packets and sensor rows are dropped and counted. The collection continues. Nothing is stored again until the `start` after a `stop` | implemented |
+| Repeated picture of the webcam | Every byte is the same as the previous picture (`WebcamVideoSource`, section 4.14) | Hands it over as it is and counts it. The set passes (user decision 2026-12-12: count it and leave it only in the log). It is not put in the status JSON. The log `repeated picture` records the cumulative count at most once per second and the total at close (user decision 2026-12-13) | implemented |
 
 ## 8. Logging
 
@@ -1055,104 +1055,104 @@ Windows 는 잠든 스레드를 기본 15.6 ms 단위로 깨우므로 그대로�
  level
 ```
 
-- 장치 태그: `app config capture sync encode store sensor status mqtt server test`. `status` 는 상태 전송 스레드의 줄이고 HTTP 와 MQTT 어느 쪽으로 보내든 같다. 어느 쪽인지는 본문의 `sender=` 가 말한다
-- 분류 태그: `LIFE CFG NET TX RX CMD STAT HW PROT SYS TEST`
-- 콘솔과 파일에 함께 쓴다. 파일은 실행한 곳의 `logs/collector.log`, `logs/status_server.log` 이고 줄마다 날짜가 붙는다.
-- 파일은 크기로 돌려 쓴다. 5 MiB 가 차면 다음 파일로 넘기고 3 개까지 둔다 (사용자 결정 2026-11-30). 로그가 디스크를 15 MiB 넘게 쓰지 않는다. 처음에 정했던 시간별 파일 방식을 이것으로 바꿨다.
-- 파일을 열 수 없으면 콘솔만으로 계속하고 그 사실을 한 줄로 남긴다. 컨테이너 안의 서버가 그렇다.
-- 기록마다 파일에 바로 내보낸다. 분당 몇 줄이라 비용이 없고, 비정상 종료 때 잃는 줄이 없다.
+- Device tags: `app config capture sync encode store sensor status mqtt server test`. `status` marks the lines of the status transmission thread and is the same whether the status goes over HTTP or MQTT. Which one it is, `sender=` in the content tells
+- Category tags: `LIFE CFG NET TX RX CMD STAT HW PROT SYS TEST`
+- The log is written to the console and to a file together. The files are `logs/collector.log` and `logs/status_server.log` in the place where the program was run, and every line carries the date.
+- The files are rotated by size. When 5 MiB is full the log moves to the next file, and up to 3 files are kept (user decision 2026-11-30). The log does not use more than 15 MiB of the disk. The hourly file scheme chosen at first was replaced with this.
+- If the file cannot be opened, logging continues on the console alone and that fact is left in one line. The server inside the container is such a case.
+- Every record is flushed to the file at once. At a few lines per minute it costs nothing, and no line is lost on an abnormal exit.
 
 ## 9. Configuration
 
-설정은 JSON 파일 하나다 (사용자 결정 2026-11-29). `collector --config <file>` 로 읽는다. 없는 키는 기본값을 쓰고, 모르는 키가 있으면 그 이름 (`unknown key capture.decoder_thread`) 을 적고 시작을 거절한다 (사용자 결정 2026-12-27). 모르는 키를 무시하면 철자가 틀린 키가 기본값으로 돌아가는데 아무 표시가 없다. 잘못된 입력은 가장 이른 경계에서 드러내야 하고 (fail-fast), 측정 도구에서는 의도한 설정으로 돌았는지가 결과의 전제다. 검사는 최상위, 절, 채널 항목, 센서 범위의 네 단계에 모두 적용하고 대소문자를 구분한다. 모든 값은 범위를 검사한 뒤에 받아들인다. 예시는 `config/collector.example.json` 이다.
+The configuration is one JSON file (user decision 2026-11-29). It is read with `collector --config <file>`. A missing key uses its default, and if there is an unknown key, its name (`unknown key capture.decoder_thread`) is written and the start is refused (user decision 2026-12-27). If unknown keys are ignored, a misspelled key falls back to its default with no sign at all. Wrong input must be exposed at the earliest boundary (fail-fast), and in a measurement tool, whether the run used the intended configuration is the premise of the result. The check applies to all four levels, the top level, the sections, the channel entries and the sensor ranges, and it is case sensitive. Every value is accepted only after its range is checked. The example is `config/collector.example.json`.
 
-| 키 | 기본값 | 허용 범위 |
+| Key | Default | Allowed range |
 | --- | --- | --- |
-| `collector_id` | `collector01` | 영문자, 숫자, `_`, `-` 로 1~64 자 |
-| `capture.fps` | 30 | 20~30 (과제 개요) |
-| `capture.decoder_threads` | 1 | 1~64. 측정으로 정함 (`docs/experiments` 16.3 절): 1 개로 1080p 를 초당 440 프레임 해독하고, 더 늘려도 CPU 와 탈락은 같고 메모리만 는다 |
-| `capture.release_wait_ms` | 8 | 0~16. 눈금 시각에 준비되지 않은 채널을 기다리는 한도. 0 은 기다리지 않음 |
-| `capture.tick_wait` | `spin` | `spin`, `sleep`. 캡처 스레드가 눈금을 기다리는 방법 (4.20 절) |
-| `capture.read_ahead_frames` | 4 | 0~8. 파일 채널이 눈금보다 앞서 해독해 두는 프레임 수. 0 은 미리 읽지 않음. 기본값은 사용자 결정 2026-12-01. 상한 8 은 사용자 결정 2026-12-06 이다. 처음에는 16 이었다. 메모리는 쟀다: 1080p 네 채널에서 한 장 늘릴 때마다 11.9 MB, 8 장이면 94 MB, 16 장이면 190 MB 가 는다 (`docs/experiments` 10 절). 파일 읽기에서 본 가장 긴 지연은 0.05 초로 두 장이 안 된다. 8 장 (0.27 초분) 을 넘겨야 할 측정이 없어서 내렸다 |
-| `capture.jitter_buffer_frames` | 3 | 0~8. 웹캠과 스트림 채널이 내주기 전에 쥐고 있는 프레임 수. 0 은 쥐지 않음. 기본값과 키는 사용자 결정 2026-12-06. 상한 8 은 미리 읽기의 상한과 맞춘 값이다. 한 장마다 그 채널의 영상이 한 눈금 늦게 저장된다 (4.13 절, `docs/experiments` 13 절) |
-| `capture.channels[]` | 없음. 필수 | 3~4 개 (과제 개요). `type` 은 `file`, `webcam`, `network`. `path` 필수. 웹캠의 `path` 는 장치 번호 0~63. Linux 에서 번호 N 은 두 라이브러리 모두 장치 파일 `/dev/videoN` 을 가리킨다 (사용자 결정 2026-12-22). 네트워크의 `path` 는 `rtsp://` 또는 `http://` 주소, 1024 자 이하. `loop` 는 파일 전용. `backend` 는 웹캠 전용이고 `opencv` (기본값) 또는 `ccap`: 카메라를 읽는 라이브러리를 고른다. 두 시스템의 측정 뒤에도 기본값은 `opencv` 로 둔다 (사용자 결정 2026-12-24, 과제 3.1 이 OpenCV `VideoCapture` 를 지정). 다른 값과 웹캠이 아닌 채널의 `backend` 는 거절. 사용자 결정 2026-12-06. 측정은 `docs/experiments` 18 절 |
-| `encoder.backend` | `x264` | `x264` (libx264 를 직접 부름) 또는 `ffmpeg` (같은 libx264 를 libavcodec 을 거쳐 부름). 다른 값은 거절. 두 구현의 계약 (Annex B, IDR 마다 SPS 와 PPS, 눈금을 pts 로, 요청한 그림을 IDR 로) 은 같다. 사용자 결정 2026-12-06. 측정은 `docs/experiments` 19 절 |
-| `encoder.preset` | `veryfast` | x264 의 preset 이름 |
+| `collector_id` | `collector01` | 1~64 characters of letters, digits, `_`, `-` |
+| `capture.fps` | 30 | 20~30 (assignment overview) |
+| `capture.decoder_threads` | 1 | 1~64. Set by measurement (`docs/experiments` section 16.3): 1 thread decodes 1080p at 440 frames per second, and adding more leaves CPU and rejections the same and only increases memory |
+| `capture.release_wait_ms` | 8 | 0~16. The limit for waiting on a channel that is not ready at the tick time. 0 means no waiting |
+| `capture.tick_wait` | `spin` | `spin`, `sleep`. How a capture thread waits for the tick (section 4.20) |
+| `capture.read_ahead_frames` | 4 | 0~8. The number of frames a file channel decodes ahead of the tick. 0 means no read-ahead. The default is user decision 2026-12-01. The upper limit 8 is user decision 2026-12-06. At first it was 16. The memory was measured: with four 1080p channels each additional frame adds 11.9 MB, 8 frames add 94 MB and 16 frames add 190 MB (`docs/experiments` section 10). The longest delay seen in file reading was 0.05 seconds, which is less than two frames. It was lowered because no measurement requires more than 8 frames (0.27 seconds' worth) |
+| `capture.jitter_buffer_frames` | 3 | 0~8. The number of frames a webcam or stream channel holds before handing them over. 0 means holding none. The default and the key are user decision 2026-12-06. The upper limit 8 is a value matched to the upper limit of the read-ahead. For each frame, the video of that channel is stored one tick later (section 4.13, `docs/experiments` section 13) |
+| `capture.channels[]` | None. Required | 3~4 entries (assignment overview). `type` is `file`, `webcam`, `network`. `path` is required. The `path` of a webcam is a device number 0~63. On Linux, number N points to the device file `/dev/videoN` in both libraries (user decision 2026-12-22). The `path` of a network channel is an `rtsp://` or `http://` address of 1024 characters or fewer. `loop` is for files only. `backend` is for webcams only and is `opencv` (default) or `ccap`: it selects the library that reads the camera. Even after the measurements on the two systems the default stays `opencv` (user decision 2026-12-24, assignment 3.1 specifies OpenCV `VideoCapture`). Other values, and `backend` on a channel that is not a webcam, are rejected. User decision 2026-12-06. The measurement is in `docs/experiments` section 18 |
+| `encoder.backend` | `x264` | `x264` (calls libx264 directly) or `ffmpeg` (calls the same libx264 through libavcodec). Other values are rejected. The contract of the two implementations (Annex B, SPS and PPS at every IDR, the tick as pts, the requested picture as IDR) is the same. User decision 2026-12-06. The measurement is in `docs/experiments` section 19 |
+| `encoder.preset` | `veryfast` | The preset name of x264 |
 | `encoder.zerolatency` | false | |
-| `encoder.threads` | 0 (인코더가 정함) | 0~64 |
+| `encoder.threads` | 0 (the encoder decides) | 0~64 |
 | `storage.output_dir` | `output` | |
 | `storage.segment_seconds` | 180 | 1~86400 |
 | `storage.cut_mode` | `force_keyframe` | `force_keyframe`, `plain_cut` |
-| `storage.disk_usage_stop_percent` | 90 | 0~100. 디스크 사용률이 이 값 이상이면 새 파일을 열지 않는다. 0 은 끔 (4.23 절) |
+| `storage.disk_usage_stop_percent` | 90 | 0~100. If the disk usage is at or above this value, no new file is opened. 0 turns it off (section 4.23) |
 | `queue.frame_sets` | 8 | 1~1024 |
 | `queue.packets` | 64 | 1~65536 |
-| `queue.backend` | `mutex` | `mutex`, `lock_free`. 프레임 큐와 패킷 큐의 구현 (4.15 절) |
-| `sync.rejected_set` | `drop` | `drop`, `store`. 판정에서 탈락한 묶음을 버릴지 저장할지 (4.21 절) |
-| `shutdown.drain_limit_ms` | 30000 | 0~600000. 0 은 제한 없음 |
-| `status.server_url` | 비어 있음. 상태를 보내지 않음 | `http://host[:port]` 또는 `https://host[:port]`. 경로와 다른 스킴은 거절 |
-| `status.http_client` | `curl` | `httplib` (cpp-httplib) 또는 `curl` (libcurl). 다른 값은 거절. 상태를 HTTP 로 보내는 구현을 고른다. 두 구현의 계약 (전송마다 새 연결, 200 만 성공, 연결 한도 + 응답 한도 안에 끝남, `https` 는 `tls.ca_file` 과 호스트 이름으로 검증) 은 같다. 사용자 결정 2026-12-06. 기본값은 2026-12-24 에 `httplib` 에서 `curl` 로 바꿨다 (사용자 결정): 전송 한 번이 Windows 에서 10.86 ms 대 0.348 ms, Linux 에서 0.101 ms 대 0.113 ms 이고 수집 결과는 같다 (`docs/experiments` 21.3, 22, 24.1, 24.4 절) |
-| `status.period_s` | 20 | 20~30 (과제 3.4) |
+| `queue.backend` | `mutex` | `mutex`, `lock_free`. The implementation of the frame queue and the packet queue (section 4.15) |
+| `sync.rejected_set` | `drop` | `drop`, `store`. Whether a set rejected by the verdict is dropped or stored (section 4.21) |
+| `shutdown.drain_limit_ms` | 30000 | 0~600000. 0 means no limit |
+| `status.server_url` | Empty. No status is sent | `http://host[:port]` or `https://host[:port]`. A path and other schemes are rejected |
+| `status.http_client` | `curl` | `httplib` (cpp-httplib) or `curl` (libcurl). Other values are rejected. It selects the implementation that sends the status over HTTP. The contract of the two implementations (a new connection per transmission, only 200 is success, finishes within the connect limit + the response limit, `https` is verified with `tls.ca_file` and the host name) is the same. User decision 2026-12-06. The default was changed from `httplib` to `curl` on 2026-12-24 (user decision): one transmission took 10.86 ms versus 0.348 ms on Windows and 0.101 ms versus 0.113 ms on Linux, and the collection results are the same (`docs/experiments` sections 21.3, 22, 24.1, 24.4) |
+| `status.period_s` | 20 | 20~30 (assignment 3.4) |
 | `status.connect_timeout_ms` | 3000 | 1~60000 |
 | `status.read_timeout_ms` | 3000 | 1~60000 |
-| `status.retry_delay_s` | 10 | 1 이상, `status.period_s` 미만 |
-| `mqtt.broker_url` | 비어 있음. MQTT 를 쓰지 않음 | `tcp://host[:port]` (기본 1883) 또는 `ssl://host[:port]` (기본 8883) |
-| `mqtt.client_id` | `collector_id` 와 같음 | 영문자, 숫자, `_`, `-` 로 1~64 자 |
-| `mqtt.status_topic` | `video/status` (과제 3.5) | 1~128 자. 와일드카드와 공백은 거절 |
-| `mqtt.control_topic` | `video/control` (과제 3.5) | 1~128 자. 와일드카드와 공백은 거절. 상태 토픽과 달라야 함 |
-| `tls.ca_file` | 비어 있음 | `status.server_url` 이 `https` 이거나 `mqtt.broker_url` 이 `ssl` 이면 필수 |
+| `status.retry_delay_s` | 10 | 1 or more, less than `status.period_s` |
+| `mqtt.broker_url` | Empty. MQTT is not used | `tcp://host[:port]` (default 1883) or `ssl://host[:port]` (default 8883) |
+| `mqtt.client_id` | Same as `collector_id` | 1~64 characters of letters, digits, `_`, `-` |
+| `mqtt.status_topic` | `video/status` (assignment 3.5) | 1~128 characters. Wildcards and whitespace are rejected |
+| `mqtt.control_topic` | `video/control` (assignment 3.5) | 1~128 characters. Wildcards and whitespace are rejected. It must differ from the status topic |
+| `tls.ca_file` | Empty | Required if `status.server_url` is `https` or `mqtt.broker_url` is `ssl` |
 | `sensor.type` | `simulated` | `simulated`, `csv` |
-| `sensor.path` | 비어 있음 | `csv` 일 때 필수 |
-| `sensor.loop` | true | `csv` 전용. 파일 끝에서 처음으로 |
+| `sensor.path` | Empty | Required when `csv` |
+| `sensor.loop` | true | For `csv` only. From the end of the file back to the start |
 | `sensor.period_ms` | 100 | 10~60000 |
-| `sensor.seed` | 1 | `simulated` 전용. 음이 아닌 정수 |
-| `sensor.temperature.min`, `.max` | -40, 85 | `simulated` 전용. min <= max, 크기 1e6 이하 |
-| `sensor.humidity.min`, `.max` | 0, 100 | 위와 같음 |
-| `sensor.acceleration.min`, `.max` | -19.6, 19.6 | 위와 같음 |
- 벤치마크 뒤에 다시 정한다 (사용자 결정 2026-11-29). 허용 범위의 상한은 오타가 수천 개의 스레드나 큐가 되는 것을 막으려고 구현이 정한 값이다. `--duration <초>` 는 그 시간이 지나면 정지를 요청한다. 측정과 시연에 쓴다.
- 출처는 다음과 같다.
+| `sensor.seed` | 1 | For `simulated` only. A non-negative integer |
+| `sensor.temperature.min`, `.max` | -40, 85 | For `simulated` only. min <= max, magnitude 1e6 or less |
+| `sensor.humidity.min`, `.max` | 0, 100 | Same as above |
+| `sensor.acceleration.min`, `.max` | -19.6, 19.6 | Same as above |
+ They are decided again after the benchmark (user decision 2026-11-29). The upper limits of the allowed ranges are values chosen by the implementation to keep a typo from becoming thousands of threads or queues. `--duration <seconds>` requests a stop once that time has passed. It is used for measurement and demonstration.
+ The sources are as follows.
 
-| 항목 | 기본값 | 출처 |
+| Item | Default | Source |
 | --- | --- | --- |
-| 센서를 읽는 주기 | 100 ms | 사용자 결정 2026-11-28 |
-| 모의 센서의 온도 범위 | -40 ~ 85 °C | 사용자 결정 2026-11-28 |
-| 모의 센서의 습도 범위 | 0 ~ 100 %RH | 사용자 결정 2026-11-28 |
-| 모의 센서의 가속도 범위 | -19.6 ~ 19.6 m/s² | 사용자 결정 2026-11-28 |
-| 센서 값의 표기 | 소수점 둘째 자리까지 | 사용자 결정 2026-11-28 |
-| 네트워크 입력의 열기, 읽기, 재접속, 프레임 정체 제한 시간 | 5000, 3000, 2000, 3000 ms | 사용자 결정 2026-11-11 |
-| 기본 채널 수, fps | 4, 30 | 사용자 결정 2026-11-28 |
-| 파일 분할 간격 | 180 초 | 사용자 결정 2026-11-28 |
-| 상태 전송 주기 | 20 초 | 사용자 결정 2026-11-28 |
-| HTTP 연결, 응답 제한 시간 | 각 3 초 | 사용자 결정 2026-11-28 |
-| 상태 전송 실패 뒤의 재시도 | 10 초 뒤에 한 번. 그 뒤에는 정상 주기로 돌아감 | 사용자 결정 2026-11-28 |
-| 정지할 때 남은 항목을 저장하는 데 허용할 시간 | 30 초 | 사용자 결정 2026-11-28 |
-| 수집기 식별자의 필드 이름 | `collector_id` | 사용자 결정 2026-11-28 |
-| 채널 수 변경 명령 | `{"command":"set_channels","count":3}` | 사용자 결정 2026-11-28 |
-| 저장 폴더와 파일 이름 | `{collector_id}_{YYYYMMDD_HHMMSS}/ch{N}_{YYYYMMDD_HHMMSS}.h264`, `sensor_{YYYYMMDD_HHMMSS}.csv`, `index.csv`. 현지 시각, 채널별 폴더 없음 | 사용자 결정 2026-11-28 |
-| TLS 인증서 | 시험용 자체 서명 인증서 | 사용자 결정 2026-11-28 |
-| 상태 전송의 설정 키 (`status.*`) | 위의 표 | 사용자 결정 2026-11-29 |
-| 상태 JSON 의 필드와 기준 | 6 절의 표 | 사용자 결정 2026-11-29 |
-| 묶음이 없던 주기의 `sync_status` | 0.00 과 false | 사용자 결정 2026-11-29 |
-| 시각 문자열 (`timestamp`, `received_at`, 센서 CSV 의 시각) | 현지 시각 `YYYY-MM-DD HH:MM:SS.mmm` | 사용자 결정 2026-11-29 |
-| 상태 서버의 포트와 실행 인자 | 8080, `status_server --port <port>` | 사용자 결정 2026-11-29 |
-| 상태 이력의 파일 | 서버의 실행 인자 `--db <file>`. 없으면 이력 없음. `compose.yaml` 은 볼륨 `server-data` 의 `/data/status_history.db` | 사용자 결정 2026-12-06 |
-| 서버의 응답 코드와 본문 | 6 절의 표 | 사용자 결정 2026-11-29 |
-| MQTT 설정 키 (`mqtt.*`). 토픽도 설정으로 | 위의 표 | 사용자 결정 2026-11-29 |
-| MQTT 상태 발행 | HTTP 와 같은 주기에 같은 상태, QoS 1 | 사용자 결정 2026-11-29 |
-| 브로커 연결 | 연결 제한 3 초, 재접속 2~30 초 증가, keepalive 20 초 | 사용자 결정 2026-11-29 |
-| `start`, `stop` 의 동작 | 프로세스는 유지, 파이프라인만 | 사용자 결정 2026-11-29 |
-| 상태에 싣는 저장 파일 목록 | `stored_files`, 최근 16 개 | 사용자 결정 2026-11-29 |
-| MQTT 브로커 | Eclipse Mosquitto 2.0.22 컨테이너 | 사용자 결정 2026-11-29 |
-| 센서 설정 키 (`sensor.*`). 값 범위도 설정으로 | 위의 표 | 사용자 결정 2026-11-29 |
-| 저장하는 센서 CSV 의 `no` | 세션 동안 이어짐 | 사용자 결정 2026-11-29 |
-| 제어 명령 큐의 상한 | 10 | 사용자 결정 2026-11-29 |
-| 상태 서버의 작업 스레드, 대기 연결, keep-alive 시간 | 4, 10, 2 초 | 실험 `docs/experiments` 1 절. keep-alive 유지는 사용자 결정 2026-11-29 |
-| 눈금을 푸는 신호가 채널을 기다리는 한도 | 8 ms | 실험 `docs/experiments` 2 절 |
-| 설정 키 `capture.release_wait_ms` | 유지 | 사용자 결정 2026-11-30 |
-| 쓰지 않는 `src/core` 의 이벤트 루프 클래스와 libuv | 코드와 라이브러리를 빼고 경과를 `docs/experiments` 28 절에 남김 | 사용자 결정 2026-12-27. 그 전에는 그대로 두었다 (사용자 결정 2026-11-30) |
-| 로그 파일 | 5 MiB 파일 3 개를 돌려 씀. 설정 키 없음 | 사용자 결정 2026-11-30 |
-| TLS 의 범위와 키 | HTTP 와 MQTT 모두. `tls.ca_file`, 서버의 `--tls-cert`, `--tls-key`, `--tls-ca`, 브로커의 8883 | 사용자 결정 2026-11-30 |
-| clang-tidy 의 범위 | 제품 코드만 | 사용자 결정 2026-11-30 |
-| README 의 저작권 문구 | 넣지 않음 | 사용자 결정 2026-11-30 |
+| Period of reading the sensor | 100 ms | user decision 2026-11-28 |
+| Temperature range of the simulated sensor | -40 ~ 85 °C | user decision 2026-11-28 |
+| Humidity range of the simulated sensor | 0 ~ 100 %RH | user decision 2026-11-28 |
+| Acceleration range of the simulated sensor | -19.6 ~ 19.6 m/s² | user decision 2026-11-28 |
+| Notation of sensor values | To the second decimal place | user decision 2026-11-28 |
+| Open, read, reconnect and frame stall time limits of the network input | 5000, 3000, 2000, 3000 ms | user decision 2026-11-11 |
+| Default number of channels, fps | 4, 30 | user decision 2026-11-28 |
+| File splitting interval | 180 seconds | user decision 2026-11-28 |
+| Status transmission period | 20 seconds | user decision 2026-11-28 |
+| HTTP connect and response time limits | 3 seconds each | user decision 2026-11-28 |
+| Retry after a failed status transmission | Once after 10 seconds. After that it returns to the normal period | user decision 2026-11-28 |
+| Time allowed for storing the remaining items at stop | 30 seconds | user decision 2026-11-28 |
+| Field name of the collector identifier | `collector_id` | user decision 2026-11-28 |
+| Command that changes the number of channels | `{"command":"set_channels","count":3}` | user decision 2026-11-28 |
+| Storage folder and file names | `{collector_id}_{YYYYMMDD_HHMMSS}/ch{N}_{YYYYMMDD_HHMMSS}.h264`, `sensor_{YYYYMMDD_HHMMSS}.csv`, `index.csv`. Local time, no per-channel folders | user decision 2026-11-28 |
+| TLS certificate | A self-signed certificate for testing | user decision 2026-11-28 |
+| Configuration keys of the status transmission (`status.*`) | The table above | user decision 2026-11-29 |
+| Fields and criteria of the status JSON | The table in section 6 | user decision 2026-11-29 |
+| `sync_status` of a period with no sets | 0.00 and false | user decision 2026-11-29 |
+| Time strings (`timestamp`, `received_at`, the time in the sensor CSV) | Local time `YYYY-MM-DD HH:MM:SS.mmm` | user decision 2026-11-29 |
+| Port and run arguments of the status server | 8080, `status_server --port <port>` | user decision 2026-11-29 |
+| File of the status history | The run argument `--db <file>` of the server. Without it there is no history. `compose.yaml` uses `/data/status_history.db` on the volume `server-data` | user decision 2026-12-06 |
+| Response codes and bodies of the server | The table in section 6 | user decision 2026-11-29 |
+| MQTT configuration keys (`mqtt.*`). The topics are configuration too | The table above | user decision 2026-11-29 |
+| MQTT status publish | The same status at the same period as HTTP, QoS 1 | user decision 2026-11-29 |
+| Broker connection | Connect limit 3 seconds, reconnect growing from 2 to 30 seconds, keepalive 20 seconds | user decision 2026-11-29 |
+| Behavior of `start`, `stop` | The process stays, only the pipeline | user decision 2026-11-29 |
+| List of stored files carried in the status | `stored_files`, the latest 16 | user decision 2026-11-29 |
+| MQTT broker | Eclipse Mosquitto 2.0.22 container | user decision 2026-11-29 |
+| Sensor configuration keys (`sensor.*`). The value ranges are configuration too | The table above | user decision 2026-11-29 |
+| `no` of the stored sensor CSV | Continues through the session | user decision 2026-11-29 |
+| Ceiling of the control command queue | 10 | user decision 2026-11-29 |
+| Worker threads, waiting connections and keep-alive time of the status server | 4, 10, 2 seconds | Experiment `docs/experiments` section 1. Keeping keep-alive is user decision 2026-11-29 |
+| Limit for the trigger that releases the tick to wait for a channel | 8 ms | Experiment `docs/experiments` section 2 |
+| Configuration key `capture.release_wait_ms` | Kept | user decision 2026-11-30 |
+| The unused event loop class in `src/core` and libuv | The code and the library were removed and the course of events was left in `docs/experiments` section 28 | user decision 2026-12-27. Before that they were left as they were (user decision 2026-11-30) |
+| Log file | Rotates 3 files of 5 MiB. No configuration key | user decision 2026-11-30 |
+| Scope and keys of TLS | Both HTTP and MQTT. `tls.ca_file`, `--tls-cert`, `--tls-key`, `--tls-ca` of the server, 8883 of the broker | user decision 2026-11-30 |
+| Scope of clang-tidy | Product code only | user decision 2026-11-30 |
+| Copyright notice in the README | Not included | user decision 2026-11-30 |
 
 ## 10. Build
 
@@ -1161,24 +1161,24 @@ build_project_window.bat            REM configure, build, run the tests
 build_project_window.bat rebuild    REM wipe build\ first
 ```
 
-`build_project_window.bat` 은 구성과 빌드를 코드 페이지 65001 에서 하고 끝나면 콘솔을 원래대로 돌려놓는다. 컴파일러는 "포함 파일" 안내 문구를 콘솔의 코드 페이지로 쓰고, Ninja 는 그 문구로만 소스가 어느 헤더에 의존하는지 안다. 구성할 때와 다른 코드 페이지에서 빌드하면 문구를 알아보지 못해 헤더를 하나도 기록하지 못하고, 그 뒤로 헤더만 고친 변경을 놓친다. 파일 두 개짜리 프로젝트로 확인했다 (2026-12-27): 구성과 빌드가 949 와 65001 로 엇갈린 두 경우에만 헤더 수정 뒤에 `no work to do` 가 나왔다. 스크립트가 구성한 `build\` 에는 표시 파일 (`.configured_under_code_page_65001`) 을 두고, 표시가 없는 폴더는 한 번 새로 만든다. 스크립트를 거치지 않고 `cmake --build build` 를 직접 돌릴 때는 같은 코드 페이지의 콘솔이어야 한다.
+`build_project_window.bat` configures and builds under code page 65001 and puts the console back as it was when it finishes. The compiler writes the "include file" note text in the code page of the console, and Ninja learns which headers a source depends on only from that text. If the build runs under a code page different from the one at configure time, the text is not recognized, not a single header is recorded, and from then on a change that only edits a header is missed. This was verified with a project of two files (2026-12-27): `no work to do` appeared after a header edit only in the two cases where configure and build were crossed between 949 and 65001. The script places a marker file (`.configured_under_code_page_65001`) in the `build\` it configured, and a folder without the marker is recreated once. When `cmake --build build` is run directly without the script, it must be in a console of the same code page.
 
-| Library | Version | Purpose | 상태 |
+| Library | Version | Purpose | Status |
 | --- | --- | --- | --- |
-| spdlog | 1.16.0 | 로그 (헤더만) | 사용 중 |
-| nlohmann/json | 3.12.0 | JSON (헤더만) | 사용 중 |
-| Catch2 | 3.11.0 | 단위 시험. 프로젝트와 함께 소스에서 빌드, 배포물에 넣지 않음 | 사용 중 |
-| x264 | stable b35605ac | H.264 인코딩 (과제가 지정). `build_3rdparty` 스크립트로 빌드 | 사용 중 |
-| FFmpeg | 8.0.1 | 파일과 네트워크 영상의 디먹싱, 디코딩. 인코더는 libx264 하나 (`FfmpegEncoder`), 그래서 GPL 로 빌드한다. `build_3rdparty` 스크립트로 빌드 | 사용 중 |
-| OpenCV | 4.14.0 | 웹캠 (과제가 지정). `core`, `imgproc`, `videoio` 만. 코덱과 화면 기능은 뺌. `build_3rdparty` 스크립트로 빌드 | 사용 중 |
-| ccap | 1.7.4 | 웹캠을 읽는 두 번째 라이브러리 (`CcapCameraDevice`). 카메라 읽기만 켜고 (파일 재생, 파일 쓰기, 도구, 시험은 뺌) 정적 링크. 아카이브를 빌드 폴더에 풀어 프로젝트와 함께 빌드한다 | 사용 중 |
-| OpenSSL | 3.5.9 | TLS. Windows 에서는 `build_3rdparty_window.bat` 이 압축 파일에서 빌드 (Windows 용 Perl 필요). Linux 에서는 시스템의 것 (`libssl-dev`) | 사용 중 |
-| cpp-httplib | 0.67.0 | HTTP 클라이언트와 서버 (헤더만) | 사용 중 |
-| libcurl | 8.23.0 | 두 번째 HTTP 클라이언트 (`CurlStatusSender`). HTTP 와 HTTPS 만 켜고, TLS 는 위의 OpenSSL, 정적 링크. 아카이브를 빌드 폴더에 풀어 프로젝트와 함께 빌드한다 | 사용 중 |
-| SQLite | 3.54.1 | 상태 서버의 상태 이력. amalgamation 의 소스 두 파일을 빌드 폴더에 풀어 정적으로 포함 | 사용 중 |
-| Eclipse Paho MQTT C | 1.3.16 | MQTT 클라이언트. 압축 파일을 빌드 폴더에 풀어 프로젝트와 함께 빌드 | 사용 중 |
+| spdlog | 1.16.0 | Logging (header only) | in use |
+| nlohmann/json | 3.12.0 | JSON (header only) | in use |
+| Catch2 | 3.11.0 | Unit tests. Built from source with the project, not included in the distribution | in use |
+| x264 | stable b35605ac | H.264 encoding (specified by the assignment). Built by the `build_3rdparty` script | in use |
+| FFmpeg | 8.0.1 | Demuxing and decoding of file and network video. The only encoder is libx264 (`FfmpegEncoder`), so it is built as GPL. Built by the `build_3rdparty` script | in use |
+| OpenCV | 4.14.0 | Webcam (specified by the assignment). Only `core`, `imgproc`, `videoio`. Codecs and display features are left out. Built by the `build_3rdparty` script | in use |
+| ccap | 1.7.4 | The second library that reads the webcam (`CcapCameraDevice`). Only camera reading is turned on (file playback, file writing, tools and tests are left out) and it is linked statically. The archive is extracted into the build folder and built with the project | in use |
+| OpenSSL | 3.5.9 | TLS. On Windows `build_3rdparty_window.bat` builds it from the archive (Perl for Windows is required). On Linux the one of the system (`libssl-dev`) | in use |
+| cpp-httplib | 0.67.0 | HTTP client and server (header only) | in use |
+| libcurl | 8.23.0 | The second HTTP client (`CurlStatusSender`). Only HTTP and HTTPS are turned on, TLS is the OpenSSL above, linked statically. The archive is extracted into the build folder and built with the project | in use |
+| SQLite | 3.54.1 | Status history of the status server. The two source files of the amalgamation are extracted into the build folder and included statically | in use |
+| Eclipse Paho MQTT C | 1.3.16 | MQTT client. The archive is extracted into the build folder and built with the project | in use |
 
-상태 서버는 영상 라이브러리 없이 빌드된다. CMake 옵션 `BUILD_COLLECTOR=OFF` 가 수집기와 시험을 빼고 `status_server` 만 남긴다. Docker 이미지는 둘이다. 빌드 환경을 담은 base 와, 그 위에서 빌드한 서버다. 이미지의 버전은 `docker/versions.env` 한 곳에만 적는다. 서버의 Dockerfile 은 `VERSION` 의 기본값을 두지 않아서, 인자를 빠뜨린 빌드는 옛 base 를 집는 대신 멈춘다. 서버는 SQLite 를 정적으로 포함한다 (`3rdparty/sqlite` 의 amalgamation 3.54.1, 소스 두 파일). 이미지의 `/data` 는 서버 사용자가 쓸 수 있는 폴더이고 `compose.yaml` 이 볼륨을 붙여 이력이 컨테이너를 새로 만들어도 남는다. 브로커와 서버는 `compose.yaml` 로 함께 띄우고 내린다. Docker 는 전부 명령으로 쓴다.
+The status server is built without the video libraries. The CMake option `BUILD_COLLECTOR=OFF` leaves out the collector and the tests and keeps only `status_server`. There are two Docker images. One is the base that holds the build environment, and the other is the server built on top of it. The version of the images is written in one place only, `docker/versions.env`. The Dockerfile of the server has no default for `VERSION`, so a build that omits the argument stops instead of picking up an old base. The server includes SQLite statically (the amalgamation 3.54.1 in `3rdparty/sqlite`, two source files). `/data` in the image is a folder the server user can write to, and `compose.yaml` attaches a volume so the history remains even when the container is recreated. The broker and the server are brought up and down together with `compose.yaml`. Docker is used entirely through commands.
 
 ```bat
 build_docker_window.bat                                      REM base image, then the server image
@@ -1186,57 +1186,57 @@ docker compose --env-file docker/versions.env up -d         REM broker and serve
 docker compose --env-file docker/versions.env down
 ```
 
-Ubuntu 24.04 의 GCC 에서 `-Wall -Wextra -Wpedantic -Werror` 로 서버가 빌드되는 것을 이 이미지로 확인했다. 컨테이너의 시간대는 `compose.yaml` 에 `TZ: Asia/Seoul` 로 고정했다 (사용자 결정 2026-11-30). 이미지에는 시간대 자료만 들어 있고, 어느 시간대를 쓸지는 띄울 때 정한다.
+This image verified that the server builds with `-Wall -Wextra -Wpedantic -Werror` under GCC on Ubuntu 24.04. The time zone of the containers is fixed to `TZ: Asia/Seoul` in `compose.yaml` (user decision 2026-11-30). The image contains only the time zone data, and which time zone to use is decided when the containers are brought up.
 
 ## 11. Test Strategy
 
-단위 시험은 장치 없이 돌 수 있는 것을 대상으로 한다. 현재 448 개 시험 중 444 개, 54,417 개 단언이 통과한다 (Windows x64, `Release`, 2026-12-28). Ubuntu 24.04 의 GCC 13.3 에서도 같은 448 개 중 444 개, 54,722 개 단언이 통과한다 (2026-12-28). 실제 브로커가 필요한 시험 4 개는 환경 변수가 없으면 건너뛴다. 평문 2 개는 `MQTT_TEST_BROKER`, TLS 2 개는 `MQTT_TEST_TLS_BROKER` 와 `MQTT_TEST_CA_FILE` 이다.
+The unit tests cover what can run without a device. At present 444 of 448 tests and 54,417 assertions pass (Windows x64, `Release`, 2026-12-28). Under GCC 13.3 on Ubuntu 24.04 the same 444 of 448 tests and 54,722 assertions pass (2026-12-28). The 4 tests that need a real broker are skipped when the environment variables are absent. The 2 plaintext ones use `MQTT_TEST_BROKER`, the 2 TLS ones use `MQTT_TEST_TLS_BROKER` and `MQTT_TEST_CA_FILE`.
 
-| 대상 | 확인하는 것 |
+| Target | What is verified |
 | --- | --- |
-| `BufferPool` | 요청한 크기, 돌려받은 버퍼를 다시 내줌, 누가 쥐고 있는 버퍼는 내주지 않음, 마지막 소유자가 놓을 때까지 돌려받지 않음, 쉬는 버퍼의 상한과 넘친 수, 상한 0, 크기가 다른 요청, 풀보다 오래 사는 버퍼, 다른 스레드에서 돌려주는 2,000 번의 내용과 집계 |
-| `FileVideoSource` 의 버퍼 | 놓은 그림의 버퍼에 다음 그림을 읽음 (풀의 집계로 확인), 쥐고 있는 여섯 장은 뒤의 그림을 읽는 동안 내용과 주소가 그대로임, 소스를 닫고 없앤 뒤에도 그림을 읽을 수 있음 |
-| 그림을 받은 시각 (4.1 절) | `FileVideoSource` 와 `WebcamVideoSource` 가 읽기 전후의 시각 사이로 찍음, `ReadAheadVideoSource` 와 `JitterBufferVideoSource` 가 값을 바꾸지 않고 넘김, `CapturePipeline` 이 채널마다 그림의 나이를 냄 (소스가 말한 나이 이상, 앞선 시각은 0, 찍지 않는 소스는 세지 않음) |
-| `BoundedQueue` | 상한까지 수락, 상한에서 가장 오래된 것 버림과 누적 수, 거절 정책, 상한 0 보정 |
-| `StageQueue` | 밀려난 항목 반환, 닫은 뒤 남은 항목 배출, 빈 큐에서 기다리던 소비자가 닫힘에 깨어남, 생산자 4 + 소비자 1 에서 무손실, 넘칠 때 모든 항목의 행방이 계수와 일치 |
-| `LockFreeStageQueue` | 들어온 순서, 밀려난 항목 반환, 거절 정책, 상한 0 보정, 노드 재사용, 이동만 되는 항목, 소멸할 때와 거절, 밀어낼 때의 해제, 닫은 뒤 남은 항목 배출, 닫힘과 늦게 온 항목이 기다리던 소비자를 끝냄, 자리 기다리기의 네 경우, 생산자 4 + 소비자 1 에서 무손실과 생산자별 순서, 넘칠 때 모든 항목이 한 곳에만 감, 소비자 3 에서 중복 없음, 넣는 중에 닫아도 받은 항목을 잃지 않음, 넣는 중인 항목이 있으면 끝을 알리지 않음, 생산자 32 에서 계수 일치 |
-| `makeStageQueue` | 설정대로 두 구현을 만듦, 넘침 정책 전달, 모르는 값은 `mutex` 큐 |
-| `SyncVerifier` | 2 ms 이내 잠김, 정확히 2 ms 는 잠김, 2 ms + 1 µs 는 거절, 채널 누락, 채널 중복, 다른 눈금의 프레임, 누적 통계 |
-| `FrameClock` | 눈금 시각, 30 fps 에서 한 시간 뒤에도 오차 없음, 다음 눈금 계산의 경계, 20~30 fps 전 범위 |
-| `SimulatedSensorSource` | 범위 준수, 같은 시드의 재현, 잘못된 범위 거절 |
-| `CsvSensorSource` | 행 해석의 경계와 실패, 없는 파일, 머리 행과 주석과 깨진 행, 반복 재생, 유효한 행이 없는 파일에서 멈춤 |
-| `StatusJson`, `ControlCommand`, `ServerUrl` | 과제 형식대로의 출력과 반올림, 쓴 것을 다시 읽기, 형이 틀리거나 범위를 벗어난 필드의 거절, 믿을 수 없는 채널 목록, 모르는 명령, 범위 밖의 채널 수와 포트 |
-| `SegmentWriter` | 경계 뒤의 키프레임에서 새 파일, `plain_cut` 의 경계 분할, 파일 이름, 같은 초의 두 파일, 빈 패킷의 거절. 실패 주입 (가짜 파일): 실패한 파일을 온전한 패킷 끝에서 닫고 색인에 남김, 다음 키프레임까지 버리고 새 파일로 재개, `plain_cut` 에서도 키프레임을 기다림, 첫 쓰기가 실패한 파일은 남기지 않음, 열기가 계속 실패하면 키프레임마다 다시 시도, 디스크가 계속 가득 찬 경우, 거절된 패킷의 집계. 실제 파일: 폴더가 생긴 뒤 다시 저장. 디스크에 내리기: 경계와 종료에서 닫기 전에 한 번 (패킷마다 아님), 실패한 파일의 남는 부분은 내리고 지우는 파일은 내리지 않음, 내리지 못해도 닫고 색인에 남김. 디스크 한도: 쓰던 파일은 끝까지 쓰고 다음 파일을 열지 않음, 키프레임을 요청하지 않음, 처음부터 한도면 파일 없음, 파일마다 한 번만 물음, 한 채널이 멈추면 다른 채널도 다음 파일에서 멈춤, 쓰기 실패 뒤에 한도에 이른 경우 |
-| `NativeSegmentFile` | 쓴 순서대로의 바이트, 길이를 줄인 뒤 이어 쓰기, 같은 이름의 교체, 닫힌 상태의 모든 호출 거절, 빈 버퍼, 열린 파일을 디스크에 내림 (빈 파일, 연달아 두 번) |
-| `StatusBuilder` | 직전 상태 뒤의 fps, 탈락이 있던 주기와 회복한 주기의 `locked`, 묶음이 없던 주기의 0.00 과 false, 누적값이 다시 시작한 경우 |
-| `StatusReporter` | 주기마다 새 상태 하나, 실패 뒤 재시도 한 번과 그 시각, 재시도도 실패하면 다음 주기까지 보내지 않음, 던지는 전송기에서 생존, 주기를 기다리지 않는 정지 |
-| `CurlStatusSender` (통합) | 보낸 상태가 `GET /status` 로 나옴, 0 바이트가 든 본문과 `Content-Type`, 400 의 사유, 200 이 아닌 여섯 응답과 따라가지 않는 리다이렉트, 없는 서버, 제때 답하지 않는 서버에서 한도 안에 포기, 4 MiB 응답. TLS: 검증되는 서버, 다른 CA 와 없는 CA 파일, 다른 호스트의 인증서, 평문과 TLS 의 엇갈림 |
-| `HttpStatusSender` + `StatusServer` (통합) | 실제 소켓으로 보낸 상태가 `GET /status` 로 나옴, 받기 전의 404, 읽을 수 없는 상태의 400 과 기존 상태 유지, 크기 초과 본문, 없는 서버, 명령의 200, 400, 503 과 발행된 내용 |
-| `AppConfig` | 없는 키의 기본값, 값마다의 범위 거절, 모르는 키의 거절과 그 이름 (없는 절, 절 여덟 개의 틀린 키, 채널 항목, 센서 범위, 대소문자만 다른 키), 아는 키를 모두 적은 문서의 수락 |
-| `MqttClient` | 잘못된 설정의 거절, 브로커가 없을 때의 재시도와 발행 실패, 재접속 대기를 기다리지 않는 정지. 실제 브로커로: 발행한 것이 구독자에게 도착, 크기 초과 메시지는 넘기지 않음 |
-| `reduceControl`, `ControlDispatcher` | 액션마다의 다음 상태와 할 일, 실행 중 시작의 거절, 채널 수의 변경과 같은 값과 범위 밖, 스스로 끝남과 프로그램의 끝, 끝난 뒤의 액션 거절. 디스패처: 할 일의 순서, 거절된 액션은 대상을 건드리지 않음, 실패한 시작과 실패한 재시작 뒤의 정지 상태, 정지한 실행의 결과 보관 |
-| `CollectorController` (통합) | 시작 전의 정지 상태 보고, 정지 뒤 새 세션 폴더로 재시작, 채널 수 변경과 범위 밖의 거절, 스스로 끝난 파이프라인의 감지, 열 수 없는 소스 |
-| `TickTrigger` | 기다리던 스레드 넷이 같은 눈금에 풀림, 눈금보다 먼저 풀리지 않음, 공통 눈금의 9 할 이상이 2 ms 안, 늦게 온 스레드는 지나간 눈금이 아니라 다음 눈금을 받음, 정지가 기다리던 스레드를 깨움, 눈금을 내기 전에는 늦은 눈금 수가 0, 스레드가 다 오지 않은 눈금을 셈 |
-| 도는 중의 채널 수 변경 (4.22 절) | `ChannelPlan`: 경계 눈금부터 새 수, 앞선 바뀜보다 이르면 거절, 가장 이른 눈금으로 밀기, 오래된 바뀜을 잊음, 여러 스레드에서 물음. `FrameSetAssembler`: 눈금마다의 수로 묶음을 완성하고 셈. `TickTrigger`: 경계부터 세 스레드만 기다림, 빠진 채널의 스레드에게 떠나라고 답함, 새 스레드를 경계 눈금부터 들임, 계획이 없거나 정지 뒤에는 바꾸지 않음, 첫 눈금 전의 변경. `EncoderGroup`: 빈 자리와 그 채널의 작업 거절, 받기와 내주기, 다시 받기, 내줄 때의 실패. `EncodeStage`: 경계 묶음에서 인코더를 닫고 닫기 표시를 보냄, 경계 묶음에서 인코더를 엶, 다시 들어온 채널의 새 인코더, 여는 데 실패하면 끝남, 빠진 채널의 그림이 든 묶음의 탈락, 경계가 오지 않은 끝. `StoreStage`: 닫기 표시에서 그 채널의 파일만 닫음, 다시 온 채널의 새 파일, 없는 채널의 표시 거절. `CapturePipeline`: 빼기, 넣기, 넣기 실패 둘, 빼고 다시 넣기 (`spin`, `sleep`), 거절 조건 여섯, 시작하는 중의 변경, 넣는 중의 정지. `reduceControl`, `ControlDispatcher`: 실행 중에도 할 일 하나, 실패한 변경의 되돌림과 범위 검사. `CollectorController` (통합): 4, 3, 4 로 바꿔도 세션 폴더 하나, 열리지 않는 네 번째 채널 |
-| `SqliteStatusHistory`, `StatusServer` 의 이력 (통합) | 최신순, 빈 이력, 재시작 뒤에도 남음, 상한을 넘은 행의 삭제와 개수, 따옴표와 줄바꿈이 든 문자열, 열 수 없는 파일. 서버: 이력 없는 서버의 503, 받은 상태가 모두 기록됨, 거절된 상태는 기록되지 않음, `limit` 의 경계와 잘못된 값 7 가지, 쓰기와 읽기 실패의 500 |
-| `StatusServer` 의 부하 (통합) | 명령이 브로커를 기다리는 동안의 상태 수신, 스레드가 모두 바쁠 때 기다렸다 처리됨, 스레드와 대기 자리가 모두 찼을 때 즉시 끊김, 쉬는 keep-alive 클라이언트가 스레드를 쥐는 시간. 값을 정한 실험은 `[experiment]` 태그로 따로 돌린다 |
-| TLS (통합) | 시험 안에서 만든 CA 와 인증서로: HTTPS 로 보낸 상태가 저장됨, 다른 CA 의 인증서를 가진 서버에는 보내지 않음, 다른 호스트 이름의 인증서를 가진 서버에는 보내지 않음, 평문과 TLS 를 섞으면 실패, 읽을 수 없는 인증서나 맞지 않는 키로는 서버가 시작하지 않음 |
-| `EncodeStage` (단독) | 가짜 인코더와 손으로 넣은 프레임으로: 시각이 가까운 묶음의 인코딩과 채널별 패킷, 시각이 벌어진 묶음과 채널이 빠진 묶음은 패킷 없음, 키프레임 요청은 그 채널의 인코더에 한 번만, 없는 채널의 요청은 무시, 인코더가 열리지 않으면 예외, 시작하지 못한 실행은 큐만 비움 |
-| `EncoderGroup` | 가짜 인코더로: 모든 채널의 패킷을 모두 끝난 뒤에 돌려줌, 네 인코더가 동시에 `encode()` 안에 있음 (서로를 기다리는 가짜 인코더), 인코더마다 늘 같은 스레드이고 부른 쪽과 다른 스레드, 채널 안의 그림 순서, 일부 채널만 있는 묶음과 빈 묶음, 실패한 인코더와 예외는 그 묶음의 실패이고 나머지는 끝까지 기다림, 채널 번호가 겹치거나 범위 밖이면 아무것도 인코딩하지 않음 (P3), 멈춘 뒤에만 부른 쪽 스레드에서 flush 와 close, 인코더가 없는 그룹 |
-| 눈금을 기다리는 방법 (4.20 절) | `TickTrigger` 의 모든 시험을 `spin` 과 `sleep` 두 값으로: 눈금마다 한 번 풀림, 늦게 온 스레드는 다음 눈금, 정지에 깨어남, 집계. 늦는 스레드를 기다려 함께 풂 (`delayedTotal`). `sleep` 에서 기다리는 스레드의 CPU 시간이 `spin` 의 절반 아래 (스레드 CPU 시간으로 잼). `CapturePipeline` 이 `sleep` 으로 묶음을 저장. `AppConfig`: 두 값과 기본값, 다른 값의 거절 |
-| `StoreStage` (단독) | 손으로 넣은 패킷으로: 채널별 파일과 색인의 줄 수, 없는 채널의 패킷 거절과 나머지의 저장, 쓰기가 실패한 채널만 키프레임 요청, 출력 폴더를 만들지 못하면 예외, 시작하지 못한 실행은 아무것도 쓰지 않음 |
-| `UnlockedFile` | 머리줄과 묶음마다 한 줄 (`tick,verdict,max_offset_us,stored_channels`), 채널을 `;` 로 이음, 저장한 채널이 없는 줄, 열지 않았거나 닫은 뒤의 거절, 없는 폴더, 다시 열면 새 목록 |
-| 탈락한 묶음의 저장 (4.21 절) | `EncodeStage`: `store` 에서 2 ms 를 넘은 묶음을 인코딩하고 기록을 패킷보다 먼저 넣음, 채널이 빠진 묶음은 있는 채널만 인코딩하고 기록에 적음, 구간의 첫 눈금에 빠진 채널은 처음 오는 그림이 키프레임, `drop` 에서는 기록이 없음, 없는 채널 번호가 든 묶음은 저장하지 않음 (P3), 판정의 집계는 그대로. `StoreStage`: 기록을 `unlocked.csv` 에 쓰고 패킷으로 세지 않음, 탈락이 없어도 머리줄만 있는 파일, `drop` 에서는 파일이 없고 기록을 무시. `CapturePipeline`: 느린 채널 하나로 탈락을 만들어 저장한 패킷 수와 목록의 줄 수를 확인. `AppConfig`: 두 값과 기본값, 다른 값과 모르는 키의 거절 |
-| `CapturePipeline` 의 쓰기 실패 | 한 채널의 쓰기가 실패하는 동안 다른 채널은 모두 저장됨, 그 채널은 요청한 키프레임에서 새 파일로 돌아옴 (구간 경계도 인코더의 키프레임도 없는 실행에서 1 초 안팎), 두 파일 모두 단독으로 풀림, 채널별 실패 수의 합이 전체와 같음. 모든 채널이 쓰지 못해도 캡처와 인코딩은 끝까지 돎 |
-| `CapturePipeline` 의 정지 | 인코더가 밀린 상태에서 정지: 한도가 없으면 밀린 것을 전부 저장, 한도가 지나면 남은 것을 버리고 수를 기록하며 한도 근처에서 끝남 |
-| `SensorFileWriter` | 머리 행과 행의 형식, 소수 둘째 자리, 간격마다 새 파일, 세션 동안 이어지는 번호, 세션 시작 전의 표본, 쓸 수 없는 폴더. 실패 주입 (거절하는 파일): 거절된 행을 세고 반쪽 행을 남기지 않음, 거절이 이어지는 동안 행마다 실패를 알리고 다시 씀, 머리 행을 못 쓴 파일은 지우고 다시 엶, 열기가 실패하는 동안과 그 뒤, 다음 간격을 쓰지 못해도 앞 파일은 남음. 디스크 한도: 쓰던 파일은 끝까지 쓰고 새 파일은 열지 않음, 처음부터 한도면 아무것도 만들지 않음 |
-| `DiskGuard` | 한도 아래는 허락, 한도부터 거절, 사용률이 내려가도 거절을 유지하고 디스크를 다시 묻지 않음, 한도 0 은 묻지 않고 허락, 읽지 못하면 허락, 읽는 함수가 없을 때, 한도 100 과 범위를 벗어난 답, 네 스레드가 함께 물을 때 멈춘 뒤의 허락이 없음. `readDiskUsagePercent`: 실제 디스크의 값이 0~100, 없는 폴더는 값 없음 |
-| `SensorCollector` | 주기마다 한 번 읽기, 최신 표본 보관, 모든 표본의 기록, 세션 폴더가 생기기 전의 표본, 소스가 끝난 뒤의 마지막 표본, 잘못된 설정과 열 수 없는 소스 |
-| `WebcamVideoSource` | 가짜 장치로: 장치가 알린 크기로 전달, 없는 장치와 범위 밖의 번호, 쓸 수 없는 크기의 거절, 장치가 멈추거나 크기를 바꿀 때의 실패, 되풀이된 그림의 수 (4.14 절: 같은 그림을 내주고 셈, 다시 열면 0 에서 시작, 크기 검사에 걸린 그림은 세지 않음). OpenCV 로: BGR 에서 I420 변환, 없는 카메라 열기. ccap 으로: 없는 카메라 열기. 장치 번호를 Linux 의 장치 파일 경로로 바꾸기 (`linuxCameraPath`): 0 과 63, 범위 밖의 번호의 거절. 줄 채움과 아래에서 위로 오는 그림의 정리 (`packBgrRows`): 채움 제거, 뒤집기, 맞지 않는 크기와 길이의 거절 |
-| `NetworkStreamVideoSource` (통합) | 루프백의 HTTP 서버가 내주는 HLS 와 MP4 로: 주소 검사, 없는 스트림의 첫 열기 실패와 그 시간, 스트림이 끝난 뒤의 재접속, 서버가 내려간 동안의 `retry` 와 재시도 간격, 서버가 돌아온 뒤의 복구 |
+| `BufferPool` | The requested size, a returned buffer is handed out again, a buffer someone holds is not handed out, a buffer is not taken back until the last owner lets go, the limit on idle buffers and the overflow count, limit 0, requests of a different size, a buffer that outlives the pool, the contents and the counts of 2,000 returns from another thread |
+| Buffers of `FileVideoSource` | The next picture is read into the buffer of a released picture (verified by the counts of the pool), six held pictures keep their contents and addresses while later pictures are read, pictures can be read even after the source is closed and destroyed |
+| Time a picture was received (section 4.1) | `FileVideoSource` and `WebcamVideoSource` stamp it between the times before and after the read, `ReadAheadVideoSource` and `JitterBufferVideoSource` pass the value on unchanged, `CapturePipeline` reports the age of the picture per channel (at least the age the source stated, a time ahead counts as 0, a source that does not stamp is not counted) |
+| `BoundedQueue` | Accepts up to the ceiling, drops the oldest at the ceiling and the cumulative count, the reject policy, correction of ceiling 0 |
+| `StageQueue` | Returns the displaced item, drains the remaining items after close, a consumer waiting on an empty queue wakes on close, no loss with 4 producers + 1 consumer, on overflow the whereabouts of every item agree with the counters |
+| `LockFreeStageQueue` | Arrival order, returns the displaced item, the reject policy, correction of ceiling 0, node reuse, move-only items, release on destruction, on rejection and on displacement, drains the remaining items after close, close and a late item end a waiting consumer, the four cases of waiting for room, no loss and per-producer order with 4 producers + 1 consumer, on overflow every item goes to exactly one place, no duplicates with 3 consumers, closing during a push does not lose an accepted item, the end is not signaled while an item is being pushed, the counters agree with 32 producers |
+| `makeStageQueue` | Creates the two implementations according to the configuration, passes on the overflow policy, an unknown value gives the `mutex` queue |
+| `SyncVerifier` | Locked within 2 ms, exactly 2 ms is locked, 2 ms + 1 µs is rejected, a missing channel, a duplicated channel, a frame of another tick, cumulative statistics |
+| `FrameClock` | Tick time, no error even after one hour at 30 fps, the boundary of the next tick calculation, the whole range of 20~30 fps |
+| `SimulatedSensorSource` | Stays in range, reproduction with the same seed, rejects a wrong range |
+| `CsvSensorSource` | Boundaries and failures of row parsing, a missing file, the header row, comments and broken rows, looped playback, stops on a file with no valid row |
+| `StatusJson`, `ControlCommand`, `ServerUrl` | Output and rounding in the assignment's format, reading back what was written, rejection of a field with a wrong type or out of range, an untrustworthy channel list, an unknown command, a channel count and a port out of range |
+| `SegmentWriter` | A new file at the keyframe after the boundary, splitting at the boundary with `plain_cut`, file names, two files in the same second, rejection of an empty packet. Failure injection (fake file): the failed file is closed at the end of the last whole packet and left in the index, drops until the next keyframe and resumes in a new file, waits for a keyframe under `plain_cut` too, a file whose first write failed is not left behind, retries at every keyframe while the open keeps failing, the case where the disk stays full, the count of rejected packets. Real file: stores again after the folder appears. Flushing to disk: once before closing at a boundary and at exit (not per packet), the remaining part of a failed file is flushed and a file being deleted is not flushed, closes and leaves it in the index even when the flush fails. Disk limit: the file being written is written to the end and the next file is not opened, no keyframe is requested, no file if at the limit from the start, asks only once per file, when one channel stops the other channels also stop at the next file, the case where the limit is reached after a write failure |
+| `NativeSegmentFile` | The bytes in the order written, appending after shortening the length, replacement of a file of the same name, rejection of every call in the closed state, an empty buffer, flushes an open file to disk (an empty file, twice in a row) |
+| `StatusBuilder` | fps after the previous status, `locked` in a period with rejections and in a period that recovered, 0.00 and false in a period with no sets, the case where the cumulative values started over |
+| `StatusReporter` | One new status per period, one retry after a failure and its time, if the retry also fails nothing is sent until the next period, survives a sender that throws, a stop that does not wait for the period |
+| `CurlStatusSender` (integration) | The sent status comes out of `GET /status`, a body containing a 0 byte and `Content-Type`, the reason of a 400, six responses other than 200 and a redirect that is not followed, a missing server, gives up within the limit on a server that does not answer in time, a 4 MiB response. TLS: a server that verifies, a different CA and a missing CA file, a certificate of another host, plaintext and TLS crossed |
+| `HttpStatusSender` + `StatusServer` (integration) | A status sent over a real socket comes out of `GET /status`, 404 before anything is received, 400 for an unreadable status and the existing status is kept, an oversized body, a missing server, 200, 400 and 503 for commands and the published content |
+| `AppConfig` | Defaults for missing keys, range rejection for each value, rejection of an unknown key and its name (a section that does not exist, a wrong key in each of the eight sections, a channel entry, a sensor range, a key that differs only in case), acceptance of a document that writes every known key |
+| `MqttClient` | Rejection of a wrong configuration, retries and publish failure when there is no broker, a stop that does not wait out the reconnect wait. With a real broker: what was published arrives at the subscriber, an oversized message is not passed on |
+| `reduceControl`, `ControlDispatcher` | The next state and the work to do for each action, rejection of a start while running, a change of the channel count, the same value and out of range, ending by itself and the end of the program, rejection of actions after the end. Dispatcher: the order of the work, a rejected action does not touch the target, the stopped state after a failed start and a failed restart, keeping the result of a stopped run |
+| `CollectorController` (integration) | Reports the stopped state before start, restarts into a new session folder after a stop, a change of the channel count and rejection out of range, detection of a pipeline that ended by itself, a source that cannot be opened |
+| `TickTrigger` | Four waiting threads are released at the same tick, none is released before the tick, 9 in 10 or more of the common ticks are within 2 ms, a thread that came late gets the next tick and not the tick that passed, a stop wakes the waiting threads, the number of late ticks is 0 before any tick is issued, counts the ticks at which not all threads had arrived |
+| Changing the number of channels while running (section 4.22) | `ChannelPlan`: the new count from the boundary tick, rejects one earlier than a previous change, pushes to the earliest tick, forgets old changes, queried from several threads. `FrameSetAssembler`: completes and counts sets by the count of each tick. `TickTrigger`: waits for only three threads from the boundary, tells the thread of the removed channel to leave, admits a new thread from the boundary tick, does not change without a plan or after a stop, a change before the first tick. `EncoderGroup`: an empty slot and rejection of work for that channel, taking and handing out, taking again, a failure when handing out. `EncodeStage`: closes the encoder at the boundary set and sends a close marker, opens an encoder at the boundary set, a new encoder for a channel that came back, ends if the open fails, rejection of a set that contains a picture of a removed channel, an end where the boundary never came. `StoreStage`: closes only the file of that channel at the close marker, a new file for a channel that came back, rejects a marker of a channel that does not exist. `CapturePipeline`: removing, adding, two add failures, removing and adding again (`spin`, `sleep`), six rejection conditions, a change while starting, a stop while adding. `reduceControl`, `ControlDispatcher`: one piece of work even while running, rollback of a failed change and the range check. `CollectorController` (integration): one session folder even when changing to 4, 3, 4, a fourth channel that does not open |
+| `SqliteStatusHistory`, history of `StatusServer` (integration) | Newest first, an empty history, remains after a restart, deletion of rows beyond the limit and the count, strings containing quotes and line breaks, a file that cannot be opened. Server: 503 from a server without history, every received status is recorded, a rejected status is not recorded, the boundaries of `limit` and 7 kinds of wrong values, 500 for write and read failures |
+| Load on `StatusServer` (integration) | Receiving status while a command waits for the broker, a request waits and is then handled when all threads are busy, an immediate disconnect when the threads and the waiting slots are all full, the time an idle keep-alive client holds a thread. The experiments that set the values are run separately with the `[experiment]` tag |
+| TLS (integration) | With a CA and certificates created inside the test: a status sent over HTTPS is stored, nothing is sent to a server with a certificate of another CA, nothing is sent to a server with a certificate of another host name, mixing plaintext and TLS fails, the server does not start with an unreadable certificate or a mismatched key |
+| `EncodeStage` (standalone) | With a fake encoder and frames put in by hand: encoding of a set with close times and the packets per channel, no packets for a set with spread times and a set with a missing channel, a keyframe request goes to the encoder of that channel only once, a request for a channel that does not exist is ignored, an exception if the encoder does not open, a run that failed to start only empties the queue |
+| `EncoderGroup` | With fake encoders: returns the packets of all channels after all have finished, four encoders are inside `encode()` at the same time (fake encoders that wait for each other), each encoder always runs on the same thread and on a thread other than the caller's, the order of pictures within a channel, a set with only some channels and an empty set, a failed encoder and an exception are a failure of that set and the rest are waited for to the end, nothing is encoded if a channel number is duplicated or out of range (P3), flush and close on the caller's thread only after stopping, a group with no encoders |
+| How to wait for the tick (section 4.20) | All tests of `TickTrigger` with the two values `spin` and `sleep`: released once per tick, a thread that came late gets the next tick, wakes on stop, the counts. Waits for a late thread and releases together (`delayedTotal`). Under `sleep` the CPU time of a waiting thread is below half of that under `spin` (measured as thread CPU time). `CapturePipeline` stores sets with `sleep`. `AppConfig`: the two values and the default, rejection of other values |
+| `StoreStage` (standalone) | With packets put in by hand: the files per channel and the number of lines of the index, rejection of a packet of a channel that does not exist and storing of the rest, only the channel whose write failed requests a keyframe, an exception if the output folder cannot be created, a run that failed to start writes nothing |
+| `UnlockedFile` | The header line and one line per set (`tick,verdict,max_offset_us,stored_channels`), channels joined with `;`, a line with no stored channel, rejection when not opened or after close, a missing folder, a new list when opened again |
+| Storing rejected sets (section 4.21) | `EncodeStage`: under `store` a set that exceeded 2 ms is encoded and the record is pushed before the packets, a set with a missing channel is encoded for the present channels only and noted in the record, for a channel missing at the first tick of an interval the first picture to arrive is a keyframe, no record under `drop`, a set containing a channel number that does not exist is not stored (P3), the counts of the verdict are unchanged. `StoreStage`: writes the record to `unlocked.csv` and does not count it as a packet, a file with only the header line even when there are no rejections, under `drop` there is no file and the record is ignored. `CapturePipeline`: makes rejections with one slow channel and verifies the number of stored packets and the number of lines of the list. `AppConfig`: the two values and the default, rejection of other values and of an unknown key |
+| Write failure in `CapturePipeline` | While the write of one channel fails the other channels are all stored, that channel comes back in a new file at the requested keyframe (about 1 second in a run with neither an interval boundary nor a keyframe of the encoder), both files decode on their own, the sum of the per-channel failure counts equals the total. Capture and encoding run to the end even when no channel can write |
+| Stop of `CapturePipeline` | A stop while the encoder is backed up: without a limit everything backed up is stored, once the limit passes the rest is dropped, the count is recorded and the run ends near the limit |
+| `SensorFileWriter` | Format of the header row and the rows, two decimal places, a new file per interval, numbers that continue through the session, samples before the session starts, a folder that cannot be written. Failure injection (a file that rejects): counts the rejected row and leaves no half row, while rejections continue it reports a failure for each row and writes again, a file whose header row could not be written is deleted and opened again, during and after failing opens, the previous file remains even when the next interval cannot be written. Disk limit: the file being written is written to the end and no new file is opened, nothing is created if at the limit from the start |
+| `DiskGuard` | Allows below the limit, refuses from the limit, keeps refusing even when the usage goes down and does not ask the disk again, limit 0 allows without asking, allows if the usage cannot be read, when there is no read function, limit 100 and an answer out of range, no allowance after stopping when four threads ask together. `readDiskUsagePercent`: the value of a real disk is 0~100, a missing folder gives no value |
+| `SensorCollector` | Reads once per period, keeps the latest sample, records every sample, samples before the session folder exists, the last sample after the source ends, a wrong configuration and a source that cannot be opened |
+| `WebcamVideoSource` | With a fake device: delivers at the size the device reported, a missing device and a number out of range, rejection of an unusable size, failure when the device stops or changes size, the count of repeated pictures (section 4.14: hands out the same picture and counts it, starts from 0 when opened again, a picture caught by the size check is not counted). With OpenCV: conversion from BGR to I420, opening a missing camera. With ccap: opening a missing camera. Turning a device number into the device file path of Linux (`linuxCameraPath`): 0 and 63, rejection of a number out of range. Tidying of row padding and of pictures that come bottom-up (`packBgrRows`): padding removal, flipping, rejection of a size and a length that do not match |
+| `NetworkStreamVideoSource` (integration) | With HLS and MP4 served by an HTTP server on loopback: the address check, the failure of the first open of a missing stream and its time, reconnection after the stream ends, `retry` and the retry interval while the server is down, recovery after the server comes back |
 
-실행 파일 전체의 통합 시험은 `tools/run_integration_test.sh` 다. 샘플 영상 4 채널과 샘플 센서 CSV 로 수집기를 15 초 돌린 뒤 종료 코드, 모든 묶음의 통과, 최악 차이, 간격별 영상 파일과 인덱스, 센서 파일의 머리 행과 이어지는 번호, 큐의 버림을 검사하고, ffprobe 가 있으면 저장된 영상을 디코딩해 인덱스의 수와 맞춰 본다. 검사 17 개가 통과한다 (`docs/experiments/integration_test.txt`).
-스레드 새니타이저 빌드 (`-DPROJECT_SANITIZER=thread`) 는 Linux PC 에서 큐와 파이프라인의 시험에만 돌렸다 (2026-12-27). `StageQueue`, `LockFreeStageQueue`, `makeStageQueue` 의 시험 38 개를 세 번, `CapturePipeline` 의 시험 13 개를 한 번 돌려 경고가 없었다. 커널의 주소 무작위화 때문에 그대로는 시작하지 못해 `setarch $(uname -m) -R` 로 돌렸다. 나머지 시험과 `address` 빌드는 아직 하지 않았다.
+The integration test of the whole executable is `tools/run_integration_test.sh`. It runs the collector for 15 seconds with 4 channels of sample video and a sample sensor CSV, then checks the exit code, that every set passed, the worst offset, the video files and the index per interval, the header row and the continuing numbers of the sensor files and the drops of the queues, and if ffprobe is present it decodes the stored video and compares it with the counts of the index. 17 checks pass (`docs/experiments/integration_test.txt`).
+The thread sanitizer build (`-DPROJECT_SANITIZER=thread`) was run on the Linux PC only for the tests of the queues and the pipeline (2026-12-27). The 38 tests of `StageQueue`, `LockFreeStageQueue` and `makeStageQueue` were run three times and the 13 tests of `CapturePipeline` once, with no warnings. Because of the address randomization of the kernel it could not start as it was, so it was run with `setarch $(uname -m) -R`. The remaining tests and the `address` build have not been done yet.
 
 ## 12. Source Layout
 
@@ -1248,6 +1248,7 @@ collection-system/
 ├── docs/usage.md                 # build, run, stored files, measurements
 ├── docs/design.md                # this document
 ├── docs/openapi.yaml             # API of the status server
+├── docs/images/                  # diagrams of the readme
 ├── docs/experiments/             # measurements the chosen values come from
 ├── src/
 │   ├── app/                      # collector executable (assembly root), ControlDispatcher, CollectorController
@@ -1273,92 +1274,92 @@ collection-system/
 └── CMakeLists.txt
 ```
 
-## Appendix A. 기존 시스템의 설계 문제
+## Appendix A. Design Problems of the Existing System
 
-해당 없음. 새로 만드는 시스템이다.
+Not applicable. This is a newly built system.
 
-## Appendix B. 현장 확인 항목
+## Appendix B. Field Verification Items
 
 | # | Item | How to verify |
 | --- | --- | --- |
-| B.1 | 센서 값의 단위. 과제의 예시(24.5, 60.2, 0.03)는 단위를 밝히지 않는다. 9 절의 단위는 가정이다 | 출제자 확인 또는 실제 센서 명세 |
-| B.2 | 스레드 4 개가 같은 눈금에서 2 ms 안에 깨어나는가 | 대상 장비에서 `Release` 빌드로 측정해 3.7 절 표에 기록 |
-| B.5 | Windows 에서 기다리던 캡처 스레드가 신호 뒤 10 ms 안에 실행되지 못하는 이유. 스케줄러 기록으로 본 한 건은 쉬는 코어가 없는 순간에 같은 우선순위의 다른 캡처 스레드 (스트림 해독) 뒤에서 8.8 ms 를 기다린 것이었다 (`docs/experiments` 15 절). 지터 버퍼가 해독을 캡처 스레드 밖으로 옮긴다 (4.13 절). 남은 것: 다른 건도 같은 경우인지, 다른 코어의 낮은 우선순위 스레드를 밀어내지 않은 이유 | 기록을 여러 건 모으고, 문맥 전환의 내용을 풀어 주는 도구 (Windows Performance Analyzer) 로 읽음 |
-| B.3 | 웹캠 여러 대를 함께 쓸 때의 동작. Windows 에서 한 대, Linux 에서 두 대를 함께 여는 것까지 확인했다 (`docs/experiments` 5, 8 절). RTSP 는 공개 스트림 네 개로 확인했다 (7 절) | 장치를 연결해 수동 확인 |
-| B.4 | Linux 에서 과제 조건 (4 채널, 1920x1080, 30 fps) 의 긴 실행. 빌드, 단위 시험, 통합 시험은 Ubuntu 24.04 에서 통과했다. 확인한 장비 (4 코어 8 스레드 노트북) 는 2026-12-01 에는 동기는 지키지만 인코딩이 따라가지 못했고 (`docs/experiments` 8 절), 2026-12-13 ~ 14 의 1 시간 실행 두 번에서는 탈락과 버림 없이 4.7 코어를 썼다 (24.4 절). 여유가 적다. 6 코어 12 스레드 데스크톱 (i7-8700) 에서도 2026-12-26 의 1 시간 실행 두 번이 탈락과 버림 없이 끝났고 5.8 코어를 썼다 (25.1 절) | 6 코어 장비에서 확인함 (2026-12-26). 4 코어 장비의 여유는 그대로다 |
-| B.6 | 수집하는 장비의 실제 저장 장치에서 디스크가 가득 찰 때와 사용률 한도를 넘을 때의 동작. Linux PC 의 메모리 디스크와 Windows 의 1 GB NTFS 가상 디스크에서는 확인했다 (`docs/experiments` 32.4, 33 절) | 대상 장비의 저장 장치를 저장 폴더로 두고 같은 두 실행 |
+| B.1 | The units of the sensor values. The example in the assignment (24.5, 60.2, 0.03) does not state the units. The units in section 9 are an assumption | Confirmation by the assignment's author, or the specification of the actual sensor |
+| B.2 | Whether 4 threads wake up within 2 ms on the same tick | Measure with a `Release` build on the target machine and record it in the table of section 3.7 |
+| B.5 | Why a waiting capture thread on Windows fails to run within 10 ms after the trigger. The one case seen in the scheduler record waited 8.8 ms behind another capture thread of the same priority (stream decoding) at a moment when no core was idle (`docs/experiments` section 15). The jitter buffer moves the decoding out of the capture thread (section 4.13). What remains: whether the other cases are the same, and why a lower priority thread on another core was not preempted | Collect several records and read them with a tool that decodes the content of the context switches (Windows Performance Analyzer) |
+| B.3 | The behavior when several webcams are used together. Opening one on Windows and two together on Linux was verified (`docs/experiments` sections 5, 8). RTSP was verified with four public streams (section 7) | Connect the devices and verify by hand |
+| B.4 | A long run of the assignment's condition (4 channels, 1920x1080, 30 fps) on Linux. The build, the unit tests and the integration test passed on Ubuntu 24.04. On the machine that was checked (a laptop with 4 cores and 8 threads), on 2026-12-01 the synchronization held but the encoding did not keep up (`docs/experiments` section 8), and in the two 1 hour runs of 2026-12-13 ~ 14 it used 4.7 cores with no rejected sets and no dropped frames (section 24.4). The margin is small. On a desktop with 6 cores and 12 threads (i7-8700) the two 1 hour runs of 2026-12-26 also ended with no rejected sets and no dropped frames and used 5.8 cores (section 25.1) | Verified on the 6 core machine (2026-12-26). The margin of the 4 core machine is unchanged |
+| B.6 | The behavior on the actual storage device of the collecting machine when the disk becomes full and when the disk usage limit is exceeded. It was verified on a memory disk of a Linux PC and on a 1 GB NTFS virtual disk on Windows (`docs/experiments` sections 32.4, 33) | The same two runs with the storage device of the target machine as the storage folder |
 
-## Appendix C. 미구현 항목
+## Appendix C. Unimplemented Items
 
 | Item | Status |
 | --- | --- |
-| 영상 입력 `IVideoSource` 와 파일 구현 `FileVideoSource` (FFmpeg 8.0.1) | 구현됨 |
-| 영상 입력의 웹캠 구현 (`WebcamVideoSource`, OpenCV VideoCapture) | 구현됨. USB 카메라 한 대를 네 채널 중 하나로 두고 확인함 (2026-12-01). 카메라가 25 fps 만 내서 `capture.fps` 를 25 로 맞춰야 탈락이 없다. 여러 대는 시험하지 않음 (B.3) |
-| ccap 으로 읽는 웹캠 (`CcapCameraDevice`, `capture.channels[].backend`) | 구현됨. Windows 에서 시험과 60 초 실행. 가진 카메라에서 ccap 은 초당 15 장만 주어 30 fps 에서 묶음의 절반이 탈락한다 (`docs/experiments` 18 절). 이유는 확인하지 못함. Linux 에서는 번호 N 을 경로 `/dev/videoN` 으로 연다. ccap 은 번호를 받으면 카메라의 이름으로 바꾸어 그 이름을 가진 첫 장치 파일을 여는데, Linux 는 카메라마다 그림을 내지 않는 장치 파일을 하나 더 만들고 이름이 같아서, 그 파일이 먼저 잡히면 열리지 않는다 (카메라 두 대를 꽂은 Ubuntu 24.04 에서 번호 0~3 모두 실패, 2026-12-14). 고친 뒤 같은 장비에서 수집기를 8 초씩 돌려 확인했다: 번호 0 과 2 는 열리고, 그림을 내지 않는 장치 파일인 1 과 없는 5 는 `device_not_available` 로 끝난다 (2026-12-22). 두 카메라로 100 회씩 쟀다 (`docs/experiments` 24.5, 24.6 절). 카메라가 한 대뿐인 Linux 장비에서는 번호 0 으로 열어 100 회씩 쟀다 (25.5, 25.6 절). Linux 에서 ccap 은 카메라가 놓여 있는 형식 그대로 연다. 압축하지 않은 형식에 놓인 C920 은 1920x1080 을 초당 5 장만 낸다. 카메라 쪽의 형식을 요청하는 코드는 없다 (25.9 절) |
-| 영상 입력의 네트워크 구현 (`NetworkStreamVideoSource`, RTSP 와 HTTP 위의 HLS) | 구현됨. HLS 는 자동 시험, RTSP 는 공개 스트림 네 개를 네 채널로 받아 확인함 (`docs/experiments` 7 절). https 는 받지 않음. FFmpeg 를 TLS 없이 빌드했다 |
-| libx264 인코더 `X264Encoder` (`IEncoder`) | 구현됨 |
-| 락 없는 단계 큐 (`LockFreeStageQueue`, `queue.backend`) | 구현됨. 기본값은 `mutex` 큐 그대로다 (4.15 절). Windows 와 Linux 에서 단위 시험 통과 |
-| libavcodec 을 거치는 libx264 인코더 (`FfmpegEncoder`, `encoder.backend`) | 구현됨. Windows 에서 시험과 60 초 실행 (`docs/experiments` 19 절). Linux 에서 인코더만 100 회, 수집기 30 초 100 회 (24.2, 24.3 절) |
-| 캡처, 인코딩, 저장 단계 스레드와 `std::future` 종료 전파 (`CapturePipeline`) | 구현됨 |
-| 간격별 영상 파일 분할 (`SegmentWriter`), 인덱스 파일 (`IndexFile`) | 구현됨 |
-| 센서 읽기와 간격별 파일 저장 (`SensorCollector`, `SensorFileWriter`) | 구현됨 |
-| 디스크 사용률 한도에서 저장을 멈춤 (`DiskGuard`, `storage.disk_usage_stop_percent`) | 구현됨. Linux PC 의 메모리 디스크에서 한도를 넘기는 실행으로 확인함 (`docs/experiments` 33.2 절). Windows 에서는 1 GB NTFS 가상 디스크로 확인함 (33.3 절) |
-| 실행 파일 `collector` 와 설정 파일 (`AppConfig`) | 구현됨. 입력은 설정의 `type` 으로 파일, 웹캠, 네트워크 중에서 고른다 |
-| HTTP 상태 전송 (`StatusBuilder`, `StatusReporter`, `HttpStatusSender`) | 구현됨. `sensor_status` 는 센서 값이 없으면 null |
-| libcurl 로 보내는 HTTP 상태 전송 (`CurlStatusSender`, `status.http_client`) | 구현됨. Windows 에서 시험과 45 초 실행, 1 시간 실행 (22 절). Linux 에서 100 회 반복과 1 시간 실행 (24.1, 24.4 절) |
-| MQTT 상태 발행과 제어 (`MqttClient`, `MqttStatusSender`, `MqttControlPublisher`, `CollectorController`) | 구현됨 |
-| 상태 서버 (`status_server`), OpenAPI 스펙 (`docs/openapi.yaml`), Dockerfile (base, server) | 구현됨. `--mqtt-broker` 가 없으면 `POST /control` 은 503 |
-| 상태 이력 (`--db`, `GET /status/history`) | 구현됨. Windows 와 컨테이너에서 확인. 이력을 지우거나 기간으로 고르는 조회는 없음 |
-| compose (브로커와 서버), Docker 빌드 스크립트 | 구현됨. 수집기의 Dockerfile 은 없음. 과제 3.6 의 대상은 서버다 |
-| 프로세스를 다시 띄우지 않는 채널 수 변경 | 구현됨. 파이프라인도 멈추지 않는다: 네 번째 채널만 넣거나 뺀다 (4.22 절) |
-| 로그 파일 | 구현됨. 크기로 돌려 쓰는 파일 3 개 (8 절) |
-| 통합 시험 스크립트, README (시스템 설계 문서), 사용 안내 (`docs/usage.md`), 클래스와 시퀀스 다이어그램 | 구현됨 |
-| 수집기의 Linux 빌드 | 구현됨. `build_project_linux.sh`. Ubuntu 24.04, GCC 13.3 에서 빌드, 단위 시험, 통합 시험, Docker 이미지 빌드가 통과함. 캡처 스레드는 실시간 스케줄링 (`SCHED_FIFO` 의 가장 낮은 우선순위) 을 요청하고, 권한이 없으면 경고를 남기고 그대로 돈다. V4L2 카메라는 `opencv` 로 열 때 Motion-JPEG 로 읽는다 |
-| 파일 채널의 미리 읽기 (`ReadAheadVideoSource`) | 구현됨. 해독을 전용 스레드로 옮기고 상한 있는 큐로 넘긴다. 파일 채널의 읽기 최악값이 약 30 ms 에서 0.02 ms 로 내려감 |
-| 첫 프레임을 쥔 뒤에 눈금 시작, 대기 중 실시간 입력 계속 읽기 | 구현됨 (4.12 절). 가짜 입력으로 시험: 느린 첫 읽기, 느린 열기, `retry`, 첫 프레임 실패, 대기 중 정지 |
-| 실시간 입력의 지터 버퍼 (`JitterBufferVideoSource`) | 구현됨 (4.13 절). 가짜 입력으로 시험: 채우기 전에는 내주지 않음, 늦은 프레임을 덮음, 가득 차면 읽지 않음, 빈 뒤 다시 채움, 실패와 `retry` 의 전달, 닫고 다시 열기. 웹캠과 RTSP 스트림 셋으로 1 시간 실행 |
-| 놓친 눈금의 기록 (`tick missed`) | 구현됨. 직전 프레임 이후의 시간을 구간별로 남긴다. 긴 읽기와 늦은 깨우기를 구분한다 (4.11 절과 `docs/experiments` 6 절) |
-| TLS (HTTPS, MQTT over TLS) | 구현됨. 서버 쪽 인증. HTTPS 와 MQTT 모두 자동 시험과 실제 실행으로 확인. MQTT 의 TLS 시험은 TLS 브로커가 떠 있을 때만 돈다 |
-| clang-tidy | 제품 코드의 지적은 고침. 시험 코드의 지적 (이름 없는 숫자, 확인 뒤의 optional 접근) 은 남김 (사용자 결정 2026-11-30) |
+| Video input `IVideoSource` and the file implementation `FileVideoSource` (FFmpeg 8.0.1) | Implemented |
+| The webcam implementation of the video input (`WebcamVideoSource`, OpenCV VideoCapture) | Implemented. Verified with one USB camera as one of the four channels (2026-12-01). The camera gives only 25 fps, so `capture.fps` must be set to 25 to have no rejected sets. Several cameras were not tested (B.3) |
+| A webcam read through ccap (`CcapCameraDevice`, `capture.channels[].backend`) | Implemented. Tests and a 60 second run on Windows. On the camera at hand ccap gives only 15 pictures per second, so half of the sets are rejected at 30 fps (`docs/experiments` section 18). The reason was not established. On Linux the number N is opened as the path `/dev/videoN`. When ccap receives a number it converts it into the name of the camera and opens the first device file that has that name, but Linux creates one more device file per camera that gives no pictures and has the same name, so the open fails when that file is found first (on Ubuntu 24.04 with two cameras plugged in, numbers 0~3 all failed, 2026-12-14). After the fix it was verified by running the collector for 8 seconds each on the same machine: numbers 0 and 2 open, and 1, a device file that gives no pictures, and 5, which does not exist, end with `device_not_available` (2026-12-22). It was measured 100 times each with the two cameras (`docs/experiments` sections 24.5, 24.6). On a Linux machine with only one camera it was opened as number 0 and measured 100 times each (sections 25.5, 25.6). On Linux ccap opens the camera in the format it is currently set to. A C920 set to an uncompressed format gives only 5 pictures per second at 1920x1080. There is no code that requests a format from the camera (section 25.9) |
+| The network implementation of the video input (`NetworkStreamVideoSource`, RTSP and HLS over HTTP) | Implemented. HLS has an automated test, and RTSP was verified by receiving four public streams as four channels (`docs/experiments` section 7). https is not accepted. FFmpeg was built without TLS |
+| libx264 encoder `X264Encoder` (`IEncoder`) | Implemented |
+| Lock-free stage queue (`LockFreeStageQueue`, `queue.backend`) | Implemented. The default remains the `mutex` queue (section 4.15). The unit tests passed on Windows and Linux |
+| libx264 encoder through libavcodec (`FfmpegEncoder`, `encoder.backend`) | Implemented. Tests and a 60 second run on Windows (`docs/experiments` section 19). On Linux the encoder alone 100 times, and the collector for 30 seconds 100 times (sections 24.2, 24.3) |
+| Capture, encode and store stage threads and the propagation of the end through `std::future` (`CapturePipeline`) | Implemented |
+| Splitting of the video files by interval (`SegmentWriter`), index file (`IndexFile`) | Implemented |
+| Sensor reading and storing in files by interval (`SensorCollector`, `SensorFileWriter`) | Implemented |
+| Stopping the storing at the disk usage limit (`DiskGuard`, `storage.disk_usage_stop_percent`) | Implemented. Verified on a memory disk of a Linux PC with a run that exceeds the limit (`docs/experiments` section 33.2). On Windows it was verified with a 1 GB NTFS virtual disk (section 33.3) |
+| The executable `collector` and the configuration file (`AppConfig`) | Implemented. The input is chosen among file, webcam and network by `type` in the configuration |
+| HTTP status sending (`StatusBuilder`, `StatusReporter`, `HttpStatusSender`) | Implemented. `sensor_status` is null when there is no sensor value |
+| HTTP status sending through libcurl (`CurlStatusSender`, `status.http_client`) | Implemented. Tests, a 45 second run and a 1 hour run on Windows (section 22). 100 repetitions and a 1 hour run on Linux (sections 24.1, 24.4) |
+| MQTT status publishing and control (`MqttClient`, `MqttStatusSender`, `MqttControlPublisher`, `CollectorController`) | Implemented |
+| Status server (`status_server`), OpenAPI specification (`docs/openapi.yaml`), Dockerfile (base, server) | Implemented. Without `--mqtt-broker`, `POST /control` returns 503 |
+| Status history (`--db`, `GET /status/history`) | Implemented. Verified on Windows and in a container. There is no deletion of the history and no query that selects by period |
+| compose (broker and server), Docker build script | Implemented. There is no Dockerfile for the collector. The target of the assignment's 3.6 is the server |
+| Changing the number of channels without restarting the process | Implemented. The pipeline does not stop either: only the fourth channel is added or removed (section 4.22) |
+| Log file | Implemented. 3 files rotated by size (section 8) |
+| Integration test script, README (the system design document), usage guide (`docs/usage.md`), class and sequence diagrams | Implemented |
+| Linux build of the collector | Implemented. `build_project_linux.sh`. The build, the unit tests, the integration test and the Docker image build passed on Ubuntu 24.04 with GCC 13.3. The capture threads request real-time scheduling (the lowest priority of `SCHED_FIFO`), and without the privilege they leave a warning and run as they are. A V4L2 camera is read as Motion-JPEG when it is opened with `opencv` |
+| Read-ahead of the file channels (`ReadAheadVideoSource`) | Implemented. It moves the decoding to a dedicated thread and hands the pictures over through a queue with a ceiling. The worst read time of a file channel went down from about 30 ms to 0.02 ms |
+| Starting the ticks after the first frame is held, and continuing to read the live input while waiting | Implemented (section 4.12). Tested with a fake input: a slow first read, a slow open, `retry`, a failure of the first frame, a stop while waiting |
+| Jitter buffer of the live input (`JitterBufferVideoSource`) | Implemented (section 4.13). Tested with a fake input: nothing is handed out before it is filled, a late frame is overwritten, it does not read when it is full, it fills again after it becomes empty, the passing on of a failure and of `retry`, closing and opening again. A 1 hour run with a webcam and three RTSP streams |
+| The record of a missed tick (`tick missed`) | Implemented. It leaves the time since the previous frame for each interval. It distinguishes a long read from a late wake-up (section 4.11 and `docs/experiments` section 6) |
+| TLS (HTTPS, MQTT over TLS) | Implemented. Server side authentication. Both HTTPS and MQTT were verified with automated tests and with actual runs. The TLS test of MQTT runs only when a TLS broker is up |
+| clang-tidy | The findings in the product code were fixed. The findings in the test code (unnamed numbers, optional access after a check) were left (user decision 2026-11-30) |
 
-## Appendix D. 원칙 예외
+## Appendix D. Principle Exceptions
 
 | ID | Principle | Location | Reason | Mitigation | Approved by | Review when | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 없음 | | | | | | | |
+| None | | | | | | | |
 
-## 미결 항목
+## Open Items
 
-사용자 확인을 기다리는 결정은 없다. 첫 번째 표는 확인을 받아 확정한 결정이다. 두 번째 표는 구현하면서 정한 것이고, 남은 사실인 A4, A7, A11 을 빼면 모두 확정했다.
+No decision is waiting for user confirmation. The first table holds the decisions that were confirmed after confirmation. The second table holds what was chosen during the implementation, and all of it was confirmed except A4, A7 and A11, which are remaining facts.
 
-| # | 항목 | 확정 |
+| # | Item | Confirmed |
 | --- | --- | --- |
-| 1 | 묶음 큐와 패킷 큐의 상한, preset | 8, 64, `veryfast` 로 확정. preset 다섯 개를 쟀고 (`docs/experiments` 3.1 절) 모두 버림이 없었다. `medium` 에서 패킷 큐가 64 중 56 까지 찼는데, 이것은 종료할 때 인코더가 쥐고 있던 패킷이 한꺼번에 나온 것이고 실행 중에는 4 였다 (`docs/experiments` 20 절). 종료할 때는 자리를 기다리도록 고쳤다 |
-| 3 | 재시도에서 보내는 내용 | 재시도 시점의 최신 상태 (사용자 확인 2026-11-30) |
-| 6 | 서버의 요청 본문 상한 64 KiB | 구현된 값 그대로 (사용자 확인 2026-11-30) |
-| 7 | MQTT 수신 메시지의 상한 1024 바이트 | 구현된 값 그대로 (사용자 확인 2026-11-30) |
-| 8 | 브로커의 발행 확인을 기다리는 시간. HTTP 응답 제한과 같은 3 초로 두었다 | 구현된 값 그대로 (사용자 확인 2026-11-30) |
-| 9 | 서버의 `--control-topic` 인자. 수집기의 토픽을 설정으로 바꿀 수 있게 하면서 서버에도 넣었다 | 구현된 값 그대로 (사용자 확인 2026-11-30) |
-| 10 | MQTT 재시도. 실패한 수신처에만 10 초 뒤 한 번. HTTP 의 재시도 결정을 MQTT 에도 적용했다 | 구현된 값 그대로 (사용자 확인 2026-11-30) |
-| 4 | 브로커와 서버의 계정 | 쓰지 않음 (사용자 확인 2026-11-29). 상호 인증도 쓰지 않는다 |
-| 11 | 되풀이된 그림의 로그 문구와 주기 (4.14 절) | 지터 버퍼의 로그와 같은 방식: 경고에 누적 수, 1 초에 한 번까지, 닫을 때 합계 (사용자 결정 2026-12-13) |
+| 1 | The ceilings of the set queue and the packet queue, the preset | Confirmed as 8, 64 and `veryfast`. Five presets were measured (`docs/experiments` section 3.1) and none had dropped frames. With `medium` the packet queue filled to 56 of 64, but this was the packets held by the encoder coming out all at once at shutdown, and during the run it was 4 (`docs/experiments` section 20). It was fixed so that it waits for room at shutdown |
+| 3 | The content sent in a retry | The latest status at the time of the retry (user confirmation 2026-11-30) |
+| 6 | The 64 KiB limit of the request body of the server | The implemented value as it is (user confirmation 2026-11-30) |
+| 7 | The 1024 byte limit of a received MQTT message | The implemented value as it is (user confirmation 2026-11-30) |
+| 8 | The time to wait for the publish acknowledgment of the broker. It was set to 3 seconds, the same as the HTTP response limit | The implemented value as it is (user confirmation 2026-11-30) |
+| 9 | The `--control-topic` argument of the server. It was added to the server as well when the topic of the collector was made changeable by configuration | The implemented value as it is (user confirmation 2026-11-30) |
+| 10 | MQTT retry. Once after 10 seconds, only to the destination that failed. The retry decision of HTTP was applied to MQTT as well | The implemented value as it is (user confirmation 2026-11-30) |
+| 4 | Accounts of the broker and the server | Not used (user confirmation 2026-11-29). Mutual authentication is not used either |
+| 11 | The log wording and the period of the repeated picture (section 4.14) | The same way as the log of the jitter buffer: the cumulative count in a warning, at most once per second, the total at close (user decision 2026-12-13) |
 
-아래는 구현하면서 정한 것이다. A4, A7, A11 을 뺀 열 개는 사용자가 그대로 확정했다 (사용자 결정 2026-12-27). A4, A7, A11 은 결정이 아니라 남은 사실이다. A14 는 2026-12-28 의 시험에서 찾아 같은 날 고쳤다 (사용자 결정 2026-12-28). A15 는 디스크 한도와 센서 파일의 실패 처리에서 구현이 정한 것이고, 사용자가 그대로 확정했다 (사용자 결정 2026-12-29).
+The following was chosen during the implementation. The ten items other than A4, A7 and A11 were confirmed by the user as they are (user decision 2026-12-27). A4, A7 and A11 are not decisions but remaining facts. A14 was found in the test of 2026-12-28 and fixed on the same day (user decision 2026-12-28). A15 is what the implementation chose in the handling of the disk limit and of the failures of the sensor file, and the user confirmed it as it is (user decision 2026-12-29).
 
-| # | 항목 | 정한 것 | 절 | 확정 |
+| # | Item | What was chosen | Section | Confirmed |
 | --- | --- | --- | --- | --- |
-| A1 | 쓰기가 실패한 채널의 키프레임 요청 간격 | 실패한 직후 한 번, 그 뒤로 1 초마다 | 4.16 | 사용자 결정 2026-12-27 |
-| A2 | 그림 버퍼 풀의 상한을 세는 식과 그 안의 수 (`PICTURES_IN_FLIGHT` 3) | 구현이 정한 식 | 4.18 | 사용자 결정 2026-12-27 |
-| A3 | 카메라 경로의 그림 버퍼 | 풀을 쓰지 않는다. 재지 않았다 | 4.18 | 사용자 결정 2026-12-27 |
-| A4 | 디스크가 실제로 가득 찬 경우 | 메모리 디스크를 채워 확인했다. 비디오 경로는 4.16 절대로 움직였다 (`docs/experiments` 32.4 절) | 4.16 | 확인함 2026-12-28 |
-| A5 | 통계 로그의 키 이름 `picture_age_us`, `worst_picture_age_us` | 구현이 정한 이름 | 4.1 | 사용자 결정 2026-12-27 |
-| A6 | `unlocked.csv` 의 `verdict` 값 이름 (`offset_exceeded`, `incomplete_set`), 채널을 잇는 `;`, 구간을 닫을 때 디스크로 내림 | 구현이 정한 것 | 4.21 | 사용자 결정 2026-12-27 |
-| A7 | Windows 에서 드물게 나오는 놓친 눈금 1 개와 탈락 1 개 | 원인을 찾지 않았다. 다른 프로그램이 코어를 쓰는 동안의 15 초 실행 열 번 중 세 번에서 났다. 다른 프로그램을 닫은 240 초 실행 네 번과 1 시간 실행에서는 없었다 (`docs/experiments` 30.3, 31, 32.1 절, Appendix B 의 B.5) | 4.2 | 남은 사실 |
-| A8 | `ChannelPlan` 이 기억하는 바뀜의 수 | 8 | 4.22 | 사용자 결정 2026-12-27 |
-| A9 | 넣는 중인 채널이 있을 때의 다음 변경 | 거절하고 기록한다 | 4.22 | 사용자 결정 2026-12-27 |
-| A10 | 넣기가 실패하기 전에 정지한 경우 | 실패를 다음 시작으로 넘기지 않는다. 채널 수는 요청한 값으로 남고, 다음 시작이 그 수로 연다 | 4.22 | 사용자 결정 2026-12-27 |
-| A11 | 다시 여는 중인 입력을 가진 채널을 뺄 때 | 마지막 눈금 한두 개의 그림이 없을 수 있다. 그 묶음은 탈락한다 | 4.22 | 남은 사실 |
-| A12 | 채널을 넣을 때의 상태 JSON | `channels` 는 요청한 순간부터 새 수이고, 들어오는 중인 채널의 칸은 빈 값으로 채운다 | 4.22 | 사용자 결정 2026-12-27 |
-| A13 | 액션 이름 `channel_change_failed`, 로그 문구 (`channel joined`, `channel left`, `reason=change_in_progress`) | 구현이 정한 이름 | 4.10, 4.22 | 사용자 결정 2026-12-27 |
-| A14 | 디스크가 가득 찼을 때의 센서 파일 | 고쳤다. 행마다 버퍼 없이 쓰고 그 결과를 그 호출에서 본다. 쓰지 못한 행은 잘라 내고 실패로 센다. 같은 조건의 재확인에서 753 행을 읽어 611 행을 쓰고 141 행을 실패로 셌고, 파일의 행도 611 이었다 (`docs/experiments` 33.1 절) | 4.16 | 사용자 결정 2026-12-28 |
-| A15 | 디스크 한도와 센서 파일의 실패 처리에서 구현이 정한 것 | 사용률의 식 (소수 버림), 사용률을 읽지 못하면 저장을 막지 않는 것, 센서 파일도 같은 한도를 따르는 것, 한도로 버린 패킷과 행을 `write_failures` 에 함께 세는 것, 로그 문구 (`storing stopped reason=disk_usage`, `sensor storing stopped`, `sensor storing resumed`), 센서 파일은 닫을 때 `sync` 하지 않는 것 | 4.16, 4.23 | 구현된 값 그대로 (사용자 결정 2026-12-29) |
+| A1 | The interval of the keyframe requests of a channel whose write failed | Once right after the failure, then every 1 second | 4.16 | User decision 2026-12-27 |
+| A2 | The formula that counts the limit of the picture buffer pool and the number in it (`PICTURES_IN_FLIGHT` 3) | A formula chosen by the implementation | 4.18 | User decision 2026-12-27 |
+| A3 | The picture buffer of the camera path | The pool is not used. It was not measured | 4.18 | User decision 2026-12-27 |
+| A4 | The case where the disk is actually full | Verified by filling a memory disk. The video path behaved as section 4.16 describes (`docs/experiments` section 32.4) | 4.16 | Verified 2026-12-28 |
+| A5 | The key names `picture_age_us` and `worst_picture_age_us` of the statistics log | Names chosen by the implementation | 4.1 | User decision 2026-12-27 |
+| A6 | The names of the `verdict` values of `unlocked.csv` (`offset_exceeded`, `incomplete_set`), the `;` that joins the channels, flushing to the disk when the interval is closed | Chosen by the implementation | 4.21 | User decision 2026-12-27 |
+| A7 | The 1 missed tick and 1 rejected set that appear rarely on Windows | The cause was not looked for. It occurred in three of ten 15 second runs while other programs were using the cores. It did not occur in four 240 second runs and a 1 hour run with the other programs closed (`docs/experiments` sections 30.3, 31, 32.1, B.5 of Appendix B) | 4.2 | Remaining fact |
+| A8 | The number of changes that `ChannelPlan` remembers | 8 | 4.22 | User decision 2026-12-27 |
+| A9 | The next change while a channel is being added | It is refused and recorded | 4.22 | User decision 2026-12-27 |
+| A10 | The case of a stop before the adding fails | The failure is not carried over to the next start. The number of channels remains the requested value, and the next start opens with that number | 4.22 | User decision 2026-12-27 |
+| A11 | Removing a channel whose input is being reopened | The pictures of the last one or two ticks may be missing. Those sets are rejected | 4.22 | Remaining fact |
+| A12 | The status JSON when a channel is added | `channels` is the new number from the moment of the request, and the fields of the channel that is coming in are filled with empty values | 4.22 | User decision 2026-12-27 |
+| A13 | The action name `channel_change_failed`, the log wording (`channel joined`, `channel left`, `reason=change_in_progress`) | Names chosen by the implementation | 4.10, 4.22 | User decision 2026-12-27 |
+| A14 | The sensor file when the disk is full | Fixed. Each row is written without a buffer and its result is checked in that call. A row that could not be written is cut off and counted as a failure. In the recheck under the same condition 753 rows were read, 611 rows were written and 141 rows were counted as failures, and the file also had 611 rows (`docs/experiments` section 33.1) | 4.16 | User decision 2026-12-28 |
+| A15 | What the implementation chose in the handling of the disk limit and of the failures of the sensor file | The formula of the usage (the fraction is truncated), not blocking the storing when the usage cannot be read, the sensor file following the same limit, counting the packets and rows dropped by the limit together in `write_failures`, the log wording (`storing stopped reason=disk_usage`, `sensor storing stopped`, `sensor storing resumed`), not calling `sync` on the sensor file at close | 4.16, 4.23 | The implemented value as it is (user decision 2026-12-29) |
