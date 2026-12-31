@@ -791,6 +791,6 @@ collection-system/
 | Several webcams at once on Windows | not verified: one USB camera was at hand |
 | Runs longer than one hour | not verified: the longest sync measurement is 3,600 s |
 | `spin` on a machine with no core left over | a defect outside the conditions of the assignment, not fixed. With one load process per logical core, one of two runs on Windows lost every set, one channel missing at every tick. `sleep` lost none there. On the Linux PC both values lost about 1 % (`docs/experiments` sections 34, 35). The default stays `spin` (user decision 2026-12-31) |
-| The right of the collector container to raise its thread priority | not given by `compose.yaml`. On the Linux PC one of 1,795 sets was rejected without it and none with it (`docs/experiments` section 35.3) |
+| The collector container with the right to raise its thread priority, on Windows | not run. `compose.yaml` gives the right (`SYS_NICE`, `rtprio` 20, user decision 2026-12-31); on the Linux PC none of 1,794 sets was rejected with it (`docs/experiments` section 35.3). The run with Docker Desktop was made before the change |
 | A 4K camera or a 4K network stream | not at hand; 4K was measured with files |
 | The missed ticks on Windows while other programs load the machine | reproduced with eight load processes. One scheduler record shows the ready thread waiting behind threads of its own priority. The rule behind it is not established (A.5) |

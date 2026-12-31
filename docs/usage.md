@@ -177,8 +177,9 @@ build on the machine it was made on) and reads video files, network streams and 
 a webcam is not passed into the container. `config/collector.docker.example.json` is the example
 configuration with the paths and addresses of the containers: the input files under `/video`
 (mounted from `output/testvideo`), the output under `/data` (the volume `collector-data`), the
-server at `http://server:8080` and the broker at `tcp://broker:1883`. The container may not raise
-its thread priorities and says so in a warning.
+server at `http://server:8080` and the broker at `tcp://broker:1883`. `compose.yaml` gives the
+container `cap_add: SYS_NICE` and `ulimits: rtprio: 20`, the right to raise its thread priorities
+(user decision 2026-12-31).
 
 ```bat
 build_docker_window.bat collector
@@ -187,13 +188,13 @@ docker compose --env-file docker/versions.env --profile collector logs collector
 docker compose --env-file docker/versions.env --profile collector down
 ```
 
-Verified on 2026-12-31 with Docker Desktop on Windows: four 1920x1080 files at 30 fps for 60 s gave
+Verified on 2026-12-31 with Docker Desktop on Windows, before `compose.yaml` gave that right: four 1920x1080 files at 30 fps for 60 s gave
 1,795 sets, none rejected, worst offset 0.222 ms; `stop` and `start` through `POST /control`
 worked, and the container ended with exit code 0.
 
 On the Linux PC the same run gave 1,795 sets with one rejected (offset 2.359 ms); the thread
-priorities were not raised. With `cap_add: SYS_NICE` and `ulimits: rtprio: 20` added to the service
-none of 1,794 sets was rejected (`docs/experiments` section 35.3). `compose.yaml` does not set them.
+priorities were not raised. With `cap_add: SYS_NICE` and `ulimits: rtprio: 20` in `compose.yaml`
+none of 1,794 sets was rejected and the priorities were raised (`docs/experiments` section 35.3).
 
 Without `--duration` the collector runs until Ctrl+C. To collect without a server and a broker, set
 `status.server_url` and `mqtt.broker_url` to empty strings.
