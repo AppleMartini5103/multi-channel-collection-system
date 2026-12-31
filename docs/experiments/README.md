@@ -1963,6 +1963,6 @@ The record (254 MB) holds the three seconds before the first late wake-up (01:54
 | Condition | Measured | Note |
 | --- | --- | --- |
 | A machine with cores left over | `spin` and `sleep` both keep every set (sections 31, 32.1, 34.2) | `spin` has the smaller offset between channels |
-| A machine with no core left over | `sleep` kept every set in one run of 10 minutes. `spin` kept every set in one run and lost every set in the other | The default is still `spin` (section 31). Changing it is a decision that has not been made |
+| A machine with no core left over | `sleep` kept every set in one run of 10 minutes. `spin` kept every set in one run and lost every set in the other | The default stays `spin` (section 31; user decision 2026-12-31). `sleep` is the setting that kept every set here |
 
 - Samples and logs: `soak_spin_load_samples.csv`, `soak_spin_load_2_samples.csv`, `soak_sleep_load_samples.csv`, `soak_sleep_1h_samples.csv`, `run_soak_spin_load_600s.txt`, `run_soak_spin_load_2_600s.txt`, `run_soak_sleep_load_600s.txt`, `run_soak_sleep_1h_3600s.txt`, `run_trace_load.txt`.
