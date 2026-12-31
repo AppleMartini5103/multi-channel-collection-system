@@ -1688,14 +1688,14 @@ The input is four 1920x1080 files, the preset is `veryfast`, and `encoder.thread
 - `sleep` wakes up later than the tick. The Linux PC rose from 14~20 us to 247~254 us, and Windows from 218~281 us to 2,115~2,494 us. This is the time the scheduler takes to put a sleeping thread back on a core.
 - What the verdict looks at is not the lateness after the tick but the offset between channels. That offset rose more than ten times on the Linux PC, from 8~12 us to 127~131 us, and on Windows it rose from 99~216 us to 200~316 us. With `sleep` on Windows, even when the wake-up was more than 2 ms late, the four channels were late almost together, so the offset stayed at 316 us. The margin to the tolerance of 2,000 us is larger with `spin`.
 - Only `spin` on Windows has ticks waited for (15, 31). `spin` wakes the threads 2 ms before the tick, and there were threads that did not wake up within those 2 ms, so the trigger thread waited and released them together. `sleep` waits for the next tick from right after the previous tick is released, so this number is 0.
-- Each condition was measured only twice. There are cells where the difference between the two runs (the worst offset between channels of Windows `spin`, 216 and 99) is the same size as the difference between the two values. It was not measured with a 1 hour run.
+- Each condition was measured only twice. There are cells where the difference between the two runs (the worst offset between channels of Windows `spin`, 216 and 99) is the same size as the difference between the two values. It was not measured with a 1 hour run here; section 34 has the 1 hour run of `sleep`.
 
 The recommended values are as follows. The default is left at `spin`.
 
 | Condition | Recommended `capture.tick_wait` | Basis |
 | --- | --- | --- |
 | A machine with cores left over | `spin` | The offset between channels is the smallest (Linux PC 12 us, Windows 216 us or less). The cost is 0.15~0.28 cores |
-| A machine where encoding falls behind for lack of cores | `sleep` | It gives back 0.15~0.28 cores. The offset between channels is 316 us or less in the measured range, within the tolerance of 2,000 us. The value under heavy load was not measured |
+| A machine where encoding falls behind for lack of cores | `sleep` | It gives back 0.15~0.28 cores. The offset between channels is 316 us or less in the measured range, within the tolerance of 2,000 us. The value under heavy load was measured later (section 34) |
 
 ## 32. The 1 hour run after the restructuring, 4K, changing the number of channels while running, full disk (2026-12-27 ~ 28)
 
@@ -1904,3 +1904,65 @@ Usage limit: the disk was filled to 87 % (133 MB free) and the run lasted 115 se
 
 - When the second interval was opened the usage was below 90 %, it passed 90 % while that interval was being written, and it was 91 % when the third interval was opened. The disk is small, so one interval (about 23 MB for the four channels) is more than 2 %.
 - Log: `run_disk_limit_windows.txt`.
+
+## 34. `tick_wait` under load and for one hour, and a scheduler record of a missed tick (2026-12-31)
+
+Section 31 left two things unmeasured: `sleep` in a 1 hour run, and both values on a machine with no core left over. They were measured on Windows. The Linux PC was not measured.
+
+### 34.1 Method
+
+```
+tools\soak.ps1 -HttpClient curl -Seconds 600 -TickWait spin -LoadProcesses 8 -Label spin_load
+tools\soak.ps1 -HttpClient curl -Seconds 600 -TickWait sleep -LoadProcesses 8 -Label sleep_load
+tools\soak.ps1 -HttpClient curl -Seconds 3600 -TickWait sleep -Label sleep_1h
+```
+
+- The assignment's condition: four 1920x1080 files at 30 fps, `veryfast`, the configuration of `config/collector.example.json` with `status.http_client` `curl`. The status server and the broker ran in their containers.
+- `-LoadProcesses 8` starts eight processes of normal priority that each run an empty loop, one per logical core of the machine (user decision 2026-12-31), and stops them when the collector ends. With them no core is idle at any time.
+- `spin` under load was run twice. The second run has the label `spin_load_2`.
+- The once-a-minute sampler of the script is itself delayed by the load, so the average cores of the loaded runs are not given.
+
+### 34.2 Result
+
+| Run | Sets verified | Rejected | `tick missed` lines | Worst offset of the stored sets (us) | Worst lateness after the tick (us) | Frames dropped at the frame queue | Write failures | Exit code |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `spin`, load, 10 minutes, run 1 | 17,995 | 17,994 | 9,300 | 7 (one set) | 31,096 | 0 | 0 | 0 |
+| `spin`, load, 10 minutes, run 2 | 17,997 | 0 | 0 | 195 | 3,063 | 0 | 0 | 0 |
+| `sleep`, load, 10 minutes | 17,990 | 0 | 0 | 70 | 2,337 | 20 | 0 | 0 |
+| `sleep`, no load, 1 hour | 107,995 | 0 | 0 | 451 | 25,691 | 0 | 0 | 0 |
+
+- `sleep` for one hour had no rejected set and no missed tick. The working set went from 1,692 MB to 1,707 MB and stayed there, the handles stayed at 294, all 360 status reports were accepted, and the average was 2.15 cores (7,600 CPU seconds in 59 minutes). The same run with `spin` in section 32.1 used 2.31 cores.
+- In that hour all four channels were once 25.7 ms late after a tick at the same moment. The trigger thread itself woke late, so the channels were late together, the offset between them stayed small and the set was not rejected. With `spin` the worst lateness of the 1 hour run was 2.952 ms (section 32.1).
+- `sleep` under load kept every set. What it paid was at the frame queue: the encoder fell behind the load and 20 frames were dropped there (the queue reached its limit of 32).
+- `spin` under load gave two opposite results. Run 2 lost nothing. Run 1 lost every set but one: from the third tick on, one channel was missing at every tick until the end.
+- All but 61 of the 9,300 lines of run 1 have the same shape: `previous_late_us=8000` and `ready_after_tick_us` near -25,330. The trigger waited the whole limit of 8 ms (`capture.release_wait_ms`) for a channel that had not come back, released the tick without it, and that channel was then ready 25.3 ms before the next tick while another channel was the one missing. The missing channel changes from tick to tick (channel 0: 3,087 lines, 1: 3,032, 2: 1,563, 3: 1,618). Once the collector is in this state it stays in it.
+- Run 1 stored one set. The status server showed `locked` false for the whole run, so the state is visible from outside.
+
+### 34.3 Scheduler record of one missed tick under this load
+
+A third `spin` run under the same load was recorded with `tools/trace_late_wakeup.ps1` (section 15.1). In this run a web browser was started two seconds before the collector, so its counts are not put in the table above. They are given here because they show the same state being entered and left: 884 of 17,947 sets were rejected, and 1,522 of the 1,616 `tick missed` lines fall into two minutes (01:56, 01:57), with 14 before and 80 in the seven minutes after. The log is `run_trace_load.txt`.
+
+The record (254 MB) holds the three seconds before the first late wake-up (01:54:30.735, channel 0, tick 36). It was read with `xperf -a dumper`, which decodes the context switches with their priorities. This is what section 15.3 could not read.
+
+| Fact | Value |
+| --- | --- |
+| Time from the trigger making the thread of channel 0 ready until it ran | 9,360 us. In the 2.5 seconds before, 4~15 us at every tick |
+| Core 6, the ideal core of that thread | A thread of the browser at priority 15 ran on it for the whole 9,360 us |
+| Cores 0, 5, 7 | The capture threads of channels 3, 1, 2 at priority 15, holding their cores (`spin`) |
+| Core 4 | The trigger thread at priority 15, holding its core (`spin`) for 9,296 us of the 9,360 us |
+| Cores 1, 2, 3 | Load processes at priority 8 for 92~98 % of the time. They were not preempted for the waiting thread |
+| When the thread ran | In the same microsecond in which the trigger thread gave up core 4 after its wait limit |
+
+- The capture threads and the trigger thread run at priority 15, the highest of a normal process (section 11). The ready thread was not put on a core where a thread of priority 8 was running. It waited behind threads of its own priority.
+- This agrees with the record of section 15 (8.8 ms behind a capture thread of the same priority, no core idle) and adds the priorities: the cores that were not given to it were running lower priority threads.
+- Interpretation, not established: when a core is idle Windows gives it to a woken thread, which is why this does not happen without load (sections 31, 32.1). When no core is idle the woken thread seems to be compared with one core only, and it waits there if that core runs a thread of the same priority. With `spin`, five threads of priority 15 hold a core for 2 ms or more around every tick, so that core is often taken. With `sleep` they hold a core for microseconds.
+- This is one case, and the thread that held the ideal core belonged to another program. Why run 1 of section 34.2 stayed in the state for ten minutes and run 2 never entered it was not established. No scheduler record was taken of those two runs.
+
+### 34.4 What follows
+
+| Condition | Measured | Note |
+| --- | --- | --- |
+| A machine with cores left over | `spin` and `sleep` both keep every set (sections 31, 32.1, 34.2) | `spin` has the smaller offset between channels |
+| A machine with no core left over | `sleep` kept every set in one run of 10 minutes. `spin` kept every set in one run and lost every set in the other | The default is still `spin` (section 31). Changing it is a decision that has not been made |
+
+- Samples and logs: `soak_spin_load_samples.csv`, `soak_spin_load_2_samples.csv`, `soak_sleep_load_samples.csv`, `soak_sleep_1h_samples.csv`, `run_soak_spin_load_600s.txt`, `run_soak_spin_load_2_600s.txt`, `run_soak_sleep_load_600s.txt`, `run_soak_sleep_1h_3600s.txt`, `run_trace_load.txt`.
