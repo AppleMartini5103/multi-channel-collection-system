@@ -1,6 +1,6 @@
 # Design Document of the Multi-Channel Video and Sensor Data Collection System
 
-> Status: the document as of the end of the implementation (2026-11-30). What was not verified is written in Appendix B, and whether each item is implemented is written in Appendix C.
+> Status: the document as of the end of the implementation (2026-11-30). What was not verified is written in Appendix A, and whether each item is implemented is written in Appendix B.
 > "Open Items" at the end of this document lists the decisions that wait for user confirmation. Nothing remains now.
 > The document that shows the structure in one read is `README.md` at the repository root (the system design document). This document is the record that holds the specification table and the measured values of every decision. How to build and run is in `docs/usage.md`.
 
@@ -42,7 +42,7 @@ It records sensor values periodically, reports its status to a server, and recei
 | Build | CMake 3.16 or later + Ninja, `Release` |
 | Warning policy | MSVC `/W4 /WX /utf-8`, GCC and Clang `-Wall -Wextra -Wpedantic -Werror` |
 | Verified environment | Windows 11 x64, Visual Studio 2022 Build Tools (MSVC 14.44) |
-| Verified environment (Linux) | Ubuntu 24.04 x64, GCC 13.3. The collector and the server were built, and the unit tests and the integration test passed. The results of the long runs are in B.4 |
+| Verified environment (Linux) | Ubuntu 24.04 x64, GCC 13.3. The collector and the server were built, and the unit tests and the integration test passed. The results of the long runs are in A.4 |
 
 ## 2. System Context
 
@@ -1276,27 +1276,23 @@ collection-system/
 └── CMakeLists.txt
 ```
 
-## Appendix A. Design Problems of the Existing System
-
-Not applicable. This is a newly built system.
-
-## Appendix B. Field Verification Items
+## Appendix A. Field Verification Items
 
 | # | Item | How to verify |
 | --- | --- | --- |
-| B.1 | The units of the sensor values. The example in the assignment (24.5, 60.2, 0.03) does not state the units. The units in section 9 are an assumption | Confirmation by the assignment's author, or the specification of the actual sensor |
-| B.2 | Whether 4 threads wake up within 2 ms on the same tick | Measure with a `Release` build on the target machine and record it in the table of section 3.7 |
-| B.5 | Why a waiting capture thread on Windows fails to run within 10 ms after the trigger. The one case seen in the scheduler record waited 8.8 ms behind another capture thread of the same priority (stream decoding) at a moment when no core was idle (`docs/experiments` section 15). The jitter buffer moves the decoding out of the capture thread (section 4.13). A second record (2026-12-31, `docs/experiments` section 34.3, read with `xperf -a dumper`) shows the priorities: the ready thread waited 9.36 ms while its ideal core and four other cores ran threads of its own priority 15 and three cores ran load processes of priority 8 that were not preempted. What remains: the rule by which Windows chose not to preempt them (an interpretation is in section 34.3), and why `spin` with no idle core stays in the state of one missing channel per tick in one run and never enters it in another | A scheduler record of a run that is in that state |
-| B.3 | The behavior when several webcams are used together. Opening one on Windows and two together on Linux was verified (`docs/experiments` sections 5, 8). RTSP was verified with four public streams (section 7) | Connect the devices and verify by hand |
-| B.4 | A long run of the assignment's condition (4 channels, 1920x1080, 30 fps) on Linux. The build, the unit tests and the integration test passed on Ubuntu 24.04. On the machine that was checked (a laptop with 4 cores and 8 threads), on 2026-12-01 the synchronization held but the encoding did not keep up (`docs/experiments` section 8), and in the two 1 hour runs of 2026-12-13 ~ 14 it used 4.7 cores with no rejected sets and no dropped frames (section 24.4). The margin is small. On a desktop with 6 cores and 12 threads (i7-8700) the two 1 hour runs of 2026-12-26 also ended with no rejected sets and no dropped frames and used 5.8 cores (section 25.1) | Verified on the 6 core machine (2026-12-26). The margin of the 4 core machine is unchanged |
-| B.6 | The behavior on the actual storage device of the collecting machine when the disk becomes full and when the disk usage limit is exceeded. It was verified on a memory disk of a Linux PC and on a 1 GB NTFS virtual disk on Windows (`docs/experiments` sections 32.4, 33) | The same two runs with the storage device of the target machine as the storage folder |
+| A.1 | The units of the sensor values. The example in the assignment (24.5, 60.2, 0.03) does not state the units. The units in section 9 are an assumption | Confirmation by the assignment's author, or the specification of the actual sensor |
+| A.2 | Whether 4 threads wake up within 2 ms on the same tick | Measure with a `Release` build on the target machine and record it in the table of section 3.7 |
+| A.5 | Why a waiting capture thread on Windows fails to run within 10 ms after the trigger. The one case seen in the scheduler record waited 8.8 ms behind another capture thread of the same priority (stream decoding) at a moment when no core was idle (`docs/experiments` section 15). The jitter buffer moves the decoding out of the capture thread (section 4.13). A second record (2026-12-31, `docs/experiments` section 34.3, read with `xperf -a dumper`) shows the priorities: the ready thread waited 9.36 ms while its ideal core and four other cores ran threads of its own priority 15 and three cores ran load processes of priority 8 that were not preempted. What remains: the rule by which Windows chose not to preempt them (an interpretation is in section 34.3), and why `spin` with no idle core stays in the state of one missing channel per tick in one run and never enters it in another | A scheduler record of a run that is in that state |
+| A.3 | The behavior when several webcams are used together. Opening one on Windows and two together on Linux was verified (`docs/experiments` sections 5, 8). RTSP was verified with four public streams (section 7) | Connect the devices and verify by hand |
+| A.4 | A long run of the assignment's condition (4 channels, 1920x1080, 30 fps) on Linux. The build, the unit tests and the integration test passed on Ubuntu 24.04. On the machine that was checked (a laptop with 4 cores and 8 threads), on 2026-12-01 the synchronization held but the encoding did not keep up (`docs/experiments` section 8), and in the two 1 hour runs of 2026-12-13 ~ 14 it used 4.7 cores with no rejected sets and no dropped frames (section 24.4). The margin is small. On a desktop with 6 cores and 12 threads (i7-8700) the two 1 hour runs of 2026-12-26 also ended with no rejected sets and no dropped frames and used 5.8 cores (section 25.1) | Verified on the 6 core machine (2026-12-26). The margin of the 4 core machine is unchanged |
+| A.6 | The behavior on the actual storage device of the collecting machine when the disk becomes full and when the disk usage limit is exceeded. It was verified on a memory disk of a Linux PC and on a 1 GB NTFS virtual disk on Windows (`docs/experiments` sections 32.4, 33) | The same two runs with the storage device of the target machine as the storage folder |
 
-## Appendix C. Unimplemented Items
+## Appendix B. Unimplemented Items
 
 | Item | Status |
 | --- | --- |
 | Video input `IVideoSource` and the file implementation `FileVideoSource` (FFmpeg 8.0.1) | Implemented |
-| The webcam implementation of the video input (`WebcamVideoSource`, OpenCV VideoCapture) | Implemented. Verified with one USB camera as one of the four channels (2026-12-01). The camera gives only 25 fps, so `capture.fps` must be set to 25 to have no rejected sets. Several cameras were not tested (B.3) |
+| The webcam implementation of the video input (`WebcamVideoSource`, OpenCV VideoCapture) | Implemented. Verified with one USB camera as one of the four channels (2026-12-01). The camera gives only 25 fps, so `capture.fps` must be set to 25 to have no rejected sets. Several cameras were not tested (A.3) |
 | A webcam read through ccap (`CcapCameraDevice`, `capture.channels[].backend`) | Implemented. Tests and a 60 second run on Windows. On the camera at hand ccap gives only 15 pictures per second, so half of the sets are rejected at 30 fps (`docs/experiments` section 18). The reason was not established. On Linux the number N is opened as the path `/dev/videoN`. When ccap receives a number it converts it into the name of the camera and opens the first device file that has that name, but Linux creates one more device file per camera that gives no pictures and has the same name, so the open fails when that file is found first (on Ubuntu 24.04 with two cameras plugged in, numbers 0~3 all failed, 2026-12-14). After the fix it was verified by running the collector for 8 seconds each on the same machine: numbers 0 and 2 open, and 1, a device file that gives no pictures, and 5, which does not exist, end with `device_not_available` (2026-12-22). It was measured 100 times each with the two cameras (`docs/experiments` sections 24.5, 24.6). On a Linux machine with only one camera it was opened as number 0 and measured 100 times each (sections 25.5, 25.6). On Linux ccap opens the camera in the format it is currently set to. A C920 set to an uncompressed format gives only 5 pictures per second at 1920x1080. There is no code that requests a format from the camera (section 25.9) |
 | The network implementation of the video input (`NetworkStreamVideoSource`, RTSP and HLS over HTTP) | Implemented. HLS has an automated test, and RTSP was verified by receiving four public streams as four channels (`docs/experiments` section 7). https is not accepted. FFmpeg was built without TLS |
 | libx264 encoder `X264Encoder` (`IEncoder`) | Implemented |
@@ -1324,7 +1320,7 @@ Not applicable. This is a newly built system.
 | TLS (HTTPS, MQTT over TLS) | Implemented. Server side authentication. Both HTTPS and MQTT were verified with automated tests and with actual runs. The TLS test of MQTT runs only when a TLS broker is up |
 | clang-tidy | The findings in the product code were fixed. The findings in the test code (unnamed numbers, optional access after a check) were left (user decision 2026-11-30) |
 
-## Appendix D. Principle Exceptions
+## Appendix C. Principle Exceptions
 
 | ID | Principle | Location | Reason | Mitigation | Approved by | Review when | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -1356,7 +1352,7 @@ The following was chosen during the implementation. The ten items other than A4,
 | A4 | The case where the disk is actually full | Verified by filling a memory disk. The video path behaved as section 4.16 describes (`docs/experiments` section 32.4) | 4.16 | Verified 2026-12-28 |
 | A5 | The key names `picture_age_us` and `worst_picture_age_us` of the statistics log | Names chosen by the implementation | 4.1 | User decision 2026-12-27 |
 | A6 | The names of the `verdict` values of `unlocked.csv` (`offset_exceeded`, `incomplete_set`), the `;` that joins the channels, flushing to the disk when the interval is closed | Chosen by the implementation | 4.21 | User decision 2026-12-27 |
-| A7 | The 1 missed tick and 1 rejected set that appear rarely on Windows | The cause was not looked for. It occurred in three of ten 15 second runs while other programs were using the cores. It did not occur in four 240 second runs and a 1 hour run with the other programs closed (`docs/experiments` sections 30.3, 31, 32.1, B.5 of Appendix B). With eight load processes it was reproduced at full size on 2026-12-31: `spin` lost 17,994 of 17,995 sets in one 10 minute run and none in another, `sleep` lost none; one scheduler record shows the ready thread waiting behind threads of its own priority (section 34) | 4.2 | Remaining fact |
+| A7 | The 1 missed tick and 1 rejected set that appear rarely on Windows | The cause was not looked for. It occurred in three of ten 15 second runs while other programs were using the cores. It did not occur in four 240 second runs and a 1 hour run with the other programs closed (`docs/experiments` sections 30.3, 31, 32.1, A.5 of Appendix A). With eight load processes it was reproduced at full size on 2026-12-31: `spin` lost 17,994 of 17,995 sets in one 10 minute run and none in another, `sleep` lost none; one scheduler record shows the ready thread waiting behind threads of its own priority (section 34) | 4.2 | Remaining fact |
 | A8 | The number of changes that `ChannelPlan` remembers | 8 | 4.22 | User decision 2026-12-27 |
 | A9 | The next change while a channel is being added | It is refused and recorded | 4.22 | User decision 2026-12-27 |
 | A10 | The case of a stop before the adding fails | The failure is not carried over to the next start. The number of channels remains the requested value, and the next start opens with that number | 4.22 | User decision 2026-12-27 |
