@@ -797,6 +797,6 @@ replaced them, are in section 3.8.
 | Shared libraries per layer, pimpl | not done (section 3.2) |
 | Several webcams at once on Windows | not verified: one USB camera was at hand |
 | Runs longer than one hour | not verified: the longest sync measurement is 3,600 s |
-| `tick_wait` under heavy load on the Linux PC | not measured. On Windows: `sleep` kept every set for one hour and under full load; `spin` under full load lost every set in one of two runs. The default is still `spin`; changing it has not been decided |
+| `tick_wait` under heavy load on the Linux PC | not measured. On Windows: `sleep` kept every set for one hour and under full load; `spin` under full load lost every set in one of two runs. The default stays `spin` (user decision 2026-12-31) |
 | A 4K camera or a 4K network stream | not at hand; 4K was measured with files |
 | The missed ticks on Windows while other programs load the machine | reproduced with eight load processes. One scheduler record shows the ready thread waiting behind threads of its own priority. The rule behind it is not established (B.5) |
