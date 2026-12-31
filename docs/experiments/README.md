@@ -1907,7 +1907,7 @@ Usage limit: the disk was filled to 87 % (133 MB free) and the run lasted 115 se
 
 ## 34. `tick_wait` under load and for one hour, and a scheduler record of a missed tick (2026-12-31)
 
-Section 31 left two things unmeasured: `sleep` in a 1 hour run, and both values on a machine with no core left over. They were measured on Windows. The Linux PC was not measured.
+Section 31 left two things unmeasured: `sleep` in a 1 hour run, and both values on a machine with no core left over. They were measured on Windows. The Linux PC is in section 35.
 
 ### 34.1 Method
 
@@ -1966,3 +1966,60 @@ The record (254 MB) holds the three seconds before the first late wake-up (01:54
 | A machine with no core left over | `sleep` kept every set in one run of 10 minutes. `spin` kept every set in one run and lost every set in the other | The default stays `spin` (section 31; user decision 2026-12-31). `sleep` is the setting that kept every set here |
 
 - Samples and logs: `soak_spin_load_samples.csv`, `soak_spin_load_2_samples.csv`, `soak_sleep_load_samples.csv`, `soak_sleep_1h_samples.csv`, `run_soak_spin_load_600s.txt`, `run_soak_spin_load_2_600s.txt`, `run_soak_sleep_load_600s.txt`, `run_soak_sleep_1h_3600s.txt`, `run_trace_load.txt`.
+
+## 35. `tick_wait` under load and for one hour on the Linux PC, and the collector container (2026-12-31)
+
+The runs of section 34 on the Linux PC (i7-8700, 12 logical cores, Ubuntu 24.04), and the image of the collector started there.
+
+### 35.1 Method
+
+```
+bash tools/soak.sh curl 600 spin_load_linux_pc spin 12
+bash tools/soak.sh curl 600 spin_load_2_linux_pc spin 12
+bash tools/soak.sh curl 600 sleep_load_linux_pc sleep 12
+bash tools/soak.sh curl 3600 sleep_1h_linux_pc sleep 0
+```
+
+- The same condition as section 34.1. The fifth argument starts twelve load processes of normal priority, one per logical core (user decision 2026-12-31). The capture threads and the trigger had their raised priority in all four runs: no `thread priority not raised` line.
+- The sampler is delayed by the load here as well, so the average cores of the loaded runs are not given.
+
+### 35.2 Result
+
+| Run | Sets verified | Rejected | `tick missed` lines | Worst offset of the stored sets (us) | Worst lateness after the tick (us) | Frames dropped at the frame queue | Write failures | Exit code |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `spin`, load, 10 minutes, run 1 | 17,981 | 141 | 130 | 52 | 8,010 | 47 | 0 | 0 |
+| `spin`, load, 10 minutes, run 2 | 17,970 | 192 | 178 | 66 | 8,020 | 93 | 0 | 0 |
+| `sleep`, load, 10 minutes | 17,993 | 168 | 161 | 98 | 8,091 | 0 | 0 | 0 |
+| `sleep`, no load, 1 hour | 107,996 | 0 | 0 | 194 | 324 | 0 | 0 | 0 |
+
+- `sleep` for one hour had no rejected set, no missed tick and no warning line. The resident memory went from 2,340 MB to 2,353 MB, the open files stayed at 17 and the threads at 122, all 360 status reports were accepted, and the average was 6.92 cores (24,094 CPU seconds in 58 minutes). `sleep` in section 31 used 6.84 to 6.85 cores on this machine.
+- Under load both values lost about 1 % of the sets here: 0.8 % and 1.1 % with `spin`, 0.9 % with `sleep`. The two values do not differ on this machine under this load, and neither run entered the state of run 1 on Windows (section 34.2).
+- The missed ticks have another shape than on Windows. The lines show a long read, not a late wake-up: `read_us` is 48 to 66 ms in the lines looked at, and `previous_late_us` is small. The read of a file channel waits for the decoding thread, which has normal priority and shares the cores with the twelve load processes. The missed ticks are spread over the whole ten minutes (6 to 28 a minute).
+- The worst lateness of 8.0 ms is the limit of `capture.release_wait_ms`: the trigger waited that long for the channel that was still reading and released the tick without it.
+- The status showed `locked` false at all nine samples of each loaded run and `true` at all 59 samples of the 1 hour run.
+- Why the decoding falls behind this far with twelve load processes on twelve cores was not looked into further.
+
+### 35.3 The collector container
+
+`./build_docker_linux.sh collector` built the three images (collector 162 MB). The container ran the configuration `config/collector.docker.example.json` for 60 seconds, once as `compose.yaml` starts it and once with the right to raise the priority of its threads added from outside (`cap_add: SYS_NICE` and `ulimits: rtprio: 20` in a second compose file).
+
+| Run | Thread priority | Sets verified | Rejected | Worst offset (us) | Worst lateness after the tick (us) | Exit code |
+| --- | --- | --- | --- | --- | --- | --- |
+| As `compose.yaml` starts it | not raised (five warning lines) | 1,795 | 1 | 2,359 | 14,291 | 0 |
+| With `SYS_NICE` and `rtprio` 20 | raised | 1,794 | 0 | 6 | 15 | 0 |
+
+- Without the right the container runs, and a set is now and then rejected. With it the result is that of the collector started on the machine itself.
+- `stop` and `start` through `POST /control` worked in a run before these two (answer `published` to both, a new session after `start`).
+- `compose.yaml` was not changed: whether the container gets this right is a decision still to be made.
+- Logs: `run_container_linux_pc_60s.txt`, `run_container_rtprio_linux_pc_60s.txt`.
+
+### 35.4 What follows
+
+| Condition | Windows (section 34) | Linux PC |
+| --- | --- | --- |
+| `sleep`, no load, 1 hour | 107,995 sets, none rejected | 107,996 sets, none rejected |
+| No core left over, `spin` | 0 of 17,997 rejected in one run, 17,994 of 17,995 in the other | 141 of 17,981 and 192 of 17,970 rejected |
+| No core left over, `sleep` | 0 of 17,990 rejected | 168 of 17,993 rejected |
+
+- The state in which `spin` loses every set was seen in one run on Windows only. It is a defect outside the conditions of the assignment, which leave cores over, and it was not fixed.
+- Samples and logs: `soak_spin_load_linux_pc_samples.csv`, `soak_spin_load_2_linux_pc_samples.csv`, `soak_sleep_load_linux_pc_samples.csv`, `soak_sleep_1h_linux_pc_samples.csv`, `run_soak_spin_load_linux_pc_600s.txt`, `run_soak_spin_load_2_linux_pc_600s.txt`, `run_soak_sleep_load_linux_pc_600s.txt`, `run_soak_sleep_1h_linux_pc_3600s.txt`.

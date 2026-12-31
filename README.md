@@ -703,8 +703,7 @@ build\collector_tests.exe
 ```
 
 456 test cases, 54,673 assertions (Windows x64, `Release`, 2026-12-31). On Ubuntu 24.04 with GCC
-13.3 the 448 cases of 2026-12-28 gave 54,722 assertions; the 8 cases added on 2026-12-31 for the
-status history were not run there. Four need a real broker and are skipped unless it is named
+13.3 the same 456 cases gave 54,982 assertions (Linux PC, 2026-12-31). Four need a real broker and are skipped unless it is named
 in the environment.
 
 | Kind | Covers |
@@ -791,6 +790,7 @@ collection-system/
 | Shared libraries per layer, pimpl | not done (section 3.2) |
 | Several webcams at once on Windows | not verified: one USB camera was at hand |
 | Runs longer than one hour | not verified: the longest sync measurement is 3,600 s |
-| `tick_wait` under heavy load on the Linux PC | not measured. On Windows: `sleep` kept every set for one hour and under full load; `spin` under full load lost every set in one of two runs. The default stays `spin` (user decision 2026-12-31) |
+| `spin` on a machine with no core left over | a defect outside the conditions of the assignment, not fixed. With one load process per logical core, one of two runs on Windows lost every set, one channel missing at every tick. `sleep` lost none there. On the Linux PC both values lost about 1 % (`docs/experiments` sections 34, 35). The default stays `spin` (user decision 2026-12-31) |
+| The right of the collector container to raise its thread priority | not given by `compose.yaml`. On the Linux PC one of 1,795 sets was rejected without it and none with it (`docs/experiments` section 35.3) |
 | A 4K camera or a 4K network stream | not at hand; 4K was measured with files |
 | The missed ticks on Windows while other programs load the machine | reproduced with eight load processes. One scheduler record shows the ready thread waiting behind threads of its own priority. The rule behind it is not established (A.5) |

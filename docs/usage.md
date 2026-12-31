@@ -191,6 +191,10 @@ Verified on 2026-12-31 with Docker Desktop on Windows: four 1920x1080 files at 3
 1,795 sets, none rejected, worst offset 0.222 ms; `stop` and `start` through `POST /control`
 worked, and the container ended with exit code 0.
 
+On the Linux PC the same run gave 1,795 sets with one rejected (offset 2.359 ms); the thread
+priorities were not raised. With `cap_add: SYS_NICE` and `ulimits: rtprio: 20` added to the service
+none of 1,794 sets was rejected (`docs/experiments` section 35.3). `compose.yaml` does not set them.
+
 Without `--duration` the collector runs until Ctrl+C. To collect without a server and a broker, set
 `status.server_url` and `mqtt.broker_url` to empty strings.
 
@@ -575,7 +579,7 @@ The tables are in [experiments/README.md](experiments/README.md), and
 build\collector_tests.exe
 ```
 
-456 test cases, 54,673 assertions (Windows x64, `Release`, 2026-12-31). On Ubuntu 24.04 with GCC 13.3 the 448 cases of 2026-12-28 gave 54,722 assertions; the 8 cases added on 2026-12-31 were not run there. Four need a real broker and are skipped
+456 test cases, 54,673 assertions (Windows x64, `Release`, 2026-12-31). On Ubuntu 24.04 with GCC 13.3 the same 456 cases gave 54,982 assertions (Linux PC, 2026-12-31). Four need a real broker and are skipped
 unless it is named: `MQTT_TEST_BROKER=tcp://127.0.0.1:1883` for two, and
 `MQTT_TEST_TLS_BROKER=ssl://127.0.0.1:8883` with `MQTT_TEST_CA_FILE=certs/ca.crt` for the two over TLS.
 

@@ -1,0 +1,823 @@
+[I][17:07:54.362][34291] [config ][CFG ] loaded collector_id=collector01 channels=4 fps=30 preset=veryfast zerolatency=false segment_s=180 cut_mode=force_keyframe queue_frame_sets=8 queue_packets=64 queue_backend=mutex tick_wait=sleep rejected_set=drop disk_usage_stop_percent=90
+[I][17:07:54.362][34291] [app    ][CMD ] action action=start count=0 running=false effects=1
+[I][17:07:54.362][34291] [app    ][LIFE] pipeline started channels=4 fps=30 segment_s=180 cut_mode=force_keyframe
+[I][17:07:54.362][34291] [sensor ][LIFE] opened source=simulated_sensor seed=1
+[I][17:07:54.362][34291] [sensor ][LIFE] sensor collector started source=simulated_sensor period_ms=100
+[I][17:07:54.362][34291] [app    ][LIFE] collection started channels=4
+[I][17:07:54.366][34291] [mqtt   ][LIFE] mqtt client started broker=tcp://127.0.0.1:1883 client_id=collector01
+[I][17:07:54.368][34291] [status ][CFG ] http client sender=curl_status_sender
+[I][17:07:54.368][34291] [status ][LIFE] status reporter started senders=2 period_ms=20000 retry_delay_ms=10000
+[I][17:07:54.380][34304] [mqtt   ][NET ] connected broker=tcp://127.0.0.1:1883 client_id=collector01
+[I][17:07:54.380][34304] [mqtt   ][NET ] subscribed topic=video/control qos=1
+[I][17:07:54.391][34293] [capture][LIFE] opened url=output/testvideo/ch0_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][17:07:54.391][34293] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][17:07:54.395][34297] [capture][LIFE] opened url=output/testvideo/ch3_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][17:07:54.396][34297] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][17:07:54.398][34295] [capture][LIFE] opened url=output/testvideo/ch1_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][17:07:54.398][34295] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][17:07:54.406][34296] [capture][LIFE] opened url=output/testvideo/ch2_1920x1080_30fps_60s.mp4 codec=h264 width=1920 height=1080 fps=30.000 threads=1
+[I][17:07:54.406][34296] [capture][LIFE] read ahead started source=file_video capacity=4
+[I][17:07:54.472][34296] [capture][LIFE] first picture channel=2 first_read_ms=65 dropped_before_start=0
+[I][17:07:54.472][34297] [capture][LIFE] first picture channel=3 first_read_ms=66 dropped_before_start=0
+[I][17:07:54.472][34293] [capture][LIFE] first picture channel=0 first_read_ms=63 dropped_before_start=0
+[I][17:07:54.472][34295] [capture][LIFE] first picture channel=1 first_read_ms=61 dropped_before_start=0
+[I][17:07:54.507][34298] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][17:07:54.534][34298] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][17:07:54.565][34298] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][17:07:54.582][34298] [encode ][LIFE] opened encoder=x264 width=1920 height=1080 fps=30 preset=veryfast zerolatency=false threads=0
+[I][17:07:55.844][34299] [store  ][LIFE] segment opened channel=0 segment=0 file=ch0_20261231_170754.h264 keyframe=true
+[I][17:07:55.844][34299] [store  ][LIFE] segment opened channel=1 segment=0 file=ch1_20261231_170754.h264 keyframe=true
+[I][17:07:55.844][34299] [store  ][LIFE] segment opened channel=2 segment=0 file=ch2_20261231_170754.h264 keyframe=true
+[I][17:07:55.844][34299] [store  ][LIFE] segment opened channel=3 segment=0 file=ch3_20261231_170754.h264 keyframe=true
+[W][17:07:59.405][34296] [capture][STAT] tick missed channel=2 tick=141 skipped=1 previous_late_us=19 before_read_us=0 read_us=48709 ready_after_tick_us=15396
+[W][17:07:59.405][34298] [sync   ][STAT] sync lost tick=141 frames=3 offset_us=0
+[I][17:07:59.405][34298] [sync   ][STAT] sync locked tick=142 offset_us=4
+[W][17:08:01.105][34295] [capture][STAT] tick missed channel=1 tick=192 skipped=1 previous_late_us=3606 before_read_us=7 read_us=58152 ready_after_tick_us=28433
+[W][17:08:01.105][34298] [sync   ][STAT] sync lost tick=192 frames=3 offset_us=0
+[I][17:08:01.105][34298] [sync   ][STAT] sync locked tick=193 offset_us=3
+[W][17:08:04.471][34296] [capture][STAT] tick missed channel=2 tick=293 skipped=1 previous_late_us=244 before_read_us=3 read_us=49214 ready_after_tick_us=16130
+[W][17:08:04.474][34298] [sync   ][STAT] sync lost tick=293 frames=3 offset_us=0
+[I][17:08:04.474][34298] [sync   ][STAT] sync locked tick=294 offset_us=7
+[W][17:08:07.206][34293] [capture][STAT] tick missed channel=0 tick=375 skipped=1 previous_late_us=18 before_read_us=1 read_us=67971 ready_after_tick_us=34659
+[W][17:08:07.237][34298] [sync   ][STAT] sync lost tick=375 frames=3 offset_us=0
+[I][17:08:07.237][34298] [sync   ][STAT] sync locked tick=376 offset_us=5
+[W][17:08:07.271][34293] [capture][STAT] tick missed channel=0 tick=377 skipped=1 previous_late_us=1345 before_read_us=78 read_us=46346 ready_after_tick_us=14438
+[W][17:08:07.274][34298] [sync   ][STAT] sync lost tick=377 frames=3 offset_us=0
+[I][17:08:07.274][34298] [sync   ][STAT] sync locked tick=378 offset_us=5
+[W][17:08:10.371][34295] [capture][STAT] tick missed channel=1 tick=470 skipped=1 previous_late_us=31 before_read_us=3 read_us=62028 ready_after_tick_us=28730
+[W][17:08:10.372][34298] [sync   ][STAT] sync lost tick=470 frames=3 offset_us=0
+[I][17:08:10.372][34298] [sync   ][STAT] sync locked tick=471 offset_us=4
+[W][17:08:10.438][34295] [capture][STAT] tick missed channel=1 tick=472 skipped=1 previous_late_us=25 before_read_us=87 read_us=41446 ready_after_tick_us=8226
+[W][17:08:10.438][34298] [sync   ][STAT] sync lost tick=472 frames=3 offset_us=0
+[I][17:08:10.438][34298] [sync   ][STAT] sync locked tick=473 offset_us=1
+[I][17:08:14.422][34291] [app    ][STAT] channel id=0 fps=30.00 captured=591 queue_length=1 skipped_ticks=2 worst_read_us=67971 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=134079 worst_picture_age_us=281015
+[I][17:08:14.423][34291] [app    ][STAT] channel id=1 fps=30.00 captured=590 queue_length=1 skipped_ticks=3 worst_read_us=62028 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=137082 worst_picture_age_us=243020
+[I][17:08:14.423][34291] [app    ][STAT] channel id=2 fps=30.00 captured=591 queue_length=1 skipped_ticks=2 worst_read_us=49214 worst_lateness_us=8040 storing=true write_failures=0 picture_age_us=145986 worst_picture_age_us=250087
+[I][17:08:14.423][34291] [app    ][STAT] channel id=3 fps=30.00 captured=593 queue_length=1 skipped_ticks=0 worst_read_us=37026 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=133729 worst_picture_age_us=248272
+[I][17:08:14.423][34291] [app    ][STAT] sync verified=592 locked=585 rejected=7 last_offset_us=3 worst_offset_us=38 last_locked=true
+[I][17:08:14.423][34291] [app    ][STAT] queues frame_size=4 frame_high=12 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0 backend=mutex
+[I][17:08:14.423][34291] [app    ][STAT] trigger delayed_ticks=5 unwaited_ticks=7
+[I][17:08:14.423][34291] [app    ][STAT] output encoded_sets=584 stored_packets=2208 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:08:22.638][34297] [capture][STAT] tick missed channel=3 tick=838 skipped=1 previous_late_us=37 before_read_us=0 read_us=51008 ready_after_tick_us=17714
+[W][17:08:22.641][34298] [sync   ][STAT] sync lost tick=838 frames=3 offset_us=0
+[I][17:08:22.641][34298] [sync   ][STAT] sync locked tick=839 offset_us=4
+[W][17:08:27.038][34297] [capture][STAT] tick missed channel=3 tick=970 skipped=1 previous_late_us=33 before_read_us=0 read_us=56289 ready_after_tick_us=22990
+[W][17:08:27.038][34298] [sync   ][STAT] sync lost tick=970 frames=3 offset_us=0
+[I][17:08:27.038][34298] [sync   ][STAT] sync locked tick=971 offset_us=1
+[W][17:08:33.371][34297] [capture][STAT] tick missed channel=3 tick=1160 skipped=1 previous_late_us=35 before_read_us=0 read_us=51079 ready_after_tick_us=17783
+[W][17:08:33.372][34298] [sync   ][STAT] sync lost tick=1160 frames=3 offset_us=0
+[I][17:08:33.372][34298] [sync   ][STAT] sync locked tick=1161 offset_us=4
+[W][17:08:33.705][34297] [capture][STAT] tick missed channel=3 tick=1170 skipped=1 previous_late_us=22 before_read_us=1 read_us=45017 ready_after_tick_us=11708
+[W][17:08:33.705][34298] [sync   ][STAT] sync lost tick=1170 frames=3 offset_us=0
+[I][17:08:33.705][34298] [sync   ][STAT] sync locked tick=1171 offset_us=3
+[I][17:08:34.478][34291] [app    ][STAT] channel id=0 fps=30.00 captured=1193 queue_length=4 skipped_ticks=2 worst_read_us=67971 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=154242 worst_picture_age_us=281015
+[I][17:08:34.478][34291] [app    ][STAT] channel id=1 fps=30.00 captured=1192 queue_length=4 skipped_ticks=3 worst_read_us=62028 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=153844 worst_picture_age_us=243020
+[I][17:08:34.478][34291] [app    ][STAT] channel id=2 fps=30.00 captured=1193 queue_length=4 skipped_ticks=2 worst_read_us=49214 worst_lateness_us=8040 storing=true write_failures=0 picture_age_us=153911 worst_picture_age_us=250087
+[I][17:08:34.478][34291] [app    ][STAT] channel id=3 fps=29.03 captured=1191 queue_length=4 skipped_ticks=4 worst_read_us=56289 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=149079 worst_picture_age_us=248272
+[I][17:08:34.478][34291] [app    ][STAT] sync verified=1191 locked=1180 rejected=11 last_offset_us=2 worst_offset_us=38 last_locked=true
+[I][17:08:34.478][34291] [app    ][STAT] queues frame_size=16 frame_high=20 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0 backend=mutex
+[I][17:08:34.478][34291] [app    ][STAT] trigger delayed_ticks=5 unwaited_ticks=11
+[I][17:08:34.478][34291] [app    ][STAT] output encoded_sets=1179 stored_packets=4588 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:08:36.771][34296] [capture][STAT] tick missed channel=2 tick=1261 skipped=2 previous_late_us=18 before_read_us=0 read_us=77800 ready_after_tick_us=44486
+[W][17:08:36.838][34296] [capture][STAT] tick missed channel=2 tick=1264 skipped=1 previous_late_us=25 before_read_us=60 read_us=50021 ready_after_tick_us=16776
+[W][17:08:36.883][34298] [sync   ][STAT] sync lost tick=1261 frames=3 offset_us=0
+[I][17:08:36.884][34298] [sync   ][STAT] sync locked tick=1263 offset_us=3
+[W][17:08:36.913][34298] [sync   ][STAT] sync lost tick=1264 frames=3 offset_us=0
+[I][17:08:36.913][34298] [sync   ][STAT] sync locked tick=1265 offset_us=2
+[W][17:08:37.405][34296] [capture][STAT] tick missed channel=2 tick=1281 skipped=1 previous_late_us=3886 before_read_us=1 read_us=58698 ready_after_tick_us=29254
+[W][17:08:37.451][34298] [sync   ][STAT] sync lost tick=1281 frames=3 offset_us=0
+[I][17:08:37.451][34298] [sync   ][STAT] sync locked tick=1282 offset_us=19
+[W][17:08:38.138][34297] [capture][STAT] tick missed channel=3 tick=1303 skipped=1 previous_late_us=20 before_read_us=0 read_us=57507 ready_after_tick_us=24195
+[W][17:08:38.146][34298] [sync   ][STAT] sync lost tick=1303 frames=3 offset_us=0
+[I][17:08:38.147][34298] [sync   ][STAT] sync locked tick=1304 offset_us=3
+[W][17:08:38.205][34297] [capture][STAT] tick missed channel=3 tick=1305 skipped=1 previous_late_us=26 before_read_us=87 read_us=62576 ready_after_tick_us=29357
+[W][17:08:38.210][34298] [sync   ][STAT] sync lost tick=1305 frames=3 offset_us=0
+[I][17:08:38.210][34298] [sync   ][STAT] sync locked tick=1306 offset_us=3
+[W][17:08:38.271][34297] [capture][STAT] tick missed channel=3 tick=1307 skipped=1 previous_late_us=17 before_read_us=59 read_us=45099 ready_after_tick_us=11844
+[W][17:08:38.274][34298] [sync   ][STAT] sync lost tick=1307 frames=3 offset_us=0
+[I][17:08:38.274][34298] [sync   ][STAT] sync locked tick=1308 offset_us=7
+[W][17:08:42.838][34297] [capture][STAT] tick missed channel=3 tick=1444 skipped=1 previous_late_us=37 before_read_us=0 read_us=53058 ready_after_tick_us=19763
+[W][17:08:42.843][34298] [sync   ][STAT] sync lost tick=1444 frames=3 offset_us=0
+[I][17:08:42.843][34298] [sync   ][STAT] sync locked tick=1445 offset_us=32
+[W][17:08:44.838][34297] [capture][STAT] tick missed channel=3 tick=1504 skipped=1 previous_late_us=38 before_read_us=1 read_us=56957 ready_after_tick_us=23664
+[W][17:08:44.863][34298] [sync   ][STAT] sync lost tick=1504 frames=3 offset_us=0
+[I][17:08:44.863][34298] [sync   ][STAT] sync locked tick=1505 offset_us=4
+[W][17:08:44.905][34297] [capture][STAT] tick missed channel=3 tick=1506 skipped=1 previous_late_us=51 before_read_us=92 read_us=52656 ready_after_tick_us=19466
+[W][17:08:44.905][34298] [sync   ][STAT] sync lost tick=1506 frames=3 offset_us=0
+[I][17:08:44.905][34298] [sync   ][STAT] sync locked tick=1507 offset_us=2
+[W][17:08:50.871][34297] [capture][STAT] tick missed channel=3 tick=1685 skipped=1 previous_late_us=7215 before_read_us=8 read_us=42391 ready_after_tick_us=16283
+[W][17:08:50.872][34298] [sync   ][STAT] sync lost tick=1685 frames=3 offset_us=0
+[I][17:08:50.872][34298] [sync   ][STAT] sync locked tick=1686 offset_us=1
+[I][17:08:54.520][34291] [app    ][STAT] channel id=0 fps=30.00 captured=1794 queue_length=2 skipped_ticks=2 worst_read_us=67971 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=140235 worst_picture_age_us=281015
+[I][17:08:54.520][34291] [app    ][STAT] channel id=1 fps=30.00 captured=1793 queue_length=2 skipped_ticks=3 worst_read_us=62028 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=142436 worst_picture_age_us=243020
+[I][17:08:54.520][34291] [app    ][STAT] channel id=2 fps=30.00 captured=1790 queue_length=2 skipped_ticks=6 worst_read_us=77800 worst_lateness_us=8055 storing=true write_failures=0 picture_age_us=90291 worst_picture_age_us=250087
+[I][17:08:54.520][34291] [app    ][STAT] channel id=3 fps=30.00 captured=1785 queue_length=2 skipped_ticks=11 worst_read_us=62576 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=145169 worst_picture_age_us=248272
+[I][17:08:54.520][34291] [app    ][STAT] sync verified=1794 locked=1772 rejected=22 last_offset_us=1 worst_offset_us=38 last_locked=true
+[I][17:08:54.520][34291] [app    ][STAT] queues frame_size=8 frame_high=24 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0 backend=mutex
+[I][17:08:54.520][34291] [app    ][STAT] trigger delayed_ticks=13 unwaited_ticks=22
+[I][17:08:54.520][34291] [app    ][STAT] output encoded_sets=1771 stored_packets=6956 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[I][17:08:54.574][34306] [capture][LIFE] file restarted path=output/testvideo/ch0_1920x1080_30fps_60s.mp4 loops=1
+[I][17:08:54.610][34308] [capture][LIFE] file restarted path=output/testvideo/ch1_1920x1080_30fps_60s.mp4 loops=1
+[I][17:08:54.706][34309] [capture][LIFE] file restarted path=output/testvideo/ch2_1920x1080_30fps_60s.mp4 loops=1
+[I][17:08:54.874][34307] [capture][LIFE] file restarted path=output/testvideo/ch3_1920x1080_30fps_60s.mp4 loops=1
+[W][17:08:58.238][34297] [capture][STAT] tick missed channel=3 tick=1905 skipped=2 previous_late_us=34 before_read_us=1 read_us=81117 ready_after_tick_us=47819
+[W][17:08:58.248][34298] [sync   ][STAT] sync lost tick=1905 frames=3 offset_us=0
+[I][17:08:58.249][34298] [sync   ][STAT] sync locked tick=1907 offset_us=3
+[W][17:08:58.371][34297] [capture][STAT] tick missed channel=3 tick=1910 skipped=1 previous_late_us=33 before_read_us=2 read_us=60709 ready_after_tick_us=27413
+[W][17:08:58.372][34298] [sync   ][STAT] sync lost tick=1910 frames=3 offset_us=0
+[I][17:08:58.372][34298] [sync   ][STAT] sync locked tick=1911 offset_us=2
+[W][17:08:58.471][34297] [capture][STAT] tick missed channel=3 tick=1913 skipped=1 previous_late_us=32 before_read_us=0 read_us=45032 ready_after_tick_us=11732
+[W][17:08:58.472][34298] [sync   ][STAT] sync lost tick=1913 frames=3 offset_us=0
+[I][17:08:58.472][34298] [sync   ][STAT] sync locked tick=1914 offset_us=0
+[W][17:09:02.005][34297] [capture][STAT] tick missed channel=3 tick=2019 skipped=1 previous_late_us=22 before_read_us=1 read_us=42812 ready_after_tick_us=9503
+[W][17:09:02.008][34298] [sync   ][STAT] sync lost tick=2019 frames=3 offset_us=0
+[I][17:09:02.008][34298] [sync   ][STAT] sync locked tick=2020 offset_us=4
+[W][17:09:02.771][34293] [capture][STAT] tick missed channel=0 tick=2042 skipped=1 previous_late_us=23 before_read_us=8 read_us=58897 ready_after_tick_us=25595
+[W][17:09:02.846][34298] [sync   ][STAT] sync lost tick=2042 frames=3 offset_us=0
+[I][17:09:02.846][34298] [sync   ][STAT] sync locked tick=2043 offset_us=2
+[W][17:09:02.971][34293] [capture][STAT] tick missed channel=0 tick=2048 skipped=1 previous_late_us=343 before_read_us=0 read_us=63109 ready_after_tick_us=30120
+[W][17:09:03.016][34298] [sync   ][STAT] sync lost tick=2048 frames=3 offset_us=0
+[I][17:09:03.017][34298] [sync   ][STAT] sync locked tick=2049 offset_us=3
+[W][17:09:03.071][34293] [capture][STAT] tick missed channel=0 tick=2050 skipped=2 previous_late_us=24 before_read_us=55 read_us=85936 ready_after_tick_us=52682
+[W][17:09:03.072][34298] [sync   ][STAT] sync lost tick=2050 frames=3 offset_us=0
+[I][17:09:03.072][34298] [sync   ][STAT] sync locked tick=2052 offset_us=8
+[W][17:09:07.038][34295] [capture][STAT] tick missed channel=1 tick=2170 skipped=1 previous_late_us=27 before_read_us=0 read_us=46583 ready_after_tick_us=13279
+[W][17:09:07.052][34298] [sync   ][STAT] sync lost tick=2170 frames=3 offset_us=0
+[I][17:09:07.053][34298] [sync   ][STAT] sync locked tick=2171 offset_us=4
+[W][17:09:10.238][34295] [capture][STAT] tick missed channel=1 tick=2266 skipped=1 previous_late_us=32 before_read_us=0 read_us=48399 ready_after_tick_us=15099
+[W][17:09:10.238][34298] [sync   ][STAT] sync lost tick=2266 frames=3 offset_us=0
+[I][17:09:10.238][34298] [sync   ][STAT] sync locked tick=2267 offset_us=3
+[W][17:09:10.571][34296] [capture][STAT] tick missed channel=2 tick=2276 skipped=1 previous_late_us=17 before_read_us=0 read_us=45952 ready_after_tick_us=12638
+[W][17:09:10.573][34298] [sync   ][STAT] sync lost tick=2276 frames=3 offset_us=0
+[I][17:09:10.573][34298] [sync   ][STAT] sync locked tick=2277 offset_us=3
+[W][17:09:13.905][34297] [capture][STAT] tick missed channel=3 tick=2376 skipped=1 previous_late_us=29 before_read_us=2 read_us=41315 ready_after_tick_us=8014
+[W][17:09:13.969][34298] [sync   ][STAT] sync lost tick=2376 frames=3 offset_us=0
+[I][17:09:13.969][34298] [sync   ][STAT] sync locked tick=2377 offset_us=7
+[W][17:09:14.013][34295] [capture][STAT] tick missed channel=1 tick=2379 skipped=1 previous_late_us=132 before_read_us=10 read_us=49559 ready_after_tick_us=16368
+[W][17:09:14.046][34297] [capture][STAT] tick missed channel=3 tick=2380 skipped=1 previous_late_us=8042 before_read_us=3 read_us=50234 ready_after_tick_us=24947
+[W][17:09:14.079][34295] [capture][STAT] tick missed channel=1 tick=2381 skipped=1 previous_late_us=8027 before_read_us=62 read_us=41384 ready_after_tick_us=16141
+[W][17:09:14.105][34297] [capture][STAT] tick missed channel=3 tick=2382 skipped=1 previous_late_us=8026 before_read_us=50 read_us=48569 ready_after_tick_us=23313
+[W][17:09:14.105][34298] [sync   ][STAT] sync lost tick=2379 frames=3 offset_us=0
+[I][17:09:14.105][34298] [sync   ][STAT] sync locked tick=2383 offset_us=3
+[I][17:09:14.551][34291] [app    ][STAT] channel id=0 fps=30.00 captured=2391 queue_length=0 skipped_ticks=6 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=119527 worst_picture_age_us=281015
+[I][17:09:14.551][34291] [app    ][STAT] channel id=1 fps=28.81 captured=2390 queue_length=0 skipped_ticks=7 worst_read_us=62028 worst_lateness_us=8080 storing=true write_failures=0 picture_age_us=153140 worst_picture_age_us=243020
+[I][17:09:14.551][34291] [app    ][STAT] channel id=2 fps=29.76 captured=2390 queue_length=0 skipped_ticks=7 worst_read_us=77800 worst_lateness_us=8082 storing=true write_failures=0 picture_age_us=127418 worst_picture_age_us=250087
+[I][17:09:14.551][34291] [app    ][STAT] channel id=3 fps=27.10 captured=2378 queue_length=0 skipped_ticks=19 worst_read_us=81117 worst_lateness_us=8082 storing=true write_failures=0 picture_age_us=153656 worst_picture_age_us=248272
+[I][17:09:14.551][34291] [app    ][STAT] sync verified=2397 locked=2358 rejected=39 last_offset_us=40 worst_offset_us=40 last_locked=true
+[I][17:09:14.551][34291] [app    ][STAT] queues frame_size=0 frame_high=24 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0 backend=mutex
+[I][17:09:14.551][34291] [app    ][STAT] trigger delayed_ticks=14 unwaited_ticks=39
+[I][17:09:14.551][34291] [app    ][STAT] output encoded_sets=2357 stored_packets=9300 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:09:15.905][34295] [capture][STAT] tick missed channel=1 tick=2436 skipped=1 previous_late_us=26 before_read_us=0 read_us=50613 ready_after_tick_us=17308
+[W][17:09:15.932][34298] [sync   ][STAT] sync lost tick=2436 frames=3 offset_us=0
+[I][17:09:15.932][34298] [sync   ][STAT] sync locked tick=2437 offset_us=3
+[W][17:09:16.105][34295] [capture][STAT] tick missed channel=1 tick=2442 skipped=1 previous_late_us=7565 before_read_us=0 read_us=55687 ready_after_tick_us=29921
+[W][17:09:16.115][34298] [sync   ][STAT] sync lost tick=2442 frames=3 offset_us=0
+[I][17:09:16.115][34298] [sync   ][STAT] sync locked tick=2443 offset_us=4
+[W][17:09:16.171][34295] [capture][STAT] tick missed channel=1 tick=2444 skipped=1 previous_late_us=39 before_read_us=115 read_us=58485 ready_after_tick_us=25308
+[W][17:09:16.172][34298] [sync   ][STAT] sync lost tick=2444 frames=3 offset_us=0
+[I][17:09:16.172][34298] [sync   ][STAT] sync locked tick=2445 offset_us=7
+[W][17:09:21.905][34295] [capture][STAT] tick missed channel=1 tick=2616 skipped=1 previous_late_us=23 before_read_us=2 read_us=54852 ready_after_tick_us=21546
+[W][17:09:21.905][34298] [sync   ][STAT] sync lost tick=2616 frames=3 offset_us=0
+[I][17:09:21.905][34298] [sync   ][STAT] sync locked tick=2617 offset_us=2
+[W][17:09:25.843][34295] [capture][STAT] tick missed channel=1 tick=2734 skipped=1 previous_late_us=816 before_read_us=1 read_us=71041 ready_after_tick_us=38526
+[W][17:09:25.843][34298] [sync   ][STAT] sync lost tick=2734 frames=3 offset_us=0
+[I][17:09:25.843][34298] [sync   ][STAT] sync locked tick=2735 offset_us=5
+[W][17:09:30.938][34295] [capture][STAT] tick missed channel=1 tick=2887 skipped=1 previous_late_us=51 before_read_us=0 read_us=49206 ready_after_tick_us=15927
+[W][17:09:30.974][34298] [sync   ][STAT] sync lost tick=2887 frames=3 offset_us=0
+[I][17:09:30.974][34298] [sync   ][STAT] sync locked tick=2888 offset_us=2
+[W][17:09:31.271][34295] [capture][STAT] tick missed channel=1 tick=2896 skipped=2 previous_late_us=24 before_read_us=0 read_us=80511 ready_after_tick_us=47206
+[W][17:09:31.274][34298] [sync   ][STAT] sync lost tick=2896 frames=3 offset_us=0
+[I][17:09:31.274][34298] [sync   ][STAT] sync locked tick=2898 offset_us=9
+[I][17:09:34.603][34291] [app    ][STAT] channel id=0 fps=30.00 captured=2992 queue_length=0 skipped_ticks=6 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=154556 worst_picture_age_us=281015
+[I][17:09:34.603][34291] [app    ][STAT] channel id=1 fps=30.00 captured=2983 queue_length=0 skipped_ticks=15 worst_read_us=80511 worst_lateness_us=8080 storing=true write_failures=0 picture_age_us=123948 worst_picture_age_us=243020
+[I][17:09:34.603][34291] [app    ][STAT] channel id=2 fps=30.00 captured=2991 queue_length=0 skipped_ticks=7 worst_read_us=77800 worst_lateness_us=8082 storing=true write_failures=0 picture_age_us=157485 worst_picture_age_us=250087
+[I][17:09:34.603][34291] [app    ][STAT] channel id=3 fps=30.00 captured=2979 queue_length=0 skipped_ticks=19 worst_read_us=81117 worst_lateness_us=8082 storing=true write_failures=0 picture_age_us=152324 worst_picture_age_us=248272
+[I][17:09:34.603][34291] [app    ][STAT] sync verified=2998 locked=2951 rejected=47 last_offset_us=3 worst_offset_us=43 last_locked=true
+[I][17:09:34.603][34291] [app    ][STAT] queues frame_size=0 frame_high=24 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0 backend=mutex
+[I][17:09:34.603][34291] [app    ][STAT] trigger delayed_ticks=17 unwaited_ticks=47
+[I][17:09:34.603][34291] [app    ][STAT] output encoded_sets=2950 stored_packets=11672 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:09:39.705][34295] [capture][STAT] tick missed channel=1 tick=3150 skipped=1 previous_late_us=2999 before_read_us=4 read_us=48184 ready_after_tick_us=17854
+[W][17:09:39.765][34298] [sync   ][STAT] sync lost tick=3150 frames=3 offset_us=0
+[I][17:09:39.765][34298] [sync   ][STAT] sync locked tick=3151 offset_us=13
+[W][17:09:39.805][34295] [capture][STAT] tick missed channel=1 tick=3153 skipped=1 previous_late_us=581 before_read_us=0 read_us=64059 ready_after_tick_us=31308
+[W][17:09:39.826][34298] [sync   ][STAT] sync lost tick=3153 frames=3 offset_us=0
+[I][17:09:39.826][34298] [sync   ][STAT] sync locked tick=3154 offset_us=6
+[W][17:09:39.905][34295] [capture][STAT] tick missed channel=1 tick=3156 skipped=1 previous_late_us=40 before_read_us=0 read_us=45034 ready_after_tick_us=11742
+[W][17:09:39.905][34298] [sync   ][STAT] sync lost tick=3156 frames=3 offset_us=0
+[I][17:09:39.905][34298] [sync   ][STAT] sync locked tick=3157 offset_us=4
+[W][17:09:43.045][34295] [capture][STAT] tick missed channel=1 tick=3250 skipped=1 previous_late_us=36 before_read_us=3 read_us=73333 ready_after_tick_us=40041
+[W][17:09:43.063][34298] [sync   ][STAT] sync lost tick=3250 frames=3 offset_us=0
+[I][17:09:43.063][34298] [sync   ][STAT] sync locked tick=3251 offset_us=7
+[W][17:09:43.105][34295] [capture][STAT] tick missed channel=1 tick=3252 skipped=1 previous_late_us=6732 before_read_us=76 read_us=44558 ready_after_tick_us=18034
+[W][17:09:43.105][34298] [sync   ][STAT] sync lost tick=3252 frames=3 offset_us=0
+[I][17:09:43.105][34298] [sync   ][STAT] sync locked tick=3253 offset_us=3
+[W][17:09:48.745][34297] [capture][STAT] tick missed channel=3 tick=3421 skipped=1 previous_late_us=605 before_read_us=7 read_us=73000 ready_after_tick_us=40280
+[W][17:09:48.745][34298] [sync   ][STAT] sync lost tick=3421 frames=3 offset_us=0
+[I][17:09:48.745][34298] [sync   ][STAT] sync locked tick=3422 offset_us=1
+[W][17:09:52.371][34296] [capture][STAT] tick missed channel=2 tick=3530 skipped=1 previous_late_us=23 before_read_us=0 read_us=60481 ready_after_tick_us=27172
+[W][17:09:52.374][34298] [sync   ][STAT] sync lost tick=3530 frames=3 offset_us=0
+[I][17:09:52.374][34298] [sync   ][STAT] sync locked tick=3531 offset_us=3
+[W][17:09:53.138][34296] [capture][STAT] tick missed channel=2 tick=3553 skipped=1 previous_late_us=31 before_read_us=0 read_us=60440 ready_after_tick_us=27139
+[W][17:09:53.138][34298] [sync   ][STAT] sync lost tick=3553 frames=3 offset_us=0
+[I][17:09:53.138][34298] [sync   ][STAT] sync locked tick=3554 offset_us=2
+[W][17:09:53.205][34296] [capture][STAT] tick missed channel=2 tick=3555 skipped=1 previous_late_us=28 before_read_us=54 read_us=62333 ready_after_tick_us=29083
+[W][17:09:53.208][34298] [sync   ][STAT] sync lost tick=3555 frames=3 offset_us=0
+[I][17:09:53.208][34298] [sync   ][STAT] sync locked tick=3556 offset_us=4
+[I][17:09:54.655][34291] [app    ][STAT] channel id=0 fps=30.00 captured=3594 queue_length=1 skipped_ticks=6 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=126946 worst_picture_age_us=281015
+[I][17:09:54.655][34291] [app    ][STAT] channel id=1 fps=30.00 captured=3580 queue_length=1 skipped_ticks=20 worst_read_us=80511 worst_lateness_us=8080 storing=true write_failures=0 picture_age_us=154627 worst_picture_age_us=243020
+[I][17:09:54.655][34291] [app    ][STAT] channel id=2 fps=28.06 captured=3590 queue_length=1 skipped_ticks=10 worst_read_us=77800 worst_lateness_us=8082 storing=true write_failures=0 picture_age_us=148130 worst_picture_age_us=250087
+[I][17:09:54.655][34291] [app    ][STAT] channel id=3 fps=30.00 captured=3580 queue_length=1 skipped_ticks=20 worst_read_us=81117 worst_lateness_us=8082 storing=true write_failures=0 picture_age_us=149856 worst_picture_age_us=248272
+[I][17:09:54.655][34291] [app    ][STAT] sync verified=3599 locked=3543 rejected=56 last_offset_us=4 worst_offset_us=43 last_locked=true
+[I][17:09:54.655][34291] [app    ][STAT] queues frame_size=4 frame_high=24 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0 backend=mutex
+[I][17:09:54.655][34291] [app    ][STAT] trigger delayed_ticks=23 unwaited_ticks=56
+[I][17:09:54.655][34291] [app    ][STAT] output encoded_sets=3542 stored_packets=14040 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[I][17:09:54.707][34306] [capture][LIFE] file restarted path=output/testvideo/ch0_1920x1080_30fps_60s.mp4 loops=2
+[I][17:09:54.839][34309] [capture][LIFE] file restarted path=output/testvideo/ch2_1920x1080_30fps_60s.mp4 loops=2
+[I][17:09:55.172][34308] [capture][LIFE] file restarted path=output/testvideo/ch1_1920x1080_30fps_60s.mp4 loops=2
+[I][17:09:55.172][34307] [capture][LIFE] file restarted path=output/testvideo/ch3_1920x1080_30fps_60s.mp4 loops=2
+[W][17:10:00.305][34296] [capture][STAT] tick missed channel=2 tick=3768 skipped=1 previous_late_us=7971 before_read_us=2 read_us=56436 ready_after_tick_us=31078
+[W][17:10:00.305][34298] [sync   ][STAT] sync lost tick=3768 frames=3 offset_us=0
+[I][17:10:00.305][34298] [sync   ][STAT] sync locked tick=3769 offset_us=2
+[W][17:10:10.138][34295] [capture][STAT] tick missed channel=1 tick=4063 skipped=1 previous_late_us=43 before_read_us=1 read_us=53538 ready_after_tick_us=20250
+[W][17:10:10.138][34298] [sync   ][STAT] sync lost tick=4063 frames=3 offset_us=0
+[I][17:10:10.138][34298] [sync   ][STAT] sync locked tick=4064 offset_us=2
+[W][17:10:10.271][34295] [capture][STAT] tick missed channel=1 tick=4067 skipped=1 previous_late_us=1280 before_read_us=1 read_us=40332 ready_after_tick_us=8282
+[W][17:10:10.272][34298] [sync   ][STAT] sync lost tick=4067 frames=3 offset_us=0
+[I][17:10:10.272][34298] [sync   ][STAT] sync locked tick=4068 offset_us=2
+[W][17:10:11.705][34296] [capture][STAT] tick missed channel=2 tick=4110 skipped=1 previous_late_us=30 before_read_us=2 read_us=63954 ready_after_tick_us=30654
+[W][17:10:11.707][34298] [sync   ][STAT] sync lost tick=4110 frames=3 offset_us=0
+[I][17:10:11.707][34298] [sync   ][STAT] sync locked tick=4111 offset_us=5
+[W][17:10:11.771][34296] [capture][STAT] tick missed channel=2 tick=4112 skipped=1 previous_late_us=21 before_read_us=61 read_us=53088 ready_after_tick_us=19839
+[W][17:10:11.772][34298] [sync   ][STAT] sync lost tick=4112 frames=3 offset_us=0
+[I][17:10:11.772][34298] [sync   ][STAT] sync locked tick=4113 offset_us=2
+[I][17:10:14.701][34291] [app    ][STAT] channel id=0 fps=30.00 captured=4195 queue_length=2 skipped_ticks=6 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=142493 worst_picture_age_us=281015
+[I][17:10:14.701][34291] [app    ][STAT] channel id=1 fps=30.00 captured=4179 queue_length=2 skipped_ticks=22 worst_read_us=80511 worst_lateness_us=8080 storing=true write_failures=0 picture_age_us=151007 worst_picture_age_us=243020
+[I][17:10:14.701][34291] [app    ][STAT] channel id=2 fps=30.00 captured=4188 queue_length=2 skipped_ticks=13 worst_read_us=77800 worst_lateness_us=8082 storing=true write_failures=0 picture_age_us=152836 worst_picture_age_us=250087
+[I][17:10:14.701][34291] [app    ][STAT] channel id=3 fps=30.00 captured=4181 queue_length=2 skipped_ticks=20 worst_read_us=81117 worst_lateness_us=8082 storing=true write_failures=0 picture_age_us=152713 worst_picture_age_us=248272
+[I][17:10:14.701][34291] [app    ][STAT] sync verified=4199 locked=4138 rejected=61 last_offset_us=7 worst_offset_us=43 last_locked=true
+[I][17:10:14.701][34291] [app    ][STAT] queues frame_size=8 frame_high=24 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0 backend=mutex
+[I][17:10:14.701][34291] [app    ][STAT] trigger delayed_ticks=27 unwaited_ticks=61
+[I][17:10:14.701][34291] [app    ][STAT] output encoded_sets=4137 stored_packets=16420 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:10:27.138][34297] [capture][STAT] tick missed channel=3 tick=4573 skipped=1 previous_late_us=28 before_read_us=1 read_us=51202 ready_after_tick_us=17899
+[W][17:10:27.142][34298] [sync   ][STAT] sync lost tick=4573 frames=3 offset_us=0
+[I][17:10:27.142][34298] [sync   ][STAT] sync locked tick=4574 offset_us=2
+[W][17:10:33.605][34296] [capture][STAT] tick missed channel=2 tick=4767 skipped=1 previous_late_us=23 before_read_us=1 read_us=46076 ready_after_tick_us=12768
+[W][17:10:33.608][34298] [sync   ][STAT] sync lost tick=4767 frames=3 offset_us=0
+[I][17:10:33.608][34298] [sync   ][STAT] sync locked tick=4768 offset_us=3
+[W][17:10:33.671][34296] [capture][STAT] tick missed channel=2 tick=4769 skipped=1 previous_late_us=27 before_read_us=75 read_us=47846 ready_after_tick_us=14617
+[W][17:10:33.672][34298] [sync   ][STAT] sync lost tick=4769 frames=3 offset_us=0
+[I][17:10:33.672][34298] [sync   ][STAT] sync locked tick=4770 offset_us=1
+[I][17:10:34.742][34291] [app    ][STAT] channel id=0 fps=30.00 captured=4797 queue_length=2 skipped_ticks=6 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=68750 worst_picture_age_us=281015
+[I][17:10:34.742][34291] [app    ][STAT] channel id=1 fps=30.23 captured=4781 queue_length=2 skipped_ticks=22 worst_read_us=80511 worst_lateness_us=8080 storing=true write_failures=0 picture_age_us=151688 worst_picture_age_us=243020
+[I][17:10:34.742][34291] [app    ][STAT] channel id=2 fps=29.03 captured=4788 queue_length=2 skipped_ticks=15 worst_read_us=77800 worst_lateness_us=8082 storing=true write_failures=0 picture_age_us=154047 worst_picture_age_us=250087
+[I][17:10:34.742][34291] [app    ][STAT] channel id=3 fps=30.00 captured=4782 queue_length=2 skipped_ticks=21 worst_read_us=81117 worst_lateness_us=8082 storing=true write_failures=0 picture_age_us=152233 worst_picture_age_us=248272
+[I][17:10:34.742][34291] [app    ][STAT] sync verified=4801 locked=4737 rejected=64 last_offset_us=2 worst_offset_us=43 last_locked=true
+[I][17:10:34.742][34291] [app    ][STAT] queues frame_size=8 frame_high=24 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0 backend=mutex
+[I][17:10:34.742][34291] [app    ][STAT] trigger delayed_ticks=28 unwaited_ticks=64
+[I][17:10:34.742][34291] [app    ][STAT] output encoded_sets=4736 stored_packets=18816 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:10:34.842][34293] [capture][STAT] tick missed channel=0 tick=4804 skipped=1 previous_late_us=4657 before_read_us=4 read_us=66220 ready_after_tick_us=37550
+[W][17:10:34.882][34298] [sync   ][STAT] sync lost tick=4804 frames=3 offset_us=0
+[I][17:10:34.883][34298] [sync   ][STAT] sync locked tick=4805 offset_us=6
+[W][17:10:34.905][34293] [capture][STAT] tick missed channel=0 tick=4806 skipped=1 previous_late_us=4243 before_read_us=64 read_us=48463 ready_after_tick_us=19440
+[W][17:10:34.911][34298] [sync   ][STAT] sync lost tick=4806 frames=3 offset_us=0
+[I][17:10:34.912][34298] [sync   ][STAT] sync locked tick=4807 offset_us=2
+[W][17:10:37.945][34295] [capture][STAT] tick missed channel=1 tick=4897 skipped=1 previous_late_us=1656 before_read_us=7 read_us=71762 ready_after_tick_us=40093
+[W][17:10:37.947][34298] [sync   ][STAT] sync lost tick=4897 frames=3 offset_us=0
+[I][17:10:37.947][34298] [sync   ][STAT] sync locked tick=4898 offset_us=3
+[W][17:10:38.005][34295] [capture][STAT] tick missed channel=1 tick=4899 skipped=1 previous_late_us=6783 before_read_us=41 read_us=57178 ready_after_tick_us=30670
+[W][17:10:38.005][34298] [sync   ][STAT] sync lost tick=4899 frames=3 offset_us=0
+[I][17:10:38.005][34298] [sync   ][STAT] sync locked tick=4900 offset_us=4
+[W][17:10:42.238][34297] [capture][STAT] tick missed channel=3 tick=5026 skipped=1 previous_late_us=25 before_read_us=0 read_us=52717 ready_after_tick_us=19410
+[W][17:10:42.238][34298] [sync   ][STAT] sync lost tick=5026 frames=3 offset_us=0
+[I][17:10:42.238][34298] [sync   ][STAT] sync locked tick=5027 offset_us=1
+[W][17:10:44.271][34293] [capture][STAT] tick missed channel=0 tick=5087 skipped=1 previous_late_us=91 before_read_us=1 read_us=54878 ready_after_tick_us=21638
+[W][17:10:44.272][34298] [sync   ][STAT] sync lost tick=5087 frames=3 offset_us=0
+[I][17:10:44.272][34298] [sync   ][STAT] sync locked tick=5088 offset_us=1
+[W][17:10:48.605][34293] [capture][STAT] tick missed channel=0 tick=5217 skipped=1 previous_late_us=31 before_read_us=0 read_us=41776 ready_after_tick_us=8475
+[W][17:10:48.700][34298] [sync   ][STAT] sync lost tick=5217 frames=3 offset_us=0
+[I][17:10:48.700][34298] [sync   ][STAT] sync locked tick=5218 offset_us=4
+[W][17:10:49.805][34293] [capture][STAT] tick missed channel=0 tick=5253 skipped=1 previous_late_us=2091 before_read_us=3 read_us=54454 ready_after_tick_us=23216
+[W][17:10:49.871][34293] [capture][STAT] tick missed channel=0 tick=5255 skipped=1 previous_late_us=30 before_read_us=62 read_us=58112 ready_after_tick_us=24873
+[W][17:10:49.938][34293] [capture][STAT] tick missed channel=0 tick=5257 skipped=1 previous_late_us=38 before_read_us=53 read_us=47782 ready_after_tick_us=14542
+[W][17:10:49.952][34298] [sync   ][STAT] sync lost tick=5253 frames=3 offset_us=0
+[I][17:10:49.953][34298] [sync   ][STAT] sync locked tick=5254 offset_us=3
+[W][17:10:49.988][34298] [sync   ][STAT] sync lost tick=5255 frames=3 offset_us=0
+[I][17:10:49.989][34298] [sync   ][STAT] sync locked tick=5256 offset_us=6
+[W][17:10:50.005][34293] [capture][STAT] tick missed channel=0 tick=5259 skipped=1 previous_late_us=30 before_read_us=47 read_us=66419 ready_after_tick_us=33164
+[W][17:10:50.019][34298] [sync   ][STAT] sync lost tick=5257 frames=3 offset_us=0
+[I][17:10:50.019][34298] [sync   ][STAT] sync locked tick=5258 offset_us=4
+[W][17:10:50.051][34298] [sync   ][STAT] sync lost tick=5259 frames=3 offset_us=0
+[I][17:10:50.051][34298] [sync   ][STAT] sync locked tick=5260 offset_us=19
+[W][17:10:54.505][34293] [capture][STAT] tick missed channel=0 tick=5394 skipped=1 previous_late_us=26 before_read_us=8 read_us=58365 ready_after_tick_us=25068
+[W][17:10:54.522][34298] [sync   ][STAT] sync lost tick=5394 frames=3 offset_us=0
+[I][17:10:54.523][34298] [sync   ][STAT] sync locked tick=5395 offset_us=16
+[W][17:10:54.605][34293] [capture][STAT] tick missed channel=0 tick=5397 skipped=1 previous_late_us=6302 before_read_us=2 read_us=38836 ready_after_tick_us=11809
+[W][17:10:54.605][34298] [sync   ][STAT] sync lost tick=5397 frames=3 offset_us=0
+[I][17:10:54.605][34298] [sync   ][STAT] sync locked tick=5398 offset_us=10
+[I][17:10:54.773][34291] [app    ][STAT] channel id=0 fps=28.00 captured=5388 queue_length=1 skipped_ticks=16 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=125681 worst_picture_age_us=281015
+[I][17:10:54.773][34291] [app    ][STAT] channel id=1 fps=30.00 captured=5380 queue_length=1 skipped_ticks=24 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=153520 worst_picture_age_us=243020
+[I][17:10:54.773][34291] [app    ][STAT] channel id=2 fps=30.00 captured=5389 queue_length=1 skipped_ticks=15 worst_read_us=77800 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=127989 worst_picture_age_us=250087
+[I][17:10:54.773][34291] [app    ][STAT] channel id=3 fps=30.00 captured=5382 queue_length=1 skipped_ticks=22 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=122013 worst_picture_age_us=248272
+[I][17:10:54.773][34291] [app    ][STAT] sync verified=5403 locked=5326 rejected=77 last_offset_us=3 worst_offset_us=43 last_locked=true
+[I][17:10:54.773][34291] [app    ][STAT] queues frame_size=4 frame_high=24 frame_dropped=0 packet_size=0 packet_high=4 packet_dropped=0 backend=mutex
+[I][17:10:54.773][34291] [app    ][STAT] trigger delayed_ticks=35 unwaited_ticks=77
+[I][17:10:54.773][34291] [app    ][STAT] output encoded_sets=5325 stored_packets=21172 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[I][17:10:55.038][34306] [capture][LIFE] file restarted path=output/testvideo/ch0_1920x1080_30fps_60s.mp4 loops=3
+[I][17:10:55.052][34309] [capture][LIFE] file restarted path=output/testvideo/ch2_1920x1080_30fps_60s.mp4 loops=3
+[W][17:10:55.205][34296] [capture][STAT] tick missed channel=2 tick=5415 skipped=1 previous_late_us=30 before_read_us=0 read_us=60799 ready_after_tick_us=27498
+[W][17:10:55.230][34298] [sync   ][STAT] sync lost tick=5415 frames=3 offset_us=0
+[I][17:10:55.230][34298] [sync   ][STAT] sync locked tick=5416 offset_us=3
+[I][17:10:55.241][34307] [capture][LIFE] file restarted path=output/testvideo/ch3_1920x1080_30fps_60s.mp4 loops=3
+[I][17:10:55.305][34308] [capture][LIFE] file restarted path=output/testvideo/ch1_1920x1080_30fps_60s.mp4 loops=3
+[I][17:10:55.899][34299] [store  ][LIFE] segment closed channel=0 segment=0 file=ch0_20261231_170754.h264 packets=5323 bytes=109208661 sync_us=54574
+[I][17:10:55.899][34299] [store  ][LIFE] segment opened channel=0 segment=1 file=ch0_20261231_171054.h264 keyframe=true
+[I][17:10:55.940][34299] [store  ][LIFE] segment closed channel=1 segment=0 file=ch1_20261231_170754.h264 packets=5323 bytes=109134808 sync_us=31288
+[I][17:10:55.940][34299] [store  ][LIFE] segment opened channel=1 segment=1 file=ch1_20261231_171054.h264 keyframe=true
+[I][17:10:55.978][34299] [store  ][LIFE] segment closed channel=2 segment=0 file=ch2_20261231_170754.h264 packets=5323 bytes=109123715 sync_us=33060
+[I][17:10:55.978][34299] [store  ][LIFE] segment opened channel=2 segment=1 file=ch2_20261231_171054.h264 keyframe=true
+[I][17:10:56.015][34299] [store  ][LIFE] segment closed channel=3 segment=0 file=ch3_20261231_170754.h264 packets=5323 bytes=109156147 sync_us=34543
+[I][17:10:56.016][34299] [store  ][LIFE] segment opened channel=3 segment=1 file=ch3_20261231_171054.h264 keyframe=true
+[W][17:11:09.405][34295] [capture][STAT] tick missed channel=1 tick=5841 skipped=1 previous_late_us=29 before_read_us=0 read_us=44382 ready_after_tick_us=11079
+[W][17:11:09.405][34298] [sync   ][STAT] sync lost tick=5841 frames=3 offset_us=0
+[I][17:11:09.405][34298] [sync   ][STAT] sync locked tick=5842 offset_us=7
+[I][17:11:14.820][34291] [app    ][STAT] channel id=0 fps=30.00 captured=5989 queue_length=1 skipped_ticks=16 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=155272 worst_picture_age_us=281015
+[I][17:11:14.820][34291] [app    ][STAT] channel id=1 fps=30.00 captured=5980 queue_length=1 skipped_ticks=25 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=157541 worst_picture_age_us=243020
+[I][17:11:14.820][34291] [app    ][STAT] channel id=2 fps=30.00 captured=5989 queue_length=1 skipped_ticks=16 worst_read_us=77800 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=148652 worst_picture_age_us=250087
+[I][17:11:14.820][34291] [app    ][STAT] channel id=3 fps=30.00 captured=5983 queue_length=1 skipped_ticks=22 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=146076 worst_picture_age_us=248272
+[I][17:11:14.820][34291] [app    ][STAT] sync verified=6004 locked=5925 rejected=79 last_offset_us=3 worst_offset_us=43 last_locked=true
+[I][17:11:14.820][34291] [app    ][STAT] queues frame_size=4 frame_high=24 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:11:14.820][34291] [app    ][STAT] trigger delayed_ticks=35 unwaited_ticks=79
+[I][17:11:14.820][34291] [app    ][STAT] output encoded_sets=5924 stored_packets=23568 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:11:17.471][34293] [capture][STAT] tick missed channel=0 tick=6083 skipped=1 previous_late_us=5859 before_read_us=0 read_us=59641 ready_after_tick_us=32168
+[W][17:11:17.480][34298] [sync   ][STAT] sync lost tick=6083 frames=3 offset_us=0
+[I][17:11:17.480][34298] [sync   ][STAT] sync locked tick=6084 offset_us=4
+[W][17:11:17.538][34293] [capture][STAT] tick missed channel=0 tick=6085 skipped=1 previous_late_us=24 before_read_us=65 read_us=50649 ready_after_tick_us=17407
+[W][17:11:17.538][34298] [sync   ][STAT] sync lost tick=6085 frames=3 offset_us=0
+[I][17:11:17.538][34298] [sync   ][STAT] sync locked tick=6086 offset_us=4
+[W][17:11:19.905][34293] [capture][STAT] tick missed channel=0 tick=6156 skipped=1 previous_late_us=28 before_read_us=0 read_us=46105 ready_after_tick_us=12802
+[W][17:11:19.946][34298] [sync   ][STAT] sync lost tick=6156 frames=3 offset_us=0
+[I][17:11:19.946][34298] [sync   ][STAT] sync locked tick=6157 offset_us=3
+[W][17:11:22.038][34293] [capture][STAT] tick missed channel=0 tick=6220 skipped=1 previous_late_us=2140 before_read_us=0 read_us=50294 ready_after_tick_us=19103
+[W][17:11:22.070][34298] [sync   ][STAT] sync lost tick=6220 frames=3 offset_us=0
+[I][17:11:22.070][34298] [sync   ][STAT] sync locked tick=6221 offset_us=10
+[W][17:11:22.105][34293] [capture][STAT] tick missed channel=0 tick=6222 skipped=1 previous_late_us=53 before_read_us=63 read_us=47877 ready_after_tick_us=14661
+[W][17:11:22.108][34298] [sync   ][STAT] sync lost tick=6222 frames=3 offset_us=0
+[I][17:11:22.108][34298] [sync   ][STAT] sync locked tick=6223 offset_us=3
+[W][17:11:26.038][34295] [capture][STAT] tick missed channel=1 tick=6340 skipped=1 previous_late_us=5712 before_read_us=5 read_us=61128 ready_after_tick_us=33513
+[W][17:11:26.038][34298] [sync   ][STAT] sync lost tick=6340 frames=3 offset_us=0
+[I][17:11:26.038][34298] [sync   ][STAT] sync locked tick=6341 offset_us=6
+[W][17:11:27.171][34296] [capture][STAT] tick missed channel=2 tick=6373 skipped=2 previous_late_us=7762 before_read_us=2 read_us=77986 ready_after_tick_us=52418
+[W][17:11:27.174][34298] [sync   ][STAT] sync lost tick=6373 frames=3 offset_us=0
+[I][17:11:27.175][34298] [sync   ][STAT] sync locked tick=6375 offset_us=1
+[W][17:11:30.238][34295] [capture][STAT] tick missed channel=1 tick=6466 skipped=1 previous_late_us=30 before_read_us=1 read_us=58649 ready_after_tick_us=25349
+[W][17:11:30.238][34298] [sync   ][STAT] sync lost tick=6466 frames=3 offset_us=0
+[I][17:11:30.238][34298] [sync   ][STAT] sync locked tick=6467 offset_us=4
+[W][17:11:31.305][34295] [capture][STAT] tick missed channel=1 tick=6498 skipped=1 previous_late_us=35 before_read_us=1 read_us=46365 ready_after_tick_us=13069
+[W][17:11:31.305][34298] [sync   ][STAT] sync lost tick=6498 frames=3 offset_us=0
+[I][17:11:31.305][34298] [sync   ][STAT] sync locked tick=6499 offset_us=5
+[I][17:11:34.858][34291] [app    ][STAT] channel id=0 fps=30.00 captured=6585 queue_length=0 skipped_ticks=21 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=153206 worst_picture_age_us=281015
+[I][17:11:34.858][34291] [app    ][STAT] channel id=1 fps=30.00 captured=6578 queue_length=0 skipped_ticks=28 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=154545 worst_picture_age_us=243020
+[I][17:11:34.858][34291] [app    ][STAT] channel id=2 fps=30.00 captured=6588 queue_length=0 skipped_ticks=18 worst_read_us=77986 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=145758 worst_picture_age_us=250087
+[I][17:11:34.858][34291] [app    ][STAT] channel id=3 fps=30.00 captured=6584 queue_length=0 skipped_ticks=22 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=86819 worst_picture_age_us=248272
+[I][17:11:34.858][34291] [app    ][STAT] sync verified=6606 locked=6517 rejected=89 last_offset_us=1 worst_offset_us=43 last_locked=true
+[I][17:11:34.858][34291] [app    ][STAT] queues frame_size=0 frame_high=24 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:11:34.858][34291] [app    ][STAT] trigger delayed_ticks=42 unwaited_ticks=89
+[I][17:11:34.858][34291] [app    ][STAT] output encoded_sets=6516 stored_packets=25936 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:11:35.172][34297] [capture][STAT] tick missed channel=3 tick=6614 skipped=1 previous_late_us=23 before_read_us=0 read_us=67257 ready_after_tick_us=33948
+[W][17:11:35.175][34298] [sync   ][STAT] sync lost tick=6614 frames=3 offset_us=0
+[I][17:11:35.175][34298] [sync   ][STAT] sync locked tick=6615 offset_us=3
+[W][17:11:35.238][34297] [capture][STAT] tick missed channel=3 tick=6616 skipped=1 previous_late_us=638 before_read_us=76 read_us=64318 ready_after_tick_us=31701
+[W][17:11:35.241][34298] [sync   ][STAT] sync lost tick=6616 frames=3 offset_us=0
+[I][17:11:35.241][34298] [sync   ][STAT] sync locked tick=6617 offset_us=2
+[W][17:11:40.571][34297] [capture][STAT] tick missed channel=3 tick=6776 skipped=1 previous_late_us=5303 before_read_us=6 read_us=45008 ready_after_tick_us=16985
+[W][17:11:40.574][34298] [sync   ][STAT] sync lost tick=6776 frames=3 offset_us=0
+[I][17:11:40.574][34298] [sync   ][STAT] sync locked tick=6777 offset_us=3
+[W][17:11:41.338][34296] [capture][STAT] tick missed channel=2 tick=6799 skipped=1 previous_late_us=43 before_read_us=3 read_us=45001 ready_after_tick_us=11714
+[W][17:11:41.338][34298] [sync   ][STAT] sync lost tick=6799 frames=3 offset_us=0
+[I][17:11:41.338][34298] [sync   ][STAT] sync locked tick=6800 offset_us=4
+[W][17:11:41.505][34296] [capture][STAT] tick missed channel=2 tick=6804 skipped=1 previous_late_us=7094 before_read_us=2 read_us=53295 ready_after_tick_us=27059
+[W][17:11:41.505][34298] [sync   ][STAT] sync lost tick=6804 frames=3 offset_us=0
+[I][17:11:41.505][34298] [sync   ][STAT] sync locked tick=6805 offset_us=3
+[I][17:11:54.905][34291] [app    ][STAT] channel id=0 fps=30.00 captured=7187 queue_length=1 skipped_ticks=21 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=146213 worst_picture_age_us=281015
+[I][17:11:54.905][34291] [app    ][STAT] channel id=1 fps=30.00 captured=7180 queue_length=1 skipped_ticks=28 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=133089 worst_picture_age_us=243020
+[I][17:11:54.905][34291] [app    ][STAT] channel id=2 fps=30.00 captured=7188 queue_length=1 skipped_ticks=20 worst_read_us=77986 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=150129 worst_picture_age_us=250087
+[I][17:11:54.905][34291] [app    ][STAT] channel id=3 fps=30.00 captured=7183 queue_length=1 skipped_ticks=25 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=144625 worst_picture_age_us=248272
+[I][17:11:54.905][34291] [app    ][STAT] sync verified=7207 locked=7113 rejected=94 last_offset_us=2 worst_offset_us=46 last_locked=true
+[I][17:11:54.905][34291] [app    ][STAT] queues frame_size=4 frame_high=24 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:11:54.905][34291] [app    ][STAT] trigger delayed_ticks=48 unwaited_ticks=94
+[I][17:11:54.905][34291] [app    ][STAT] output encoded_sets=7113 stored_packets=28324 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[I][17:11:55.175][34309] [capture][LIFE] file restarted path=output/testvideo/ch2_1920x1080_30fps_60s.mp4 loops=4
+[I][17:11:55.208][34306] [capture][LIFE] file restarted path=output/testvideo/ch0_1920x1080_30fps_60s.mp4 loops=4
+[I][17:11:55.338][34307] [capture][LIFE] file restarted path=output/testvideo/ch3_1920x1080_30fps_60s.mp4 loops=4
+[I][17:11:55.438][34308] [capture][LIFE] file restarted path=output/testvideo/ch1_1920x1080_30fps_60s.mp4 loops=4
+[W][17:11:56.938][34293] [capture][STAT] tick missed channel=0 tick=7267 skipped=1 previous_late_us=28 before_read_us=0 read_us=44157 ready_after_tick_us=10853
+[W][17:11:56.938][34298] [sync   ][STAT] sync lost tick=7267 frames=3 offset_us=0
+[I][17:11:56.938][34298] [sync   ][STAT] sync locked tick=7268 offset_us=2
+[W][17:11:57.405][34295] [capture][STAT] tick missed channel=1 tick=7281 skipped=1 previous_late_us=27 before_read_us=0 read_us=51765 ready_after_tick_us=18460
+[W][17:11:57.405][34298] [sync   ][STAT] sync lost tick=7281 frames=3 offset_us=0
+[I][17:11:57.405][34298] [sync   ][STAT] sync locked tick=7282 offset_us=2
+[W][17:11:58.038][34296] [capture][STAT] tick missed channel=2 tick=7300 skipped=1 previous_late_us=29 before_read_us=5 read_us=46208 ready_after_tick_us=12909
+[W][17:11:58.038][34298] [sync   ][STAT] sync lost tick=7300 frames=3 offset_us=0
+[I][17:11:58.038][34298] [sync   ][STAT] sync locked tick=7301 offset_us=1
+[W][17:11:58.771][34295] [capture][STAT] tick missed channel=1 tick=7322 skipped=1 previous_late_us=28 before_read_us=9 read_us=43854 ready_after_tick_us=10559
+[W][17:11:58.774][34298] [sync   ][STAT] sync lost tick=7322 frames=3 offset_us=0
+[I][17:11:58.774][34298] [sync   ][STAT] sync locked tick=7323 offset_us=3
+[W][17:12:01.205][34297] [capture][STAT] tick missed channel=3 tick=7395 skipped=1 previous_late_us=29 before_read_us=0 read_us=41822 ready_after_tick_us=8519
+[W][17:12:01.205][34298] [sync   ][STAT] sync lost tick=7395 frames=3 offset_us=0
+[I][17:12:01.205][34298] [sync   ][STAT] sync locked tick=7396 offset_us=3
+[W][17:12:10.638][34293] [capture][STAT] tick missed channel=0 tick=7678 skipped=1 previous_late_us=3389 before_read_us=9 read_us=43068 ready_after_tick_us=13134
+[W][17:12:10.638][34298] [sync   ][STAT] sync lost tick=7678 frames=3 offset_us=0
+[I][17:12:10.638][34298] [sync   ][STAT] sync locked tick=7679 offset_us=3
+[I][17:12:14.965][34291] [app    ][STAT] channel id=0 fps=30.00 captured=7786 queue_length=0 skipped_ticks=23 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=150669 worst_picture_age_us=281015
+[I][17:12:14.965][34291] [app    ][STAT] channel id=1 fps=30.00 captured=7779 queue_length=0 skipped_ticks=30 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=151275 worst_picture_age_us=243020
+[I][17:12:14.965][34291] [app    ][STAT] channel id=2 fps=30.00 captured=7788 queue_length=0 skipped_ticks=21 worst_read_us=77986 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=123447 worst_picture_age_us=250087
+[I][17:12:14.965][34291] [app    ][STAT] channel id=3 fps=30.00 captured=7783 queue_length=0 skipped_ticks=26 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=152245 worst_picture_age_us=248272
+[I][17:12:14.965][34291] [app    ][STAT] sync verified=7809 locked=7709 rejected=100 last_offset_us=3 worst_offset_us=98 last_locked=true
+[I][17:12:14.965][34291] [app    ][STAT] queues frame_size=0 frame_high=24 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:12:14.965][34291] [app    ][STAT] trigger delayed_ticks=50 unwaited_ticks=100
+[I][17:12:14.965][34291] [app    ][STAT] output encoded_sets=7708 stored_packets=30704 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:12:22.938][34293] [capture][STAT] tick missed channel=0 tick=8047 skipped=1 previous_late_us=26 before_read_us=0 read_us=49824 ready_after_tick_us=16518
+[W][17:12:22.981][34298] [sync   ][STAT] sync lost tick=8047 frames=3 offset_us=0
+[I][17:12:22.982][34298] [sync   ][STAT] sync locked tick=8048 offset_us=3
+[W][17:12:23.038][34293] [capture][STAT] tick missed channel=0 tick=8049 skipped=2 previous_late_us=31 before_read_us=69 read_us=83613 ready_after_tick_us=50381
+[W][17:12:23.038][34298] [sync   ][STAT] sync lost tick=8049 frames=3 offset_us=0
+[I][17:12:23.038][34298] [sync   ][STAT] sync locked tick=8051 offset_us=3
+[W][17:12:26.040][34296] [capture][STAT] tick missed channel=2 tick=8140 skipped=1 previous_late_us=7585 before_read_us=0 read_us=60680 ready_after_tick_us=34933
+[W][17:12:26.046][34298] [sync   ][STAT] sync lost tick=8140 frames=3 offset_us=0
+[I][17:12:26.046][34298] [sync   ][STAT] sync locked tick=8141 offset_us=4
+[W][17:12:26.105][34296] [capture][STAT] tick missed channel=2 tick=8142 skipped=1 previous_late_us=1624 before_read_us=77 read_us=47340 ready_after_tick_us=15710
+[W][17:12:26.105][34298] [sync   ][STAT] sync lost tick=8142 frames=3 offset_us=0
+[I][17:12:26.105][34298] [sync   ][STAT] sync locked tick=8143 offset_us=1
+[W][17:12:26.972][34297] [capture][STAT] tick missed channel=3 tick=8168 skipped=1 previous_late_us=57 before_read_us=7 read_us=46135 ready_after_tick_us=12868
+[W][17:12:27.022][34298] [sync   ][STAT] sync lost tick=8168 frames=3 offset_us=0
+[I][17:12:27.022][34298] [sync   ][STAT] sync locked tick=8169 offset_us=10
+[I][17:12:35.019][34291] [app    ][STAT] channel id=0 fps=30.00 captured=8385 queue_length=0 skipped_ticks=26 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=152320 worst_picture_age_us=281015
+[I][17:12:35.019][34291] [app    ][STAT] channel id=1 fps=30.00 captured=8381 queue_length=0 skipped_ticks=30 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=127776 worst_picture_age_us=243020
+[I][17:12:35.019][34291] [app    ][STAT] channel id=2 fps=30.00 captured=8388 queue_length=0 skipped_ticks=23 worst_read_us=77986 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=148823 worst_picture_age_us=250087
+[I][17:12:35.019][34291] [app    ][STAT] channel id=3 fps=30.00 captured=8384 queue_length=0 skipped_ticks=27 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=53433 worst_picture_age_us=248272
+[I][17:12:35.019][34291] [app    ][STAT] sync verified=8411 locked=8305 rejected=106 last_offset_us=1 worst_offset_us=98 last_locked=true
+[I][17:12:35.019][34291] [app    ][STAT] queues frame_size=0 frame_high=24 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:12:35.019][34291] [app    ][STAT] trigger delayed_ticks=53 unwaited_ticks=106
+[I][17:12:35.019][34291] [app    ][STAT] output encoded_sets=8304 stored_packets=33088 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:12:41.938][34295] [capture][STAT] tick missed channel=1 tick=8617 skipped=1 previous_late_us=28 before_read_us=9 read_us=66036 ready_after_tick_us=32741
+[W][17:12:41.941][34298] [sync   ][STAT] sync lost tick=8617 frames=3 offset_us=0
+[I][17:12:41.941][34298] [sync   ][STAT] sync locked tick=8618 offset_us=3
+[W][17:12:42.038][34295] [capture][STAT] tick missed channel=1 tick=8620 skipped=1 previous_late_us=6019 before_read_us=0 read_us=39515 ready_after_tick_us=12203
+[W][17:12:42.041][34298] [sync   ][STAT] sync lost tick=8620 frames=3 offset_us=0
+[I][17:12:42.041][34298] [sync   ][STAT] sync locked tick=8621 offset_us=5
+[W][17:12:51.671][34295] [capture][STAT] tick missed channel=1 tick=8909 skipped=1 previous_late_us=20 before_read_us=1 read_us=49159 ready_after_tick_us=15848
+[W][17:12:51.674][34298] [sync   ][STAT] sync lost tick=8909 frames=3 offset_us=0
+[I][17:12:51.674][34298] [sync   ][STAT] sync locked tick=8910 offset_us=5
+[I][17:12:55.103][34291] [app    ][STAT] channel id=0 fps=30.00 captured=8987 queue_length=4 skipped_ticks=26 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=142693 worst_picture_age_us=281015
+[I][17:12:55.103][34291] [app    ][STAT] channel id=1 fps=30.00 captured=8980 queue_length=4 skipped_ticks=33 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=145291 worst_picture_age_us=243020
+[I][17:12:55.103][34291] [app    ][STAT] channel id=2 fps=30.00 captured=8990 queue_length=4 skipped_ticks=23 worst_read_us=77986 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=151443 worst_picture_age_us=250087
+[I][17:12:55.103][34291] [app    ][STAT] channel id=3 fps=30.00 captured=8986 queue_length=4 skipped_ticks=27 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=142413 worst_picture_age_us=248272
+[I][17:12:55.103][34291] [app    ][STAT] sync verified=9009 locked=8900 rejected=109 last_offset_us=4 worst_offset_us=98 last_locked=true
+[I][17:12:55.103][34291] [app    ][STAT] queues frame_size=16 frame_high=24 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:12:55.103][34291] [app    ][STAT] trigger delayed_ticks=58 unwaited_ticks=109
+[I][17:12:55.103][34291] [app    ][STAT] output encoded_sets=8899 stored_packets=35468 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[I][17:12:55.274][34309] [capture][LIFE] file restarted path=output/testvideo/ch2_1920x1080_30fps_60s.mp4 loops=5
+[I][17:12:55.373][34306] [capture][LIFE] file restarted path=output/testvideo/ch0_1920x1080_30fps_60s.mp4 loops=5
+[I][17:12:55.408][34307] [capture][LIFE] file restarted path=output/testvideo/ch3_1920x1080_30fps_60s.mp4 loops=5
+[I][17:12:55.606][34308] [capture][LIFE] file restarted path=output/testvideo/ch1_1920x1080_30fps_60s.mp4 loops=5
+[W][17:12:57.005][34295] [capture][STAT] tick missed channel=1 tick=9069 skipped=1 previous_late_us=26 before_read_us=0 read_us=52141 ready_after_tick_us=18835
+[W][17:12:57.071][34295] [capture][STAT] tick missed channel=1 tick=9071 skipped=1 previous_late_us=50 before_read_us=114 read_us=50033 ready_after_tick_us=16866
+[W][17:12:57.089][34298] [sync   ][STAT] sync lost tick=9069 frames=3 offset_us=0
+[I][17:12:57.090][34298] [sync   ][STAT] sync locked tick=9070 offset_us=4
+[W][17:12:57.123][34298] [sync   ][STAT] sync lost tick=9071 frames=3 offset_us=0
+[I][17:12:57.123][34298] [sync   ][STAT] sync locked tick=9072 offset_us=3
+[W][17:12:57.171][34295] [capture][STAT] tick missed channel=1 tick=9074 skipped=1 previous_late_us=31 before_read_us=7 read_us=54174 ready_after_tick_us=20880
+[W][17:12:57.175][34298] [sync   ][STAT] sync lost tick=9074 frames=3 offset_us=0
+[I][17:12:57.175][34298] [sync   ][STAT] sync locked tick=9075 offset_us=4
+[W][17:12:57.238][34295] [capture][STAT] tick missed channel=1 tick=9076 skipped=1 previous_late_us=33 before_read_us=39 read_us=46291 ready_after_tick_us=13031
+[W][17:12:57.238][34298] [sync   ][STAT] sync lost tick=9076 frames=3 offset_us=0
+[I][17:12:57.238][34298] [sync   ][STAT] sync locked tick=9077 offset_us=5
+[W][17:12:59.238][34296] [capture][STAT] tick missed channel=2 tick=9136 skipped=1 previous_late_us=23 before_read_us=8 read_us=50320 ready_after_tick_us=17020
+[W][17:12:59.261][34298] [sync   ][STAT] sync lost tick=9136 frames=3 offset_us=0
+[I][17:12:59.261][34298] [sync   ][STAT] sync locked tick=9137 offset_us=4
+[W][17:12:59.338][34296] [capture][STAT] tick missed channel=2 tick=9139 skipped=1 previous_late_us=27 before_read_us=5 read_us=44772 ready_after_tick_us=11473
+[W][17:12:59.338][34298] [sync   ][STAT] sync lost tick=9139 frames=3 offset_us=0
+[I][17:12:59.338][34298] [sync   ][STAT] sync locked tick=9140 offset_us=1
+[W][17:13:05.271][34295] [capture][STAT] tick missed channel=1 tick=9317 skipped=1 previous_late_us=3575 before_read_us=10 read_us=50326 ready_after_tick_us=20580
+[W][17:13:05.272][34298] [sync   ][STAT] sync lost tick=9317 frames=3 offset_us=0
+[I][17:13:05.272][34298] [sync   ][STAT] sync locked tick=9318 offset_us=1
+[W][17:13:13.371][34296] [capture][STAT] tick missed channel=2 tick=9560 skipped=1 previous_late_us=28 before_read_us=1 read_us=60541 ready_after_tick_us=27239
+[W][17:13:13.446][34298] [sync   ][STAT] sync lost tick=9560 frames=3 offset_us=0
+[I][17:13:13.446][34298] [sync   ][STAT] sync locked tick=9561 offset_us=4
+[I][17:13:15.172][34291] [app    ][STAT] channel id=0 fps=30.00 captured=9590 queue_length=2 skipped_ticks=26 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=139329 worst_picture_age_us=281015
+[I][17:13:15.172][34291] [app    ][STAT] channel id=1 fps=30.00 captured=9578 queue_length=2 skipped_ticks=38 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=146943 worst_picture_age_us=243020
+[I][17:13:15.172][34291] [app    ][STAT] channel id=2 fps=29.03 captured=9590 queue_length=2 skipped_ticks=26 worst_read_us=77986 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=143602 worst_picture_age_us=250087
+[I][17:13:15.172][34291] [app    ][STAT] channel id=3 fps=30.00 captured=9589 queue_length=2 skipped_ticks=27 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=153138 worst_picture_age_us=248272
+[I][17:13:15.172][34291] [app    ][STAT] sync verified=9614 locked=9497 rejected=117 last_offset_us=3 worst_offset_us=98 last_locked=true
+[I][17:13:15.172][34291] [app    ][STAT] queues frame_size=8 frame_high=24 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:13:15.172][34291] [app    ][STAT] trigger delayed_ticks=60 unwaited_ticks=117
+[I][17:13:15.172][34291] [app    ][STAT] output encoded_sets=9496 stored_packets=37856 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:13:18.838][34296] [capture][STAT] tick missed channel=2 tick=9724 skipped=1 previous_late_us=41 before_read_us=0 read_us=63324 ready_after_tick_us=30033
+[W][17:13:18.838][34298] [sync   ][STAT] sync lost tick=9724 frames=3 offset_us=0
+[I][17:13:18.838][34298] [sync   ][STAT] sync locked tick=9725 offset_us=3
+[W][17:13:26.071][34295] [capture][STAT] tick missed channel=1 tick=9941 skipped=1 previous_late_us=27 before_read_us=2 read_us=45691 ready_after_tick_us=12387
+[W][17:13:26.072][34298] [sync   ][STAT] sync lost tick=9941 frames=3 offset_us=0
+[I][17:13:26.072][34298] [sync   ][STAT] sync locked tick=9942 offset_us=3
+[W][17:13:26.971][34297] [capture][STAT] tick missed channel=3 tick=9968 skipped=1 previous_late_us=32 before_read_us=0 read_us=49084 ready_after_tick_us=15784
+[W][17:13:26.999][34298] [sync   ][STAT] sync lost tick=9968 frames=3 offset_us=0
+[I][17:13:27.000][34298] [sync   ][STAT] sync locked tick=9969 offset_us=3
+[W][17:13:27.038][34297] [capture][STAT] tick missed channel=3 tick=9970 skipped=1 previous_late_us=26 before_read_us=65 read_us=43577 ready_after_tick_us=10336
+[W][17:13:27.039][34298] [sync   ][STAT] sync lost tick=9970 frames=3 offset_us=0
+[I][17:13:27.039][34298] [sync   ][STAT] sync locked tick=9971 offset_us=11
+[I][17:13:35.231][34291] [app    ][STAT] channel id=0 fps=30.00 captured=10191 queue_length=2 skipped_ticks=26 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=144131 worst_picture_age_us=281015
+[I][17:13:35.231][34291] [app    ][STAT] channel id=1 fps=30.00 captured=10178 queue_length=2 skipped_ticks=39 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=142567 worst_picture_age_us=243020
+[I][17:13:35.231][34291] [app    ][STAT] channel id=2 fps=30.00 captured=10190 queue_length=2 skipped_ticks=27 worst_read_us=77986 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=154234 worst_picture_age_us=250087
+[I][17:13:35.231][34291] [app    ][STAT] channel id=3 fps=30.00 captured=10188 queue_length=2 skipped_ticks=29 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=145463 worst_picture_age_us=248272
+[I][17:13:35.231][34291] [app    ][STAT] sync verified=10215 locked=10094 rejected=121 last_offset_us=3 worst_offset_us=98 last_locked=true
+[I][17:13:35.231][34291] [app    ][STAT] queues frame_size=8 frame_high=24 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:13:35.231][34291] [app    ][STAT] trigger delayed_ticks=60 unwaited_ticks=121
+[I][17:13:35.231][34291] [app    ][STAT] output encoded_sets=10093 stored_packets=40244 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:13:43.738][34295] [capture][STAT] tick missed channel=1 tick=10471 skipped=1 previous_late_us=7950 before_read_us=5 read_us=41350 ready_after_tick_us=15973
+[W][17:13:43.738][34298] [sync   ][STAT] sync lost tick=10471 frames=3 offset_us=0
+[I][17:13:43.738][34298] [sync   ][STAT] sync locked tick=10472 offset_us=21
+[W][17:13:45.438][34295] [capture][STAT] tick missed channel=1 tick=10522 skipped=1 previous_late_us=30 before_read_us=0 read_us=53122 ready_after_tick_us=19821
+[W][17:13:45.441][34298] [sync   ][STAT] sync lost tick=10522 frames=3 offset_us=0
+[I][17:13:45.441][34298] [sync   ][STAT] sync locked tick=10523 offset_us=1
+[I][17:13:55.294][34291] [app    ][STAT] channel id=0 fps=30.00 captured=10793 queue_length=1 skipped_ticks=26 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=156349 worst_picture_age_us=281015
+[I][17:13:55.295][34291] [app    ][STAT] channel id=1 fps=30.00 captured=10778 queue_length=1 skipped_ticks=41 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=133929 worst_picture_age_us=243020
+[I][17:13:55.295][34291] [app    ][STAT] channel id=2 fps=30.00 captured=10792 queue_length=1 skipped_ticks=27 worst_read_us=77986 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=106136 worst_picture_age_us=250087
+[I][17:13:55.295][34291] [app    ][STAT] channel id=3 fps=30.00 captured=10790 queue_length=1 skipped_ticks=29 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=150414 worst_picture_age_us=248272
+[I][17:13:55.295][34291] [app    ][STAT] sync verified=10818 locked=10695 rejected=123 last_offset_us=2 worst_offset_us=98 last_locked=true
+[I][17:13:55.295][34291] [app    ][STAT] queues frame_size=4 frame_high=24 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:13:55.295][34291] [app    ][STAT] trigger delayed_ticks=61 unwaited_ticks=123
+[I][17:13:55.295][34291] [app    ][STAT] output encoded_sets=10694 stored_packets=42648 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[I][17:13:55.372][34306] [capture][LIFE] file restarted path=output/testvideo/ch0_1920x1080_30fps_60s.mp4 loops=6
+[I][17:13:55.407][34309] [capture][LIFE] file restarted path=output/testvideo/ch2_1920x1080_30fps_60s.mp4 loops=6
+[I][17:13:55.473][34307] [capture][LIFE] file restarted path=output/testvideo/ch3_1920x1080_30fps_60s.mp4 loops=6
+[I][17:13:55.855][34299] [store  ][LIFE] segment closed channel=0 segment=1 file=ch0_20261231_171054.h264 packets=5354 bytes=109558309 sync_us=39928
+[I][17:13:55.856][34299] [store  ][LIFE] segment opened channel=0 segment=2 file=ch0_20261231_171354.h264 keyframe=true
+[I][17:13:55.872][34308] [capture][LIFE] file restarted path=output/testvideo/ch1_1920x1080_30fps_60s.mp4 loops=6
+[I][17:13:55.886][34299] [store  ][LIFE] segment closed channel=1 segment=1 file=ch1_20261231_171054.h264 packets=5354 bytes=109491024 sync_us=27773
+[I][17:13:55.886][34299] [store  ][LIFE] segment opened channel=1 segment=2 file=ch1_20261231_171354.h264 keyframe=true
+[I][17:13:55.920][34299] [store  ][LIFE] segment closed channel=2 segment=1 file=ch2_20261231_171054.h264 packets=5354 bytes=109404457 sync_us=31105
+[I][17:13:55.920][34299] [store  ][LIFE] segment opened channel=2 segment=2 file=ch2_20261231_171354.h264 keyframe=true
+[I][17:13:55.957][34299] [store  ][LIFE] segment closed channel=3 segment=1 file=ch3_20261231_171054.h264 packets=5354 bytes=109390273 sync_us=30579
+[I][17:13:55.957][34299] [store  ][LIFE] segment opened channel=3 segment=2 file=ch3_20261231_171354.h264 keyframe=true
+[W][17:14:00.005][34293] [capture][STAT] tick missed channel=0 tick=10959 skipped=1 previous_late_us=1516 before_read_us=8 read_us=46754 ready_after_tick_us=14946
+[W][17:14:00.013][34298] [sync   ][STAT] sync lost tick=10959 frames=3 offset_us=0
+[I][17:14:00.013][34298] [sync   ][STAT] sync locked tick=10960 offset_us=3
+[W][17:14:02.005][34293] [capture][STAT] tick missed channel=0 tick=11019 skipped=1 previous_late_us=24 before_read_us=2 read_us=41778 ready_after_tick_us=8472
+[W][17:14:02.005][34298] [sync   ][STAT] sync lost tick=11019 frames=3 offset_us=0
+[I][17:14:02.005][34298] [sync   ][STAT] sync locked tick=11020 offset_us=4
+[W][17:14:07.205][34296] [capture][STAT] tick missed channel=2 tick=11175 skipped=1 previous_late_us=6124 before_read_us=2 read_us=50055 ready_after_tick_us=22849
+[W][17:14:07.240][34298] [sync   ][STAT] sync lost tick=11175 frames=3 offset_us=0
+[I][17:14:07.240][34298] [sync   ][STAT] sync locked tick=11176 offset_us=3
+[W][17:14:07.305][34296] [capture][STAT] tick missed channel=2 tick=11178 skipped=1 previous_late_us=5013 before_read_us=2 read_us=53508 ready_after_tick_us=25191
+[W][17:14:07.312][34298] [sync   ][STAT] sync lost tick=11178 frames=3 offset_us=0
+[I][17:14:07.312][34298] [sync   ][STAT] sync locked tick=11179 offset_us=8
+[W][17:14:07.405][34296] [capture][STAT] tick missed channel=2 tick=11181 skipped=1 previous_late_us=29 before_read_us=0 read_us=52700 ready_after_tick_us=19397
+[W][17:14:07.405][34298] [sync   ][STAT] sync lost tick=11181 frames=3 offset_us=0
+[I][17:14:07.406][34298] [sync   ][STAT] sync locked tick=11182 offset_us=2
+[W][17:14:14.538][34293] [capture][STAT] tick missed channel=0 tick=11395 skipped=1 previous_late_us=5687 before_read_us=2 read_us=41432 ready_after_tick_us=13789
+[W][17:14:14.641][34298] [sync   ][STAT] sync lost tick=11395 frames=3 offset_us=0
+[I][17:14:14.641][34298] [sync   ][STAT] sync locked tick=11396 offset_us=3
+[W][17:14:15.138][34293] [capture][STAT] tick missed channel=0 tick=11413 skipped=1 previous_late_us=7027 before_read_us=12 read_us=45115 ready_after_tick_us=18821
+[W][17:14:15.260][34298] [sync   ][STAT] sync lost tick=11413 frames=3 offset_us=0
+[I][17:14:15.260][34298] [sync   ][STAT] sync locked tick=11414 offset_us=3
+[I][17:14:15.349][34291] [app    ][STAT] channel id=0 fps=28.22 captured=11391 queue_length=4 skipped_ticks=30 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=60275 worst_picture_age_us=281015
+[I][17:14:15.349][34291] [app    ][STAT] channel id=1 fps=30.00 captured=11380 queue_length=4 skipped_ticks=41 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=125656 worst_picture_age_us=243020
+[I][17:14:15.349][34291] [app    ][STAT] channel id=2 fps=29.92 captured=11391 queue_length=4 skipped_ticks=30 worst_read_us=77986 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=122338 worst_picture_age_us=250087
+[I][17:14:15.349][34291] [app    ][STAT] channel id=3 fps=30.00 captured=11392 queue_length=4 skipped_ticks=29 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=129712 worst_picture_age_us=248272
+[I][17:14:15.349][34291] [app    ][STAT] sync verified=11417 locked=11287 rejected=130 last_offset_us=3 worst_offset_us=98 last_locked=true
+[I][17:14:15.349][34291] [app    ][STAT] queues frame_size=16 frame_high=24 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:14:15.349][34291] [app    ][STAT] trigger delayed_ticks=68 unwaited_ticks=130
+[I][17:14:15.349][34291] [app    ][STAT] output encoded_sets=11286 stored_packets=45016 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:14:21.605][34293] [capture][STAT] tick missed channel=0 tick=11607 skipped=1 previous_late_us=3598 before_read_us=4 read_us=41295 ready_after_tick_us=11565
+[W][17:14:21.626][34298] [sync   ][STAT] sync lost tick=11607 frames=3 offset_us=0
+[I][17:14:21.627][34298] [sync   ][STAT] sync locked tick=11608 offset_us=13
+[I][17:14:35.411][34291] [app    ][STAT] channel id=0 fps=30.00 captured=11992 queue_length=2 skipped_ticks=31 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=154766 worst_picture_age_us=281015
+[I][17:14:35.411][34291] [app    ][STAT] channel id=1 fps=30.00 captured=11982 queue_length=2 skipped_ticks=41 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=146659 worst_picture_age_us=243020
+[I][17:14:35.411][34291] [app    ][STAT] channel id=2 fps=30.00 captured=11993 queue_length=2 skipped_ticks=30 worst_read_us=77986 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=151952 worst_picture_age_us=250087
+[I][17:14:35.411][34291] [app    ][STAT] channel id=3 fps=30.00 captured=11994 queue_length=2 skipped_ticks=29 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=145196 worst_picture_age_us=248272
+[I][17:14:35.411][34291] [app    ][STAT] sync verified=12021 locked=11890 rejected=131 last_offset_us=2 worst_offset_us=98 last_locked=true
+[I][17:14:35.411][34291] [app    ][STAT] queues frame_size=8 frame_high=32 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:14:35.411][34291] [app    ][STAT] trigger delayed_ticks=69 unwaited_ticks=131
+[I][17:14:35.411][34291] [app    ][STAT] output encoded_sets=11889 stored_packets=47428 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:14:41.905][34297] [capture][STAT] tick missed channel=3 tick=12216 skipped=1 previous_late_us=3076 before_read_us=9 read_us=48404 ready_after_tick_us=18158
+[W][17:14:41.905][34298] [sync   ][STAT] sync lost tick=12216 frames=3 offset_us=0
+[I][17:14:41.905][34298] [sync   ][STAT] sync locked tick=12217 offset_us=3
+[I][17:14:55.456][34291] [app    ][STAT] channel id=0 fps=30.00 captured=12593 queue_length=5 skipped_ticks=31 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=147107 worst_picture_age_us=281015
+[I][17:14:55.456][34291] [app    ][STAT] channel id=1 fps=30.00 captured=12583 queue_length=5 skipped_ticks=41 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=140665 worst_picture_age_us=243020
+[I][17:14:55.456][34291] [app    ][STAT] channel id=2 fps=30.00 captured=12594 queue_length=5 skipped_ticks=30 worst_read_us=77986 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=144501 worst_picture_age_us=250087
+[I][17:14:55.456][34291] [app    ][STAT] channel id=3 fps=30.00 captured=12594 queue_length=5 skipped_ticks=30 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=140142 worst_picture_age_us=248272
+[I][17:14:55.456][34291] [app    ][STAT] sync verified=12619 locked=12487 rejected=132 last_offset_us=3 worst_offset_us=98 last_locked=true
+[I][17:14:55.456][34291] [app    ][STAT] queues frame_size=20 frame_high=32 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:14:55.456][34291] [app    ][STAT] trigger delayed_ticks=70 unwaited_ticks=132
+[I][17:14:55.456][34291] [app    ][STAT] output encoded_sets=12486 stored_packets=49816 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[I][17:14:55.507][34309] [capture][LIFE] file restarted path=output/testvideo/ch2_1920x1080_30fps_60s.mp4 loops=7
+[I][17:14:55.507][34307] [capture][LIFE] file restarted path=output/testvideo/ch3_1920x1080_30fps_60s.mp4 loops=7
+[I][17:14:55.542][34306] [capture][LIFE] file restarted path=output/testvideo/ch0_1920x1080_30fps_60s.mp4 loops=7
+[I][17:14:55.872][34308] [capture][LIFE] file restarted path=output/testvideo/ch1_1920x1080_30fps_60s.mp4 loops=7
+[W][17:14:59.238][34296] [capture][STAT] tick missed channel=2 tick=12736 skipped=1 previous_late_us=35 before_read_us=2 read_us=42042 ready_after_tick_us=8747
+[W][17:14:59.238][34298] [sync   ][STAT] sync lost tick=12736 frames=3 offset_us=0
+[I][17:14:59.238][34298] [sync   ][STAT] sync locked tick=12737 offset_us=2
+[W][17:15:00.005][34296] [capture][STAT] tick missed channel=2 tick=12759 skipped=1 previous_late_us=27 before_read_us=18 read_us=47967 ready_after_tick_us=14682
+[W][17:15:00.037][34298] [sync   ][STAT] sync lost tick=12759 frames=3 offset_us=0
+[I][17:15:00.038][34298] [sync   ][STAT] sync locked tick=12760 offset_us=3
+[W][17:15:01.538][34296] [capture][STAT] tick missed channel=2 tick=12805 skipped=1 previous_late_us=7541 before_read_us=0 read_us=44863 ready_after_tick_us=19073
+[W][17:15:01.561][34298] [sync   ][STAT] sync lost tick=12805 frames=3 offset_us=0
+[I][17:15:01.561][34298] [sync   ][STAT] sync locked tick=12806 offset_us=6
+[W][17:15:07.745][34293] [capture][STAT] tick missed channel=0 tick=12991 skipped=1 previous_late_us=22 before_read_us=0 read_us=73033 ready_after_tick_us=39723
+[W][17:15:07.745][34298] [sync   ][STAT] sync lost tick=12991 frames=3 offset_us=0
+[I][17:15:07.745][34298] [sync   ][STAT] sync locked tick=12992 offset_us=2
+[W][17:15:07.805][34293] [capture][STAT] tick missed channel=0 tick=12993 skipped=1 previous_late_us=6415 before_read_us=52 read_us=36201 ready_after_tick_us=9336
+[W][17:15:07.808][34298] [sync   ][STAT] sync lost tick=12993 frames=3 offset_us=0
+[I][17:15:07.808][34298] [sync   ][STAT] sync locked tick=12994 offset_us=16
+[I][17:15:15.493][34291] [app    ][STAT] channel id=0 fps=30.00 captured=13192 queue_length=0 skipped_ticks=33 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=155256 worst_picture_age_us=281015
+[I][17:15:15.494][34291] [app    ][STAT] channel id=1 fps=30.00 captured=13184 queue_length=0 skipped_ticks=41 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=141845 worst_picture_age_us=243020
+[I][17:15:15.494][34291] [app    ][STAT] channel id=2 fps=30.00 captured=13192 queue_length=0 skipped_ticks=33 worst_read_us=77986 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=151565 worst_picture_age_us=250087
+[I][17:15:15.494][34291] [app    ][STAT] channel id=3 fps=30.00 captured=13195 queue_length=0 skipped_ticks=30 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=157140 worst_picture_age_us=248272
+[I][17:15:15.494][34291] [app    ][STAT] sync verified=13225 locked=13088 rejected=137 last_offset_us=5 worst_offset_us=98 last_locked=true
+[I][17:15:15.494][34291] [app    ][STAT] queues frame_size=0 frame_high=32 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:15:15.494][34291] [app    ][STAT] trigger delayed_ticks=75 unwaited_ticks=137
+[I][17:15:15.494][34291] [app    ][STAT] output encoded_sets=13087 stored_packets=52220 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:15:16.005][34297] [capture][STAT] tick missed channel=3 tick=13239 skipped=1 previous_late_us=26 before_read_us=8 read_us=64721 ready_after_tick_us=31423
+[W][17:15:16.007][34298] [sync   ][STAT] sync lost tick=13239 frames=3 offset_us=0
+[I][17:15:16.007][34298] [sync   ][STAT] sync locked tick=13240 offset_us=3
+[W][17:15:18.271][34296] [capture][STAT] tick missed channel=2 tick=13307 skipped=1 previous_late_us=52 before_read_us=0 read_us=41952 ready_after_tick_us=8673
+[W][17:15:18.276][34298] [sync   ][STAT] sync lost tick=13307 frames=3 offset_us=0
+[I][17:15:18.276][34298] [sync   ][STAT] sync locked tick=13308 offset_us=4
+[W][17:15:19.471][34296] [capture][STAT] tick missed channel=2 tick=13343 skipped=1 previous_late_us=26 before_read_us=13 read_us=45431 ready_after_tick_us=12138
+[W][17:15:19.478][34298] [sync   ][STAT] sync lost tick=13343 frames=3 offset_us=0
+[I][17:15:19.479][34298] [sync   ][STAT] sync locked tick=13344 offset_us=3
+[W][17:15:29.938][34293] [capture][STAT] tick missed channel=0 tick=13657 skipped=1 previous_late_us=33 before_read_us=2 read_us=54343 ready_after_tick_us=21047
+[W][17:15:29.938][34298] [sync   ][STAT] sync lost tick=13657 frames=3 offset_us=0
+[I][17:15:29.938][34298] [sync   ][STAT] sync locked tick=13658 offset_us=4
+[W][17:15:31.005][34297] [capture][STAT] tick missed channel=3 tick=13689 skipped=1 previous_late_us=4135 before_read_us=0 read_us=49082 ready_after_tick_us=19886
+[W][17:15:31.005][34298] [sync   ][STAT] sync lost tick=13689 frames=3 offset_us=0
+[I][17:15:31.005][34298] [sync   ][STAT] sync locked tick=13690 offset_us=3
+[I][17:15:35.551][34291] [app    ][STAT] channel id=0 fps=30.00 captured=13793 queue_length=3 skipped_ticks=34 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=154748 worst_picture_age_us=281015
+[I][17:15:35.551][34291] [app    ][STAT] channel id=1 fps=30.00 captured=13786 queue_length=3 skipped_ticks=41 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=131997 worst_picture_age_us=243020
+[I][17:15:35.551][34291] [app    ][STAT] channel id=2 fps=30.00 captured=13792 queue_length=3 skipped_ticks=35 worst_read_us=77986 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=151484 worst_picture_age_us=250087
+[I][17:15:35.551][34291] [app    ][STAT] channel id=3 fps=30.00 captured=13795 queue_length=3 skipped_ticks=32 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=149567 worst_picture_age_us=248272
+[I][17:15:35.551][34291] [app    ][STAT] sync verified=13824 locked=13682 rejected=142 last_offset_us=3 worst_offset_us=98 last_locked=true
+[I][17:15:35.551][34291] [app    ][STAT] queues frame_size=12 frame_high=32 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:15:35.551][34291] [app    ][STAT] trigger delayed_ticks=78 unwaited_ticks=142
+[I][17:15:35.551][34291] [app    ][STAT] output encoded_sets=13681 stored_packets=54596 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:15:46.771][34293] [capture][STAT] tick missed channel=0 tick=14162 skipped=1 previous_late_us=30 before_read_us=0 read_us=49215 ready_after_tick_us=15913
+[W][17:15:46.799][34298] [sync   ][STAT] sync lost tick=14162 frames=3 offset_us=0
+[I][17:15:46.800][34298] [sync   ][STAT] sync locked tick=14163 offset_us=2
+[W][17:15:50.938][34297] [capture][STAT] tick missed channel=3 tick=14287 skipped=1 previous_late_us=21 before_read_us=2 read_us=65174 ready_after_tick_us=31865
+[W][17:15:50.941][34298] [sync   ][STAT] sync lost tick=14287 frames=3 offset_us=0
+[I][17:15:50.941][34298] [sync   ][STAT] sync locked tick=14288 offset_us=7
+[I][17:15:55.601][34291] [app    ][STAT] channel id=0 fps=30.00 captured=14393 queue_length=0 skipped_ticks=35 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=152720 worst_picture_age_us=281015
+[I][17:15:55.601][34291] [app    ][STAT] channel id=1 fps=30.00 captured=14387 queue_length=0 skipped_ticks=41 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=137102 worst_picture_age_us=243020
+[I][17:15:55.601][34291] [app    ][STAT] channel id=2 fps=30.00 captured=14393 queue_length=0 skipped_ticks=35 worst_read_us=77986 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=147994 worst_picture_age_us=250087
+[I][17:15:55.601][34291] [app    ][STAT] channel id=3 fps=30.00 captured=14395 queue_length=0 skipped_ticks=33 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=142787 worst_picture_age_us=248272
+[I][17:15:55.601][34291] [app    ][STAT] sync verified=14428 locked=14284 rejected=144 last_offset_us=4 worst_offset_us=98 last_locked=true
+[I][17:15:55.601][34291] [app    ][STAT] queues frame_size=0 frame_high=32 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:15:55.601][34291] [app    ][STAT] trigger delayed_ticks=80 unwaited_ticks=144
+[I][17:15:55.601][34291] [app    ][STAT] output encoded_sets=14283 stored_packets=57004 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[I][17:15:55.606][34307] [capture][LIFE] file restarted path=output/testvideo/ch3_1920x1080_30fps_60s.mp4 loops=8
+[I][17:15:55.673][34309] [capture][LIFE] file restarted path=output/testvideo/ch2_1920x1080_30fps_60s.mp4 loops=8
+[I][17:15:55.683][34306] [capture][LIFE] file restarted path=output/testvideo/ch0_1920x1080_30fps_60s.mp4 loops=8
+[I][17:15:55.876][34308] [capture][LIFE] file restarted path=output/testvideo/ch1_1920x1080_30fps_60s.mp4 loops=8
+[W][17:16:00.071][34297] [capture][STAT] tick missed channel=3 tick=14561 skipped=1 previous_late_us=26 before_read_us=1 read_us=63955 ready_after_tick_us=30650
+[W][17:16:00.099][34298] [sync   ][STAT] sync lost tick=14561 frames=3 offset_us=0
+[I][17:16:00.099][34298] [sync   ][STAT] sync locked tick=14562 offset_us=2
+[W][17:16:11.038][34296] [capture][STAT] tick missed channel=2 tick=14889 skipped=2 previous_late_us=5021 before_read_us=0 read_us=83469 ready_after_tick_us=55159
+[W][17:16:11.192][34298] [sync   ][STAT] sync lost tick=14889 frames=3 offset_us=0
+[I][17:16:11.192][34298] [sync   ][STAT] sync locked tick=14891 offset_us=1
+[I][17:16:15.674][34291] [app    ][STAT] channel id=0 fps=30.00 captured=14996 queue_length=3 skipped_ticks=35 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=152627 worst_picture_age_us=281015
+[I][17:16:15.675][34291] [app    ][STAT] channel id=1 fps=30.00 captured=14990 queue_length=3 skipped_ticks=41 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=150230 worst_picture_age_us=243020
+[I][17:16:15.675][34291] [app    ][STAT] channel id=2 fps=30.00 captured=14994 queue_length=3 skipped_ticks=37 worst_read_us=83469 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=149687 worst_picture_age_us=250087
+[I][17:16:15.675][34291] [app    ][STAT] channel id=3 fps=30.00 captured=14997 queue_length=3 skipped_ticks=34 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=138550 worst_picture_age_us=248272
+[I][17:16:15.675][34291] [app    ][STAT] sync verified=15028 locked=14881 rejected=147 last_offset_us=0 worst_offset_us=98 last_locked=true
+[I][17:16:15.675][34291] [app    ][STAT] queues frame_size=12 frame_high=32 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:16:15.675][34291] [app    ][STAT] trigger delayed_ticks=81 unwaited_ticks=147
+[I][17:16:15.675][34291] [app    ][STAT] output encoded_sets=14880 stored_packets=59392 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:16:21.305][34293] [capture][STAT] tick missed channel=0 tick=15198 skipped=1 previous_late_us=26 before_read_us=0 read_us=50791 ready_after_tick_us=17486
+[W][17:16:21.321][34298] [sync   ][STAT] sync lost tick=15198 frames=3 offset_us=0
+[I][17:16:21.321][34298] [sync   ][STAT] sync locked tick=15199 offset_us=4
+[W][17:16:31.971][34293] [capture][STAT] tick missed channel=0 tick=15518 skipped=1 previous_late_us=27 before_read_us=1 read_us=50837 ready_after_tick_us=17534
+[W][17:16:31.974][34298] [sync   ][STAT] sync lost tick=15518 frames=3 offset_us=0
+[I][17:16:31.974][34298] [sync   ][STAT] sync locked tick=15519 offset_us=2
+[W][17:16:33.138][34296] [capture][STAT] tick missed channel=2 tick=15553 skipped=1 previous_late_us=38 before_read_us=0 read_us=50214 ready_after_tick_us=16920
+[W][17:16:33.138][34298] [sync   ][STAT] sync lost tick=15553 frames=3 offset_us=0
+[I][17:16:33.138][34298] [sync   ][STAT] sync locked tick=15554 offset_us=0
+[I][17:16:35.759][34291] [app    ][STAT] channel id=0 fps=30.00 captured=15596 queue_length=0 skipped_ticks=37 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=147884 worst_picture_age_us=281015
+[I][17:16:35.760][34291] [app    ][STAT] channel id=1 fps=30.00 captured=15592 queue_length=0 skipped_ticks=41 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=154866 worst_picture_age_us=243020
+[I][17:16:35.760][34291] [app    ][STAT] channel id=2 fps=30.00 captured=15595 queue_length=0 skipped_ticks=38 worst_read_us=83469 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=155807 worst_picture_age_us=250087
+[I][17:16:35.760][34291] [app    ][STAT] channel id=3 fps=30.00 captured=15599 queue_length=0 skipped_ticks=34 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=149144 worst_picture_age_us=248272
+[I][17:16:35.760][34291] [app    ][STAT] sync verified=15633 locked=15483 rejected=150 last_offset_us=2 worst_offset_us=98 last_locked=true
+[I][17:16:35.760][34291] [app    ][STAT] queues frame_size=0 frame_high=32 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:16:35.760][34291] [app    ][STAT] trigger delayed_ticks=81 unwaited_ticks=150
+[I][17:16:35.760][34291] [app    ][STAT] output encoded_sets=15482 stored_packets=61800 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:16:39.438][34295] [capture][STAT] tick missed channel=1 tick=15742 skipped=1 previous_late_us=29 before_read_us=0 read_us=66287 ready_after_tick_us=32985
+[W][17:16:39.506][34295] [capture][STAT] tick missed channel=1 tick=15744 skipped=1 previous_late_us=18 before_read_us=82 read_us=67615 ready_after_tick_us=34383
+[W][17:16:39.513][34298] [sync   ][STAT] sync lost tick=15742 frames=3 offset_us=0
+[I][17:16:39.513][34298] [sync   ][STAT] sync locked tick=15743 offset_us=3
+[W][17:16:39.541][34298] [sync   ][STAT] sync lost tick=15744 frames=3 offset_us=0
+[I][17:16:39.541][34298] [sync   ][STAT] sync locked tick=15745 offset_us=8
+[W][17:16:39.571][34295] [capture][STAT] tick missed channel=1 tick=15746 skipped=1 previous_late_us=1083 before_read_us=38 read_us=56880 ready_after_tick_us=24670
+[W][17:16:39.584][34298] [sync   ][STAT] sync lost tick=15746 frames=3 offset_us=0
+[I][17:16:39.584][34298] [sync   ][STAT] sync locked tick=15747 offset_us=1
+[W][17:16:46.671][34295] [capture][STAT] tick missed channel=1 tick=15959 skipped=1 previous_late_us=2339 before_read_us=0 read_us=41038 ready_after_tick_us=10045
+[W][17:16:46.750][34298] [sync   ][STAT] sync lost tick=15959 frames=3 offset_us=0
+[I][17:16:46.750][34298] [sync   ][STAT] sync locked tick=15960 offset_us=8
+[W][17:16:46.771][34295] [capture][STAT] tick missed channel=1 tick=15962 skipped=1 previous_late_us=689 before_read_us=3 read_us=44025 ready_after_tick_us=11386
+[W][17:16:46.808][34298] [sync   ][STAT] sync lost tick=15962 frames=3 offset_us=0
+[I][17:16:46.809][34298] [sync   ][STAT] sync locked tick=15963 offset_us=6
+[W][17:16:49.638][34296] [capture][STAT] tick missed channel=2 tick=16048 skipped=1 previous_late_us=19 before_read_us=0 read_us=42376 ready_after_tick_us=9062
+[W][17:16:49.638][34298] [sync   ][STAT] sync lost tick=16048 frames=3 offset_us=0
+[I][17:16:49.638][34298] [sync   ][STAT] sync locked tick=16049 offset_us=5
+[W][17:16:54.638][34296] [capture][STAT] tick missed channel=2 tick=16198 skipped=1 previous_late_us=23 before_read_us=0 read_us=60263 ready_after_tick_us=26954
+[W][17:16:54.641][34298] [sync   ][STAT] sync lost tick=16198 frames=3 offset_us=0
+[I][17:16:54.641][34298] [sync   ][STAT] sync locked tick=16199 offset_us=3
+[I][17:16:55.638][34307] [capture][LIFE] file restarted path=output/testvideo/ch3_1920x1080_30fps_60s.mp4 loops=9
+[I][17:16:55.741][34306] [capture][LIFE] file restarted path=output/testvideo/ch0_1920x1080_30fps_60s.mp4 loops=9
+[I][17:16:55.812][34299] [store  ][LIFE] segment closed channel=0 segment=2 file=ch0_20261231_171354.h264 packets=5366 bytes=109624742 sync_us=37117
+[I][17:16:55.812][34299] [store  ][LIFE] segment opened channel=0 segment=3 file=ch0_20261231_171654.h264 keyframe=true
+[I][17:16:55.829][34291] [app    ][STAT] channel id=0 fps=30.00 captured=16198 queue_length=0 skipped_ticks=37 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=152892 worst_picture_age_us=281015
+[I][17:16:55.829][34291] [app    ][STAT] channel id=1 fps=30.00 captured=16189 queue_length=0 skipped_ticks=46 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=72584 worst_picture_age_us=243020
+[I][17:16:55.829][34291] [app    ][STAT] channel id=2 fps=29.00 captured=16195 queue_length=0 skipped_ticks=40 worst_read_us=83469 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=146280 worst_picture_age_us=250087
+[I][17:16:55.829][34291] [app    ][STAT] channel id=3 fps=30.00 captured=16201 queue_length=0 skipped_ticks=34 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=73400 worst_picture_age_us=248272
+[I][17:16:55.829][34291] [app    ][STAT] sync verified=16235 locked=16078 rejected=157 last_offset_us=11 worst_offset_us=98 last_locked=true
+[I][17:16:55.829][34291] [app    ][STAT] queues frame_size=0 frame_high=32 frame_dropped=0 packet_size=6 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:16:55.829][34291] [app    ][STAT] trigger delayed_ticks=84 unwaited_ticks=157
+[I][17:16:55.829][34291] [app    ][STAT] output encoded_sets=16077 stored_packets=64173 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[I][17:16:55.841][34309] [capture][LIFE] file restarted path=output/testvideo/ch2_1920x1080_30fps_60s.mp4 loops=9
+[I][17:16:55.847][34299] [store  ][LIFE] segment closed channel=1 segment=2 file=ch1_20261231_171354.h264 packets=5366 bytes=109560706 sync_us=32634
+[I][17:16:55.847][34299] [store  ][LIFE] segment opened channel=1 segment=3 file=ch1_20261231_171654.h264 keyframe=true
+[I][17:16:55.883][34299] [store  ][LIFE] segment closed channel=2 segment=2 file=ch2_20261231_171354.h264 packets=5366 bytes=109654560 sync_us=32912
+[I][17:16:55.884][34299] [store  ][LIFE] segment opened channel=2 segment=3 file=ch2_20261231_171654.h264 keyframe=true
+[I][17:16:55.922][34299] [store  ][LIFE] segment closed channel=3 segment=2 file=ch3_20261231_171354.h264 packets=5366 bytes=109634605 sync_us=36000
+[I][17:16:55.923][34299] [store  ][LIFE] segment opened channel=3 segment=3 file=ch3_20261231_171654.h264 keyframe=true
+[I][17:16:56.038][34308] [capture][LIFE] file restarted path=output/testvideo/ch1_1920x1080_30fps_60s.mp4 loops=9
+[W][17:17:04.105][34296] [capture][STAT] tick missed channel=2 tick=16482 skipped=1 previous_late_us=24 before_read_us=7 read_us=44023 ready_after_tick_us=10722
+[W][17:17:04.107][34298] [sync   ][STAT] sync lost tick=16482 frames=3 offset_us=0
+[I][17:17:04.107][34298] [sync   ][STAT] sync locked tick=16483 offset_us=2
+[W][17:17:05.745][34296] [capture][STAT] tick missed channel=2 tick=16531 skipped=1 previous_late_us=39 before_read_us=0 read_us=73592 ready_after_tick_us=40299
+[W][17:17:05.752][34298] [sync   ][STAT] sync lost tick=16531 frames=3 offset_us=0
+[I][17:17:05.752][34298] [sync   ][STAT] sync locked tick=16532 offset_us=4
+[W][17:17:05.806][34296] [capture][STAT] tick missed channel=2 tick=16533 skipped=1 previous_late_us=6989 before_read_us=100 read_us=60559 ready_after_tick_us=34317
+[W][17:17:05.806][34298] [sync   ][STAT] sync lost tick=16533 frames=3 offset_us=0
+[I][17:17:05.806][34298] [sync   ][STAT] sync locked tick=16534 offset_us=5
+[W][17:17:06.305][34295] [capture][STAT] tick missed channel=1 tick=16548 skipped=1 previous_late_us=4059 before_read_us=2 read_us=38652 ready_after_tick_us=9381
+[W][17:17:06.305][34298] [sync   ][STAT] sync lost tick=16548 frames=3 offset_us=0
+[I][17:17:06.305][34298] [sync   ][STAT] sync locked tick=16549 offset_us=1
+[I][17:17:15.904][34291] [app    ][STAT] channel id=0 fps=30.00 captured=16800 queue_length=0 skipped_ticks=37 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=151582 worst_picture_age_us=281015
+[I][17:17:15.904][34291] [app    ][STAT] channel id=1 fps=30.00 captured=16790 queue_length=0 skipped_ticks=47 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=122647 worst_picture_age_us=243020
+[I][17:17:15.904][34291] [app    ][STAT] channel id=2 fps=30.00 captured=16794 queue_length=0 skipped_ticks=43 worst_read_us=83469 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=139287 worst_picture_age_us=250087
+[I][17:17:15.904][34291] [app    ][STAT] channel id=3 fps=30.00 captured=16803 queue_length=0 skipped_ticks=34 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=139468 worst_picture_age_us=248272
+[I][17:17:15.904][34291] [app    ][STAT] sync verified=16837 locked=16676 rejected=161 last_offset_us=19 worst_offset_us=98 last_locked=true
+[I][17:17:15.904][34291] [app    ][STAT] queues frame_size=0 frame_high=32 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:17:15.904][34291] [app    ][STAT] trigger delayed_ticks=89 unwaited_ticks=161
+[I][17:17:15.904][34291] [app    ][STAT] output encoded_sets=16675 stored_packets=66572 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:17:33.905][34296] [capture][STAT] tick missed channel=2 tick=17376 skipped=1 previous_late_us=5102 before_read_us=9 read_us=52002 ready_after_tick_us=23781
+[W][17:17:34.013][34298] [sync   ][STAT] sync lost tick=17376 frames=3 offset_us=0
+[I][17:17:34.014][34298] [sync   ][STAT] sync locked tick=17377 offset_us=3
+[W][17:17:34.171][34296] [capture][STAT] tick missed channel=2 tick=17384 skipped=1 previous_late_us=30 before_read_us=0 read_us=45755 ready_after_tick_us=12454
+[W][17:17:34.240][34298] [sync   ][STAT] sync lost tick=17384 frames=3 offset_us=0
+[I][17:17:34.240][34298] [sync   ][STAT] sync locked tick=17385 offset_us=2
+[W][17:17:34.271][34296] [capture][STAT] tick missed channel=2 tick=17387 skipped=1 previous_late_us=28 before_read_us=0 read_us=44851 ready_after_tick_us=11547
+[W][17:17:34.302][34298] [sync   ][STAT] sync lost tick=17387 frames=3 offset_us=0
+[I][17:17:34.302][34298] [sync   ][STAT] sync locked tick=17388 offset_us=8
+[W][17:17:34.373][34296] [capture][STAT] tick missed channel=2 tick=17390 skipped=1 previous_late_us=3875 before_read_us=0 read_us=64667 ready_after_tick_us=35210
+[W][17:17:34.373][34298] [sync   ][STAT] sync lost tick=17390 frames=3 offset_us=0
+[I][17:17:34.373][34298] [sync   ][STAT] sync locked tick=17391 offset_us=4
+[I][17:17:35.978][34291] [app    ][STAT] channel id=0 fps=30.00 captured=17403 queue_length=0 skipped_ticks=37 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=153205 worst_picture_age_us=281015
+[I][17:17:35.978][34291] [app    ][STAT] channel id=1 fps=30.00 captured=17393 queue_length=0 skipped_ticks=47 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=150694 worst_picture_age_us=243020
+[I][17:17:35.978][34291] [app    ][STAT] channel id=2 fps=28.07 captured=17393 queue_length=0 skipped_ticks=47 worst_read_us=83469 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=146959 worst_picture_age_us=250087
+[I][17:17:35.978][34291] [app    ][STAT] channel id=3 fps=30.00 captured=17406 queue_length=0 skipped_ticks=34 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=133428 worst_picture_age_us=248272
+[I][17:17:35.978][34291] [app    ][STAT] sync verified=17440 locked=17275 rejected=165 last_offset_us=2 worst_offset_us=98 last_locked=true
+[I][17:17:35.978][34291] [app    ][STAT] queues frame_size=0 frame_high=32 frame_dropped=0 packet_size=0 packet_high=16 packet_dropped=0 backend=mutex
+[I][17:17:35.978][34291] [app    ][STAT] trigger delayed_ticks=94 unwaited_ticks=165
+[I][17:17:35.978][34291] [app    ][STAT] output encoded_sets=17274 stored_packets=68968 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[W][17:17:38.605][34297] [capture][STAT] tick missed channel=3 tick=17517 skipped=1 previous_late_us=26 before_read_us=0 read_us=42394 ready_after_tick_us=9088
+[W][17:17:38.605][34298] [sync   ][STAT] sync lost tick=17517 frames=3 offset_us=0
+[I][17:17:38.605][34298] [sync   ][STAT] sync locked tick=17518 offset_us=1
+[W][17:17:40.205][34296] [capture][STAT] tick missed channel=2 tick=17565 skipped=1 previous_late_us=30 before_read_us=3 read_us=52232 ready_after_tick_us=18933
+[W][17:17:40.212][34298] [sync   ][STAT] sync lost tick=17565 frames=3 offset_us=0
+[I][17:17:40.212][34298] [sync   ][STAT] sync locked tick=17566 offset_us=15
+[W][17:17:48.338][34296] [capture][STAT] tick missed channel=2 tick=17809 skipped=1 previous_late_us=28 before_read_us=1 read_us=49432 ready_after_tick_us=16130
+[W][17:17:48.341][34298] [sync   ][STAT] sync lost tick=17809 frames=3 offset_us=0
+[I][17:17:48.341][34298] [sync   ][STAT] sync locked tick=17810 offset_us=4
+[I][17:17:54.414][34291] [app    ][CMD ] action action=shutdown count=0 running=true effects=1
+[I][17:17:54.414][34291] [app    ][LIFE] pipeline stop requested
+[I][17:17:54.441][34298] [app    ][LIFE] drain started stage=encode queued=8
+[I][17:17:54.442][34299] [app    ][LIFE] drain started stage=store queued=4
+[I][17:17:55.107][34298] [encode ][STAT] encode stage ended complete_sets=17825 incomplete_sets=168 late_frames=0 discarded=0 unlocked_stored=0
+[I][17:17:55.148][34299] [store  ][LIFE] segment closed channel=0 segment=3 file=ch0_20261231_171654.h264 packets=1782 bytes=36475016 sync_us=41030
+[I][17:17:55.183][34299] [store  ][LIFE] segment closed channel=1 segment=3 file=ch1_20261231_171654.h264 packets=1782 bytes=36525549 sync_us=34955
+[I][17:17:55.219][34299] [store  ][LIFE] segment closed channel=2 segment=3 file=ch2_20261231_171654.h264 packets=1782 bytes=36449885 sync_us=35974
+[I][17:17:55.255][34299] [store  ][LIFE] segment closed channel=3 segment=3 file=ch3_20261231_171654.h264 packets=1782 bytes=36442190 sync_us=35980
+[I][17:17:55.276][34299] [store  ][STAT] store stage ended segments=16 discarded=0 index_failures=0 unlocked_rows=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
+[I][17:17:55.277][34300] [app    ][LIFE] pipeline ended ok=true error=none
+[I][17:17:55.279][34291] [sensor ][LIFE] sensor collector stopped read_total=6010 written_total=6008 write_failures=0 unsaved_total=2
+[I][17:17:55.310][34291] [app    ][LIFE] collection stopped ok=true reason=none
+[I][17:17:55.312][34291] [status ][LIFE] status reporter stopped sent_total=60 failed_total=0 retry_total=0
+[I][17:17:55.415][34291] [mqtt   ][LIFE] mqtt client stopped connect_total=1 lost_total=0 published_total=30 received_total=0
+[I][17:17:55.415][34291] [app    ][STAT] channel id=0 fps=30.00 captured=17956 queue_length=0 skipped_ticks=37 worst_read_us=85936 worst_lateness_us=8062 storing=true write_failures=0 picture_age_us=140864 worst_picture_age_us=281015
+[I][17:17:55.415][34291] [app    ][STAT] channel id=1 fps=30.00 captured=17946 queue_length=0 skipped_ticks=47 worst_read_us=80511 worst_lateness_us=8084 storing=true write_failures=0 picture_age_us=118439 worst_picture_age_us=243020
+[I][17:17:55.415][34291] [app    ][STAT] channel id=2 fps=30.00 captured=17944 queue_length=0 skipped_ticks=49 worst_read_us=83469 worst_lateness_us=8091 storing=true write_failures=0 picture_age_us=154803 worst_picture_age_us=250087
+[I][17:17:55.415][34291] [app    ][STAT] channel id=3 fps=30.00 captured=17958 queue_length=0 skipped_ticks=35 worst_read_us=81117 worst_lateness_us=8085 storing=true write_failures=0 picture_age_us=143406 worst_picture_age_us=248272
+[I][17:17:55.415][34291] [app    ][STAT] sync verified=17993 locked=17825 rejected=168 last_offset_us=14 worst_offset_us=98 last_locked=true
+[I][17:17:55.415][34291] [app    ][STAT] queues frame_size=0 frame_high=32 frame_dropped=0 packet_size=0 packet_high=32 packet_dropped=0 backend=mutex
+[I][17:17:55.415][34291] [app    ][STAT] trigger delayed_ticks=96 unwaited_ticks=168
+[I][17:17:55.415][34291] [app    ][STAT] output encoded_sets=17825 stored_packets=71300 write_failures=0 discarded_at_stop=0 directory=output/soak_sleep_load_linux_pc/out/collector01_20261231_170754
