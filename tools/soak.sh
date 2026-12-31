@@ -4,11 +4,15 @@
 #
 #   bash tools/soak.sh curl 3600
 #   bash tools/soak.sh httplib 3600
+#   bash tools/soak.sh curl 600 sleep_load_linux sleep 12
+#
+# the third argument names the result files, the fourth sets capture.tick_wait, and the fifth
+# starts that many processes of normal priority that each keep one core busy for the whole run.
 #
 # start the containers first: docker compose --env-file docker/versions.env up -d
 # the settings are those of config/collector.example.json with status.http_client changed.
-# it writes docs/experiments/soak_<client>_linux_samples.csv and
-# docs/experiments/run_soak_<client>_linux_<seconds>s.txt
+# it writes docs/experiments/soak_<label>_samples.csv and
+# docs/experiments/run_soak_<label>_<seconds>s.txt, where <label> is <client>_linux by default
 set -u
 
 CLIENT="${1:-httplib}"
@@ -16,25 +20,55 @@ SECONDS_TO_RUN="${2:-3600}"
 case "$CLIENT" in
     httplib | curl) ;;
     *)
-        echo "usage: bash tools/soak.sh <httplib|curl> [seconds]" >&2
+        echo "usage: bash tools/soak.sh <httplib|curl> [seconds] [label] [spin|sleep] [load processes]" >&2
         exit 2
         ;;
 esac
+LABEL="${3:-${CLIENT}_linux}"
+TICK_WAIT="${4:-spin}"
+LOAD_PROCESSES="${5:-0}"
+case "$TICK_WAIT" in
+    spin | sleep) ;;
+    *)
+        echo "the tick wait is spin or sleep, not: $TICK_WAIT" >&2
+        exit 2
+        ;;
+esac
+case "$LOAD_PROCESSES" in
+    '' | *[!0-9]*)
+        echo "the number of load processes is not a number: $LOAD_PROCESSES" >&2
+        exit 2
+        ;;
+    *) ;;
+esac
 
-WORK="output/soak_${CLIENT}_linux"
+WORK="output/soak_${LABEL}"
 rm -rf "$WORK"
 mkdir -p "$WORK"
 CONFIG="$WORK/case.json"
-sed -E "s#\"http_client\": \"[a-z]*\"#\"http_client\": \"$CLIENT\"#; s#\"output_dir\": \"[^\"]*\"#\"output_dir\": \"$WORK/out\"#" \
+sed -E "s#\"http_client\": \"[a-z]*\"#\"http_client\": \"$CLIENT\"#; s#\"tick_wait\": \"[a-z]*\"#\"tick_wait\": \"$TICK_WAIT\"#; s#\"output_dir\": \"[^\"]*\"#\"output_dir\": \"$WORK/out\"#" \
     config/collector.example.json > "$CONFIG"
 if ! grep -q "\"http_client\": \"$CLIENT\"" "$CONFIG"; then
     echo "the configuration has no status.http_client to change" >&2
     exit 2
 fi
+if ! grep -q "\"tick_wait\": \"$TICK_WAIT\"" "$CONFIG"; then
+    echo "the configuration has no capture.tick_wait to change" >&2
+    exit 2
+fi
 
-SAMPLES="docs/experiments/soak_${CLIENT}_linux_samples.csv"
+SAMPLES="docs/experiments/soak_${LABEL}_samples.csv"
 LOG="$WORK/run.txt"
 echo "minute,resident_mb,virtual_mb,cpu_seconds,open_files,threads,status_http,status_state,status_locked" > "$SAMPLES"
+
+BURNERS=""
+index=0
+while [ "$index" -lt "$LOAD_PROCESSES" ]; do
+    sh -c 'while :; do :; done' &
+    BURNERS="$BURNERS $!"
+    index=$((index + 1))
+done
+[ "$LOAD_PROCESSES" -gt 0 ] && sleep 3
 
 ./build/collector --config "$CONFIG" --duration "$SECONDS_TO_RUN" > "$LOG" 2> "$WORK/run.err" &
 COLLECTOR=$!
@@ -70,7 +104,10 @@ while kill -0 "$COLLECTOR" 2>/dev/null; do
     echo "$minute,$(status_mb VmRSS),$(status_mb VmSize),$cpu,$files,$threads,$code,$state,$locked" >> "$SAMPLES"
 done
 wait "$COLLECTOR"
-echo "exit=$?"
-cp "$LOG" "docs/experiments/run_soak_${CLIENT}_linux_${SECONDS_TO_RUN}s.txt"
+CODE=$?
+# shellcheck disable=SC2086
+[ -n "$BURNERS" ] && kill $BURNERS 2>/dev/null
+echo "exit=$CODE tick_wait=$TICK_WAIT load_processes=$LOAD_PROCESSES"
+cp "$LOG" "docs/experiments/run_soak_${LABEL}_${SECONDS_TO_RUN}s.txt"
 echo "stored_files=$(find "$WORK/out" -type f | wc -l) stored_mb=$(du -sm "$WORK/out" | cut -f1)"
 rm -rf "$WORK/out"
