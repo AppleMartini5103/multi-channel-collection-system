@@ -1938,34 +1938,14 @@ tools\soak.ps1 -HttpClient curl -Seconds 3600 -TickWait sleep -Label sleep_1h
 - All but 61 of the 9,300 lines of run 1 have the same shape: `previous_late_us=8000` and `ready_after_tick_us` near -25,330. The trigger waited the whole limit of 8 ms (`capture.release_wait_ms`) for a channel that had not come back, released the tick without it, and that channel was then ready 25.3 ms before the next tick while another channel was the one missing. The missing channel changes from tick to tick (channel 0: 3,087 lines, 1: 3,032, 2: 1,563, 3: 1,618). Once the collector is in this state it stays in it.
 - Run 1 stored one set. The status server showed `locked` false for the whole run, so the state is visible from outside.
 
-### 34.3 Scheduler record of one missed tick under this load
-
-A third `spin` run under the same load was recorded with `tools/trace_late_wakeup.ps1` (section 15.1). In this run a web browser was started two seconds before the collector, so its counts are not put in the table above. They are given here because they show the same state being entered and left: 884 of 17,947 sets were rejected, and 1,522 of the 1,616 `tick missed` lines fall into two minutes (01:56, 01:57), with 14 before and 80 in the seven minutes after. The log is `run_trace_load.txt`.
-
-The record (254 MB) holds the three seconds before the first late wake-up (01:54:30.735, channel 0, tick 36). It was read with `xperf -a dumper`, which decodes the context switches with their priorities. This is what section 15.3 could not read.
-
-| Fact | Value |
-| --- | --- |
-| Time from the trigger making the thread of channel 0 ready until it ran | 9,360 us. In the 2.5 seconds before, 4~15 us at every tick |
-| Core 6, the ideal core of that thread | A thread of the browser at priority 15 ran on it for the whole 9,360 us |
-| Cores 0, 5, 7 | The capture threads of channels 3, 1, 2 at priority 15, holding their cores (`spin`) |
-| Core 4 | The trigger thread at priority 15, holding its core (`spin`) for 9,296 us of the 9,360 us |
-| Cores 1, 2, 3 | Load processes at priority 8 for 92~98 % of the time. They were not preempted for the waiting thread |
-| When the thread ran | In the same microsecond in which the trigger thread gave up core 4 after its wait limit |
-
-- The capture threads and the trigger thread run at priority 15, the highest of a normal process (section 11). The ready thread was not put on a core where a thread of priority 8 was running. It waited behind threads of its own priority.
-- This agrees with the record of section 15 (8.8 ms behind a capture thread of the same priority, no core idle) and adds the priorities: the cores that were not given to it were running lower priority threads.
-- Interpretation, not established: when a core is idle Windows gives it to a woken thread, which is why this does not happen without load (sections 31, 32.1). When no core is idle the woken thread seems to be compared with one core only, and it waits there if that core runs a thread of the same priority. With `spin`, five threads of priority 15 hold a core for 2 ms or more around every tick, so that core is often taken. With `sleep` they hold a core for microseconds.
-- This is one case, and the thread that held the ideal core belonged to another program. Why run 1 of section 34.2 stayed in the state for ten minutes and run 2 never entered it was not established. No scheduler record was taken of those two runs.
-
-### 34.4 What follows
+### 34.3 What follows
 
 | Condition | Measured | Note |
 | --- | --- | --- |
 | A machine with cores left over | `spin` and `sleep` both keep every set (sections 31, 32.1, 34.2) | `spin` has the smaller offset between channels |
 | A machine with no core left over | `sleep` kept every set in one run of 10 minutes. `spin` kept every set in one run and lost every set in the other | The default stays `spin` (section 31; user decision 2026-12-31). `sleep` is the setting that kept every set here |
 
-- Samples and logs: `soak_spin_load_samples.csv`, `soak_spin_load_2_samples.csv`, `soak_sleep_load_samples.csv`, `soak_sleep_1h_samples.csv`, `run_soak_spin_load_600s.txt`, `run_soak_spin_load_2_600s.txt`, `run_soak_sleep_load_600s.txt`, `run_soak_sleep_1h_3600s.txt`, `run_trace_load.txt`.
+- Samples and logs: `soak_spin_load_samples.csv`, `soak_spin_load_2_samples.csv`, `soak_sleep_load_samples.csv`, `soak_sleep_1h_samples.csv`, `run_soak_spin_load_600s.txt`, `run_soak_spin_load_2_600s.txt`, `run_soak_sleep_load_600s.txt`, `run_soak_sleep_1h_3600s.txt`.
 
 ## 35. `tick_wait` under load and for one hour on the Linux PC, and the collector container (2026-12-31)
 
