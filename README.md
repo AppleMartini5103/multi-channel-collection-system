@@ -778,7 +778,7 @@ collection-system/
 | A.2 | Whether the capture threads wake within 2 ms of each other on the target machine | measure with a `Release` build on that machine and record it in section 3.7 |
 | A.3 | Several webcams at once. One was opened on Windows and two together on Linux; RTSP was run with four public streams | connect the devices and check by hand |
 | A.4 | The margin on Linux. A 4-core laptop ran the assignment's condition for an hour with nothing rejected at 4.7 hardware threads of 8; it has little room left | a longer run on the target machine |
-| A.5 | Why a capture thread that was signalled is sometimes not running 10 ms later on Windows. Two traced cases had every core busy and the ready thread waiting 8.8 ms and 9.36 ms behind threads of its own priority, while cores running lower priority threads were not given to it. The rule Windows follows there, and why `spin` under full load stays in that state in one run and not in another, are not established | a scheduler trace of a run that is in that state |
+| A.5 | Why a capture thread that was signalled is sometimes not running 10 ms later on Windows. The one traced case had every core busy and the ready thread waiting 8.8 ms behind a thread of its own priority. The rule Windows follows there, and why `spin` under full load stays in that state in one run and not in another, are not established | a scheduler trace of a run that is in that state |
 | A.6 | A full disk and the usage limit on the real storage device of the collecting machine. Verified on a memory disk (Linux) and a 1 GB NTFS virtual disk (Windows) | the same two runs with the output folder on that device |
 
 ## Appendix B. Unimplemented and Unverified Items
