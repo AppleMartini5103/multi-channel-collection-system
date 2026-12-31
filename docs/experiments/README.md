@@ -2007,11 +2007,12 @@ bash tools/soak.sh curl 3600 sleep_1h_linux_pc sleep 0
 | --- | --- | --- | --- | --- | --- | --- |
 | As `compose.yaml` starts it | not raised (five warning lines) | 1,795 | 1 | 2,359 | 14,291 | 0 |
 | With `SYS_NICE` and `rtprio` 20 | raised | 1,794 | 0 | 6 | 15 | 0 |
+| As `compose.yaml` starts it after the change below | raised | 1,794 | 0 | 1 | 4 | 0 |
 
 - Without the right the container runs, and a set is now and then rejected. With it the result is that of the collector started on the machine itself.
 - `stop` and `start` through `POST /control` worked in a run before these two (answer `published` to both, a new session after `start`).
-- `compose.yaml` was not changed: whether the container gets this right is a decision still to be made.
-- Logs: `run_container_linux_pc_60s.txt`, `run_container_rtprio_linux_pc_60s.txt`.
+- `compose.yaml` now gives the collector service `cap_add: SYS_NICE` and `ulimits: rtprio: 20` (user decision 2026-12-31). The third row is the run with that file and no second compose file. It was not run again with Docker Desktop on Windows.
+- Logs: `run_container_linux_pc_60s.txt`, `run_container_rtprio_linux_pc_60s.txt`, `run_container_shipped_linux_pc_60s.txt`.
 
 ### 35.4 What follows
 

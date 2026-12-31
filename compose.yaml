@@ -41,6 +41,12 @@ services:
     command: ["--config", "/config/collector.docker.example.json"]
     environment:
       TZ: Asia/Seoul
+    # the right to raise the priority of the capture threads and the trigger (user decision
+    # 2026-12-31). rtprio 20 is the limit the collector needs on a linux host (docs/usage.md)
+    cap_add:
+      - SYS_NICE
+    ulimits:
+      rtprio: 20
     volumes:
       - ./config:/config:ro
       # the input files named by the configuration, made by tools/make_test_video.sh
