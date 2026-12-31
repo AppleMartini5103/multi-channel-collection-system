@@ -326,7 +326,9 @@ For the last 2 ms the waiting threads hold their core instead of sleeping or yie
 that yields hands its core to whatever is ready on it, and an encoder thread can keep it for
 milliseconds. The cost is one core for 2 ms per tick per thread, about 6 % of a core each at
 30 fps. `capture.tick_wait: sleep` trades it back: 0.15 to 0.28 cores less, and threads that land
-8 to 10 times later after the tick, still inside 2 ms in what was measured. (design.md 4.11, 4.20)
+8 to 10 times later after the tick, still inside 2 ms in what was measured. With every core of the
+Windows machine kept busy by other processes, `sleep` kept every set in a 10 minute run, and
+`spin` kept every set in one run and lost all but one in another. (design.md 4.11, 4.20)
 
 ### 4.3 Why Only Verified Sets Are Encoded
 
@@ -783,7 +785,7 @@ replaced them, are in section 3.8.
 | B.2 | Whether the capture threads wake within 2 ms of each other on the target machine | measure with a `Release` build on that machine and record it in section 3.7 |
 | B.3 | Several webcams at once. One was opened on Windows and two together on Linux; RTSP was run with four public streams | connect the devices and check by hand |
 | B.4 | The margin on Linux. A 4-core laptop ran the assignment's condition for an hour with nothing rejected at 4.7 hardware threads of 8; it has little room left | a longer run on the target machine |
-| B.5 | Why a capture thread that was signalled is sometimes not running 10 ms later on Windows. One traced case had every core busy and another capture thread of the same priority on its core for 8.8 ms. Whether the other cases are the same is not established | a scheduler trace of more cases |
+| B.5 | Why a capture thread that was signalled is sometimes not running 10 ms later on Windows. Two traced cases had every core busy and the ready thread waiting 8.8 ms and 9.36 ms behind threads of its own priority, while cores running lower priority threads were not given to it. The rule Windows follows there, and why `spin` under full load stays in that state in one run and not in another, are not established | a scheduler trace of a run that is in that state |
 | B.6 | A full disk and the usage limit on the real storage device of the collecting machine. Verified on a memory disk (Linux) and a 1 GB NTFS virtual disk (Windows) | the same two runs with the output folder on that device |
 
 ## Appendix C. Unimplemented and Unverified Items
@@ -795,6 +797,6 @@ replaced them, are in section 3.8.
 | Shared libraries per layer, pimpl | not done (section 3.2) |
 | Several webcams at once on Windows | not verified: one USB camera was at hand |
 | Runs longer than one hour | not verified: the longest sync measurement is 3,600 s |
-| `tick_wait: sleep` under heavy load or for one hour | not measured |
+| `tick_wait` under heavy load on the Linux PC | not measured. On Windows: `sleep` kept every set for one hour and under full load; `spin` under full load lost every set in one of two runs. The default is still `spin`; changing it has not been decided |
 | A 4K camera or a 4K network stream | not at hand; 4K was measured with files |
-| The rare missed tick on Windows while other programs load the machine | seen, cause not established (B.5) |
+| The missed ticks on Windows while other programs load the machine | reproduced with eight load processes. One scheduler record shows the ready thread waiting behind threads of its own priority. The rule behind it is not established (B.5) |

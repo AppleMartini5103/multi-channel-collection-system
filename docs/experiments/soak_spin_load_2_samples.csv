@@ -1,0 +1,10 @@
+minute,working_set_mb,private_mb,cpu_seconds,handles,threads,status_http,status_state,status_locked
+1,1691,2039,134,295,91,200,running,True
+2,1692,2040,267,295,91,200,running,True
+3,1695,2043,401,295,91,200,running,True
+4,1695,2044,536,295,91,200,running,True
+5,1704,2053,669,295,93,200,running,True
+6,1705,2053,802,295,93,200,running,True
+7,1705,2053,934,295,91,200,running,True
+8,1705,2054,1069,295,91,200,running,True
+9,1705,2054,1204,295,91,200,running,True
