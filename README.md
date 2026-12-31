@@ -22,9 +22,8 @@ for a GMSL camera rig and run here in simulation mode, without the hardware.
 11. [Test Strategy](#11-test-strategy)
 12. [Source Layout](#12-source-layout)
 
-- [Appendix A. Design Problems in a Legacy System](#appendix-a-design-problems-in-a-legacy-system)
-- [Appendix B. Field Verification Items](#appendix-b-field-verification-items)
-- [Appendix C. Unimplemented and Unverified Items](#appendix-c-unimplemented-and-unverified-items)
+- [Appendix A. Field Verification Items](#appendix-a-field-verification-items)
+- [Appendix B. Unimplemented and Unverified Items](#appendix-b-unimplemented-and-unverified-items)
 
 ---
 
@@ -772,23 +771,18 @@ collection-system/
 
 ---
 
-## Appendix A. Design Problems in a Legacy System
-
-Not applicable. This is a new system. The problems found in its own earlier stages, and what
-replaced them, are in section 3.8.
-
-## Appendix B. Field Verification Items
+## Appendix A. Field Verification Items
 
 | # | Item | How to verify |
 |---|---|---|
-| B.1 | The units of the sensor values. The assignment's example (24.5, 60.2, 0.03) does not state them; °C, %RH and m/s² are assumed | ask the author of the assignment, or read the specification of the real sensor |
-| B.2 | Whether the capture threads wake within 2 ms of each other on the target machine | measure with a `Release` build on that machine and record it in section 3.7 |
-| B.3 | Several webcams at once. One was opened on Windows and two together on Linux; RTSP was run with four public streams | connect the devices and check by hand |
-| B.4 | The margin on Linux. A 4-core laptop ran the assignment's condition for an hour with nothing rejected at 4.7 hardware threads of 8; it has little room left | a longer run on the target machine |
-| B.5 | Why a capture thread that was signalled is sometimes not running 10 ms later on Windows. Two traced cases had every core busy and the ready thread waiting 8.8 ms and 9.36 ms behind threads of its own priority, while cores running lower priority threads were not given to it. The rule Windows follows there, and why `spin` under full load stays in that state in one run and not in another, are not established | a scheduler trace of a run that is in that state |
-| B.6 | A full disk and the usage limit on the real storage device of the collecting machine. Verified on a memory disk (Linux) and a 1 GB NTFS virtual disk (Windows) | the same two runs with the output folder on that device |
+| A.1 | The units of the sensor values. The assignment's example (24.5, 60.2, 0.03) does not state them; °C, %RH and m/s² are assumed | ask the author of the assignment, or read the specification of the real sensor |
+| A.2 | Whether the capture threads wake within 2 ms of each other on the target machine | measure with a `Release` build on that machine and record it in section 3.7 |
+| A.3 | Several webcams at once. One was opened on Windows and two together on Linux; RTSP was run with four public streams | connect the devices and check by hand |
+| A.4 | The margin on Linux. A 4-core laptop ran the assignment's condition for an hour with nothing rejected at 4.7 hardware threads of 8; it has little room left | a longer run on the target machine |
+| A.5 | Why a capture thread that was signalled is sometimes not running 10 ms later on Windows. Two traced cases had every core busy and the ready thread waiting 8.8 ms and 9.36 ms behind threads of its own priority, while cores running lower priority threads were not given to it. The rule Windows follows there, and why `spin` under full load stays in that state in one run and not in another, are not established | a scheduler trace of a run that is in that state |
+| A.6 | A full disk and the usage limit on the real storage device of the collecting machine. Verified on a memory disk (Linux) and a 1 GB NTFS virtual disk (Windows) | the same two runs with the output folder on that device |
 
-## Appendix C. Unimplemented and Unverified Items
+## Appendix B. Unimplemented and Unverified Items
 
 | Item | Status |
 |---|---|
@@ -799,4 +793,4 @@ replaced them, are in section 3.8.
 | Runs longer than one hour | not verified: the longest sync measurement is 3,600 s |
 | `tick_wait` under heavy load on the Linux PC | not measured. On Windows: `sleep` kept every set for one hour and under full load; `spin` under full load lost every set in one of two runs. The default stays `spin` (user decision 2026-12-31) |
 | A 4K camera or a 4K network stream | not at hand; 4K was measured with files |
-| The missed ticks on Windows while other programs load the machine | reproduced with eight load processes. One scheduler record shows the ready thread waiting behind threads of its own priority. The rule behind it is not established (B.5) |
+| The missed ticks on Windows while other programs load the machine | reproduced with eight load processes. One scheduler record shows the ready thread waiting behind threads of its own priority. The rule behind it is not established (A.5) |
